@@ -20168,6 +20168,10 @@ final class AMSPackingUITests: XCTestCase {
             tap(app, id: "grab-lists"); opened("grablists-detail")
             guideShot(app, "grablists", area: [txt("grablists-home-heading"), prefixed("grablists-grip-", 5)], circles: [
                 (1, prefixed("grablists-grip-"), .center), (2, app.switches.firstMatch, .trailing)])
+            // Part 2: the row far down that makes a new grab list.
+            if scrollWithin(app, "grablists-detail", until: "grablists-new") { toTopThird(app, btn("grablists-new")) }
+            guideShot(app, "grablists", area: [one("grablists-new-name"), btn("grablists-new")], second: true, circles: [
+                (3, one("grablists-new-name"), .leading)])
         }
         // 4 newtrip — Create new trip.
         if want("newtrip") {
@@ -20177,6 +20181,14 @@ final class AMSPackingUITests: XCTestCase {
                 (1, app.textFields["trip-name"], .leading), (2, btn("trip-kind-full"), .leading),
                 (3, txt("trip-range-title-0"), .leading), (4, btn("trip-activity-0"), .leading),
                 (6, btn("trip-create-top"), .leading)])
+            // Part 2: Travelling by, further down.
+            if scrollWithin(app, "trip-name-screen", until: "trip-transport-plane") || true {
+                let title = one("trip-transport-title")
+                for _ in 0..<8 where !title.exists || title.frame.midY > 600 { app.swipeUp(); usleep(300_000) }
+                toTopThird(app, title)
+            }
+            guideShot(app, "newtrip", top: one("trip-transport-title").frame.minY - 14, bottom: one("trip-transport-title").frame.maxY + 80, second: true, circles: [
+                (5, one("trip-transport-title"), .leading)])
         }
         // 5 ontrip — a trip under way.
         if want("ontrip") {
@@ -20214,7 +20226,7 @@ final class AMSPackingUITests: XCTestCase {
             pictureTrip("-uiTestingLostBag")
             openBags(app)
             guideShot(app, "bags", area: [btn("bags-toggle"), btn("bags-addbag")], circles: [
-                (1, btn("bag-0"), .leading), (2, prefixed("bag-1-scale"), .center),
+                (1, btn("bag-0"), .leading), (2, btn("bag-1"), .leading),
                 (3, btn("bags-addbag"), .leading), (4, btn("bag-1-lost"), .leading)])
         }
         // 10 stations — the Packing day's row.
@@ -20223,7 +20235,11 @@ final class AMSPackingUITests: XCTestCase {
             openPackingDayTrip(app)
             guideShot(app, "stations", area: [one("trip-loop"), btn("trip-beforestart")], circles: [
                 (1, btn("day-station-bags"), .top), (2, btn("day-station-pack"), .top),
-                (3, btn("day-station-weigh"), .top), (4, btn("day-station-tags"), .top),
+                (3, btn("day-station-weigh"), .top), (4, btn("day-station-tags"), .top)])
+            // Part 2: the row swiped left, so Photos and Ready show.
+            let strip = app.scrollViews.containing(.button, identifier: "day-station-ready").firstMatch
+            for _ in 0..<3 where btn("day-station-ready").frame.maxX > app.windows.firstMatch.frame.maxX - 6 { strip.swipeLeft(); usleep(500_000) }
+            guideShot(app, "stations", top: btn("day-station-photos").frame.minY - 20, bottom: btn("day-station-photos").frame.maxY + 8, second: true, circles: [
                 (5, btn("day-station-photos"), .top), (6, btn("day-station-ready"), .top)])
         }
         // 11 onsite — the On site page.
@@ -20250,13 +20266,17 @@ final class AMSPackingUITests: XCTestCase {
             tap(app, id: "bag-1-lost"); opened("lost-screen")
             let tag = btn("lost-trip-tag")
             let page = find(app, "lost-screen") ?? app.otherElements["lost-screen"]
-            for _ in 0..<14 where !(tag.exists && tag.frame.minY < 330 && tag.frame.minY > 200) {
-                let from = page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
-                from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: tag.exists && tag.frame.minY < 330 ? 90 : -120)), withVelocity: .slow, thenHoldForDuration: 0.2)
+            // Part 1: the top of the page — your details, not filled in.
+            guideShot(app, "lostbag", top: one("lost-lead").frame.minY - 8, bottom: btn("lost-you-email").frame.maxY + 10, circles: [
+                (1, btn("lost-you-email"), .leading)])
+            // Part 2: the bag-tag number and Share as PDF.
+            for _ in 0..<14 where !(tag.exists && tag.frame.minY < 640 && tag.frame.minY > 560) {
+                let from = page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: tag.exists && tag.frame.minY < 560 ? 60 : -100)), withVelocity: .slow, thenHoldForDuration: 0.2)
                 usleep(300_000)
             }
-            guideShot(app, "lostbag", area: [tag, btn("lost-pdf")], circles: [
-                (1, btn("lost-you-email"), .leading), (2, tag, .leading), (3, btn("lost-pdf"), .leading)])
+            guideShot(app, "lostbag", area: [tag, btn("lost-pdf")], second: true, circles: [
+                (2, tag, .leading), (3, btn("lost-pdf"), .leading)])
         }
         // 14 review — the trip's Review page.
         if want("review") {
@@ -20341,8 +20361,12 @@ final class AMSPackingUITests: XCTestCase {
         if want("inventory") {
             fresh("-uiTesting", ["-uiTestingSamples"])
             tab(app, "inventory")
-            guideShot(app, "inventory", area: [one("inventory-totals"), btn("inventory-walk-open")], aboveTabs: true, circles: [
-                (1, one("inventory-totals"), .leading), (2, one("inventory-room-0"), .leading),
+            guideShot(app, "inventory", area: [one("inventory-totals"), one("inventory-room-1")], aboveTabs: true, circles: [
+                (1, one("inventory-totals"), .leading), (2, one("inventory-room-0"), .leading)])
+            _ = scrollUntil(app, "inventory-pdf")
+            toTopThird(app, one("inventory-warranty-0"))
+            print("INV-FRAMES w0 \(one("inventory-warranty-0").frame) nr \(one("inventory-noreceipt").frame) pdf \(btn("inventory-pdf").frame) walk \(btn("inventory-walk-open").frame)")
+            guideShot(app, "inventory", area: [one("inventory-warranty-0"), btn("inventory-walk-open")], aboveTabs: true, second: true, circles: [
                 (3, one("inventory-warranty-0"), .leading), (4, one("inventory-noreceipt"), .leading),
                 (5, btn("inventory-pdf"), .leading), (6, btn("inventory-walk-open"), .leading)])
         }
@@ -20373,14 +20397,21 @@ final class AMSPackingUITests: XCTestCase {
             // Cut under the two to-dos (the add field sits at the foot of the screen, far below).
             guideShot(app, "todo", bottom: prefixed("actions-priority").frame.maxY + 80, aboveTabs: true, circles: [
                 (1, btn("actions-tab-todo"), .leading), (2, prefixed("actions-priority"), .leading)])
+            guideShot(app, "todo", area: [add, btn("action-add")], aboveTabs: true, second: true, circles: [
+                (3, add, .leading)])
         }
         // 26 settings — Settings.
         if want("settings") {
             fresh()
             tab(app, "settings")
-            guideShot(app, "settings", bottom: one("sync-card").frame.minY + 45, aboveTabs: true, circles: [
+            guideShot(app, "settings", top: btn("settings-desk").frame.minY - 50, bottom: one("sync-card").frame.minY + 32, aboveTabs: true, circles: [
                 (1, btn("settings-desk"), .leading), (2, one("settings-reminders"), .trailing),
-                (3, one("sync-card"), .headline), (4, btn("settings-whatsnew"), .leading), (5, btn("backup-save"), .leading)])
+                (3, one("sync-card"), .headline)])
+            _ = scrollUntil(app, "backup-save")
+            toTopThird(app, btn("settings-whatsnew"))
+            print("SET-FRAMES wn \(btn("settings-whatsnew").frame) bk \(btn("backup-save").frame)")
+            guideShot(app, "settings", area: [btn("settings-whatsnew"), btn("backup-save")], aboveTabs: true, second: true, circles: [
+                (4, btn("settings-whatsnew"), .leading), (5, btn("backup-save"), .leading)])
         }
         // 27 choices — Settings, Your choices.
         if want("choices") {
