@@ -20079,7 +20079,7 @@ final class AMSPackingUITests: XCTestCase {
     /// screen's full width, from just above the highest of `area` (or `top`) to just below the lowest (or
     /// `bottom`). `tools/guide-pictures.py` turns a day run and a night run into the app's pictures.
     private func guideShot(_ app: XCUIApplication, _ name: String, area: [XCUIElement] = [],
-                           top: CGFloat? = nil, bottom: CGFloat? = nil,
+                           top: CGFloat? = nil, bottom: CGFloat? = nil, aboveTabs: Bool = false,
                            circles: [(Int, XCUIElement, GuideSpot)] = []) {
         guard let dir = ProcessInfo.processInfo.environment["GUIDE_SHOTS"], !dir.isEmpty else { return }
         usleep(700_000)   // let a sheet or a scroll come to rest
@@ -20093,7 +20093,9 @@ final class AMSPackingUITests: XCTestCase {
         low = max(54, low); high = min(screen.maxY, high)
         var marks: [[Double]] = []
         for (n, e, spot) in circles {
-            guard e.exists else { print("GUIDE-SHOT \(name): circle \(n) not on screen"); continue }
+            let tabs = app.buttons["tab-home"]
+            let limit = aboveTabs && tabs.exists ? tabs.frame.minY - 2 : screen.maxY
+            guard e.exists, e.frame.midY > low, e.frame.midX > 0, e.frame.midX < screen.maxX - 4, e.frame.midY < limit else { print("GUIDE-SHOT \(name): circle \(n) not on screen"); continue }
             let f = e.frame
             let x: CGFloat = spot == .leading ? f.minX : spot == .center ? f.midX : f.maxX
             marks.append([Double(n), Double(max(10, min(screen.maxX - 10, x))), Double(f.midY)])
@@ -20115,10 +20117,290 @@ final class AMSPackingUITests: XCTestCase {
         throw XCTSkip("the guide's pictures are taken on the iPhone")
         #else
         try XCTSkipIf((ProcessInfo.processInfo.environment["GUIDE_SHOTS"] ?? "").isEmpty, "only when taking the guide's pictures")
-        // home — Home with the invented library.
         var app = launch()
-        XCTAssertTrue(appears(app, "screen-home", timeout: 20))
-        guideShot(app, "home", circles: [(1, app.buttons["home-settings"], .center)])
+        // Each picture: launch (when the mode changes), open the screen, shoot. `fresh` relaunches.
+        func fresh(_ mode: String = "-uiTesting", _ extra: [String] = []) {
+            app.terminate()
+            app = launch(mode, extra)
+            _ = appears(app, "screen-home", timeout: 20)
+        }
+        // GUIDE_ONLY=a,b limits the run to some pictures (for fixing one); empty = all.
+        let only = (ProcessInfo.processInfo.environment["GUIDE_ONLY"] ?? "").split(separator: ",").map(String.init)
+        func want(_ name: String) -> Bool { only.isEmpty || only.contains(name) }
+        func openTrip() {
+            tab(app, "events")
+            tap(app, id: "trip-row-0")
+            XCTAssertTrue(appears(app, "trip-detail", timeout: 8), "the trip did not open")
+        }
+        func one(_ id: String) -> XCUIElement {
+            for q in [app.buttons, app.staticTexts, app.textFields, app.otherElements, app.groups, app.scrollViews, app.images, app.switches, app.searchFields]
+            where q[id].exists { return q[id] }
+            return app.otherElements[id]
+        }
+        func opened(_ id: String) { XCTAssertTrue(appears(app, id, timeout: 8), "\(id) did not open") }
+        func pictureTrip(_ mode: String = "-uiTesting", _ extra: [String] = []) { fresh(mode, extra); openTrip() }
+        func prefixed(_ p: String, _ n: Int = 0) -> XCUIElement {
+            for q in [app.buttons, app.otherElements, app.images, app.staticTexts] {
+                let m = q.matching(NSPredicate(format: "identifier BEGINSWITH %@", p))
+                if m.count > n { return m.element(boundBy: n) }
+            }
+            return app.buttons[p + "none"]
+        }
+        func btn(_ id: String) -> XCUIElement { one(id) }
+        func txt(_ id: String) -> XCUIElement { one(id) }
+        // 1 home — Home with the invented library.
+        if want("home") {
+            fresh()
+            guideShot(app, "home", area: [btn("home-settings"), btn("home-new-trip")], circles: [
+                (1, btn("home-settings"), .center), (2, btn("search-open"), .leading),
+                (3, btn("home-countdown"), .leading), (4, txt("home-grab-heading"), .leading),
+                (5, btn("home-library-events"), .leading), (6, btn("home-new-trip"), .leading)])
+        }
+        // 2 grablist — an open list under headings.
+        if want("grablist") {
+            fresh("-uiTestingGrabHeadings")
+            tap(app, id: "grab-4"); opened("grab-detail")
+            guideShot(app, "grablist", area: [txt("grab-count"), btn("grab-ready")], circles: [
+                (1, grabRing(app, 0), .leading), (2, btn("grab-group-1-aside"), .center),
+                (3, btn("grab-item-1"), .leading), (4, txt("grab-count"), .leading), (5, btn("grab-ready"), .leading)])
+        }
+        // 3 grablists — Edit Grab Lists.
+        if want("grablists") {
+            fresh()
+            tap(app, id: "grab-lists"); opened("grablists-detail")
+            guideShot(app, "grablists", area: [txt("grablists-home-heading"), prefixed("grablists-grip-", 5)], circles: [
+                (1, prefixed("grablists-grip-"), .center), (2, app.switches.firstMatch, .trailing)])
+        }
+        // 4 newtrip — Create new trip.
+        if want("newtrip") {
+            fresh()
+            openNewTrip(app)
+            guideShot(app, "newtrip", area: [btn("trip-create-top"), btn("trip-activity-0")], circles: [
+                (1, app.textFields["trip-name"], .leading), (2, btn("trip-kind-full"), .leading),
+                (3, txt("trip-range-title-0"), .leading), (4, btn("trip-activity-0"), .leading),
+                (6, btn("trip-create-top"), .center)])
+        }
+        // 5 ontrip — a trip under way.
+        if want("ontrip") {
+            fresh("-uiTestingOnTrip", ["away"])
+            XCTAssertTrue(btn("home-ontrip-open").waitForExistence(timeout: 10))
+            guideShot(app, "ontrip", area: [btn("home-ontrip-open"), btn("home-ontrip-packhome")], circles: [
+                (1, btn("home-ontrip-open"), .leading), (2, btn("home-ontrip-todo"), .leading),
+                (3, btn("home-ontrip-where"), .leading), (4, btn("home-ontrip-packhome"), .leading)])
+        }
+        // 6 trip — a trip's page, top part.
+        if want("trip") {
+            pictureTrip()
+            guideShot(app, "trip", area: [btn("trip-settings"), btn("bags-toggle")], circles: [
+                (1, btn("trip-settings"), .center), (2, txt("trip-progress"), .leading),
+                (3, btn("trip-break"), .center), (4, one("trip-loop"), .leading),
+                (5, btn("trip-beforestart"), .leading), (6, app.textFields["weather-place"], .leading), (7, btn("bags-toggle"), .leading)])
+        }
+        // 7 triplines — the packing lines and the floating bar.
+        if want("triplines") {
+            pictureTrip()
+            if scrollUntil(app, "trip-line-0") { toTopThird(app, btn("trip-line-0")) }
+            guideShot(app, "triplines", area: [btn("trip-show-left"), btn("trip-add-open")], circles: [
+                (1, btn("trip-line-0"), .leading), (2, btn("trip-group-0-all"), .trailing),
+                (3, btn("trip-line-0-aside"), .center), (4, btn("trip-show-left"), .leading),
+                (5, btn("trip-view"), .leading), (6, btn("trip-add-open"), .leading)])
+        }
+        // 8 beforeyougo — the card with red and orange.
+        if want("beforeyougo") {
+            pictureTrip("-uiTestingChecks")
+            _ = scrollUntil(app, "trip-beforego")
+            guideShot(app, "beforeyougo", area: [one("trip-beforego")])
+        }
+        // 9 bags — a trip's Bags card.
+        if want("bags") {
+            pictureTrip("-uiTestingLostBag")
+            openBags(app)
+            guideShot(app, "bags", area: [btn("bags-toggle"), btn("bags-addbag")], circles: [
+                (1, btn("bag-0"), .leading), (2, prefixed("bag-1-scale"), .center),
+                (3, btn("bags-addbag"), .leading), (4, btn("bag-1-lost"), .leading)])
+        }
+        // 10 stations — the Packing day's row.
+        if want("stations") {
+            fresh("-uiTestingPackingDay")
+            openPackingDayTrip(app)
+            guideShot(app, "stations", area: [one("trip-loop"), btn("trip-beforestart")], circles: [
+                (1, btn("day-station-bags"), .center), (2, btn("day-station-pack"), .center),
+                (3, btn("day-station-weigh"), .center), (4, btn("day-station-tags"), .center),
+                (5, btn("day-station-photos"), .center), (6, btn("day-station-ready"), .center)])
+        }
+        // 11 onsite — the On site page.
+        if want("onsite") {
+            fresh("-uiTestingOnSite")
+            openTripUnderWay(app)
+            tap(app, id: "trip-onsite"); opened("onsite-screen")
+            guideShot(app, "onsite", area: [one("onsite-bought"), btn("onsite-wayhome-open")], circles: [
+                (1, one("onsite-bought"), .leading), (2, one("onsite-left"), .leading),
+                (3, one("onsite-notes"), .leading), (4, one("onsite-wayhome"), .leading)])
+        }
+        // 12 unpack — the Unpack page.
+        if want("unpack") {
+            fresh("-uiTestingUnpack")
+            tap(app, id: "home-unpack"); opened("unpack-screen")
+            guideShot(app, "unpack", area: [txt("unpack-left"), btn("unpack-line-4-room")], circles: [
+                (1, txt("unpack-left"), .leading), (2, one("unpack-room-0"), .leading),
+                (3, btn("unpack-line-0"), .leading), (4, btn("unpack-line-4-room"), .trailing)])
+        }
+        // 13 lostbag — a bag's Lost bag page.
+        if want("lostbag") {
+            pictureTrip("-uiTestingLostBag")
+            openBags(app)
+            tap(app, id: "bag-1-lost"); opened("lost-screen")
+            let tag = btn("lost-trip-tag")
+            let page = find(app, "lost-screen") ?? app.otherElements["lost-screen"]
+            for _ in 0..<14 where !(tag.exists && tag.frame.minY < 330 && tag.frame.minY > 200) {
+                let from = page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
+                from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: tag.exists && tag.frame.minY < 330 ? 90 : -120)), withVelocity: .slow, thenHoldForDuration: 0.2)
+                usleep(300_000)
+            }
+            guideShot(app, "lostbag", area: [tag, btn("lost-pdf")], circles: [
+                (1, btn("lost-you-email"), .leading), (2, tag, .leading), (3, btn("lost-pdf"), .leading)])
+        }
+        // 14 review — the trip's Review page.
+        if want("review") {
+            pictureTrip("-uiTestingOnSite")
+            tap(app, id: "trip-review"); opened("review-detail")
+            guideShot(app, "review", area: [app.textFields["review-miss-input"], btn("review-save")], circles: [
+                (1, btn("review-line-0"), .leading), (2, app.textFields["review-miss-input"], .leading), (3, btn("review-save"), .trailing)])
+        }
+        // 15 trips — the Trips tab.
+        if want("trips") {
+            fresh()
+            tab(app, "events")
+            guideShot(app, "trips", area: [btn("events-map"), one("events-year")], circles: [
+                (1, txt("events-pile-now"), .leading), (2, btn("events-map"), .center), (3, txt("events-year-heading"), .leading)])
+        }
+        // 16 templates — the Templates tab.
+        if want("templates") {
+            fresh()
+            tab(app, "templates")
+            guideShot(app, "templates", area: [btn("refine-open"), btn("templates-new")], circles: [
+                (1, prefixed("templates-area-"), .leading), (2, btn("template-row-0"), .leading),
+                (3, btn("templates-new"), .leading), (4, btn("refine-open"), .leading), (5, btn("templates-areas"), .leading)])
+        }
+        // 17 template — a template's page, top part.
+        if want("template") {
+            fresh()
+            tab(app, "templates")
+            tap(app, id: "template-row-0"); opened("template-detail")
+            guideShot(app, "template", area: [btn("template-cover"), btn("template-pick")], circles: [
+                (1, btn("template-cover"), .center), (2, btn("template-reminders"), .leading),
+                (3, app.textFields["template-find"], .leading), (4, btn("template-item-0"), .leading),
+                (5, btn("template-pick"), .leading)])
+        }
+        // 18 care — the Care tab.
+        if want("care") {
+            fresh()
+            tab(app, "care")
+            guideShot(app, "care", area: [btn("care-things"), btn("care-section-overdue")], circles: [
+                (1, btn("care-things"), .leading), (2, btn("care-bags"), .leading), (3, btn("care-table"), .leading),
+                (4, btn("care-section-overdue"), .leading), (5, btn("care-view-calendar"), .leading)])
+        }
+        // 19 things — Care, Your things.
+        if want("things") {
+            fresh()
+            tab(app, "care")
+            tap(app, id: "care-things"); opened("things-detail")
+            guideShot(app, "things", area: [btn("things-view"), btn("things-new-open")], circles: [
+                (1, one("things-search"), .leading), (2, one("things-view"), .leading),
+                (3, btn("thing-row-0"), .leading), (4, btn("things-new-open"), .leading)])
+        }
+        // 20 thing — a thing's page, top part.
+        if want("thing") {
+            fresh("-uiTestingThingReminders")
+            tab(app, "care")
+            tap(app, id: "care-things"); opened("things-detail")
+            tap(app, id: "thing-row-0"); opened("thing-detail")
+            if btn("thing-before-fold").exists { btn("thing-before-fold").tap(); usleep(400_000) }
+            _ = scrollWithin(app, "thing-detail", until: "thing-papers-open", tries: 3)
+            guideShot(app, "thing", area: [one("thing-before-frame"), btn("thing-papers-open")], circles: [
+                (1, one("thing-before-frame"), .leading), (2, prefixed("thing-photo"), .leading),
+                (3, app.switches.firstMatch, .leading), (4, btn("thing-details-open"), .leading), (5, btn("thing-papers-open"), .leading)])
+        }
+        // 21 bag — Care, Bags, a bag's page.
+        if want("bag") {
+            fresh("-uiTestingPockets")
+            openFirstBag(app)
+            for _ in 0..<4 { app.swipeUp(velocity: .slow); usleep(300_000) }
+            guideShot(app, "bag", area: [one("bag-pockets-count"), btn("bag-label-open")], circles: [
+                (1, btn("bag-pocket-add"), .leading), (2, one("bag-details"), .leading),
+                (3, one("bag-things-count"), .leading), (4, btn("bag-label-open"), .leading)])
+        }
+        // 22 table — All your things as a table.
+        if want("table") {
+            fresh()
+            tab(app, "care")
+            tap(app, id: "care-table"); opened("table-detail")
+            guideShot(app, "table", area: [btn("table-columns"), prefixed("table-3-pick")], circles: [
+                (1, btn("table-columns"), .leading), (2, btn("table-filter"), .leading), (3, btn("table-sort"), .leading),
+                (4, prefixed("table-0-pick"), .leading)])
+        }
+        // 23 inventory — the Inventory tab.
+        if want("inventory") {
+            fresh("-uiTesting", ["-uiTestingSamples"])
+            tab(app, "inventory")
+            guideShot(app, "inventory", area: [one("inventory-totals"), btn("inventory-walk-open")], aboveTabs: true, circles: [
+                (1, one("inventory-totals"), .leading), (2, one("inventory-room-0"), .leading),
+                (3, one("inventory-warranty-0"), .leading), (4, one("inventory-noreceipt"), .leading),
+                (5, btn("inventory-pdf"), .leading), (6, btn("inventory-walk-open"), .leading)])
+        }
+        // 24 thinglife — a sample thing, scrolled to its life parts.
+        if want("thinglife") {
+            fresh("-uiTesting", ["-uiTestingSamples"])
+            tab(app, "care")
+            tap(app, id: "care-things"); opened("things-detail")
+            tap(app, id: "thing-row-0"); opened("thing-detail")
+            if scrollUntil(app, "thing-gone-open") { toTopThird(app, btn("thing-gone-open")) }
+            guideShot(app, "thinglife", area: [btn("thing-gone-open"), btn("thing-claim-open")], circles: [
+                (1, btn("thing-gone-open"), .leading), (2, btn("thing-lent-open"), .leading),
+                (3, btn("thing-parts-open"), .leading), (4, btn("thing-claim-open"), .leading)])
+        }
+        // 25 todo — the To do tab.
+        if want("todo") {
+            fresh()
+            tab(app, "actions")
+            let add = app.textFields["action-add-text"]
+            for (text, high) in [("Book the taxi", true), ("Call the hotel", false)] {
+                add.tap()
+                add.typeText(text)
+                if high { btn("action-add-high").tap() }
+                btn("action-add").tap()
+                usleep(400_000)
+            }
+            hideKeyboard(app)
+            guideShot(app, "todo", aboveTabs: true, circles: [
+                (1, btn("actions-tab-todo"), .leading), (2, prefixed("actions-priority"), .leading), (3, app.textFields["action-add-text"], .leading)])
+        }
+        // 26 settings — Settings.
+        if want("settings") {
+            fresh()
+            tab(app, "settings")
+            guideShot(app, "settings", bottom: app.buttons["tab-home"].frame.minY - 4, aboveTabs: true, circles: [
+                (1, btn("settings-desk"), .leading), (2, one("settings-reminders"), .trailing),
+                (3, one("sync-card"), .leading), (4, btn("settings-whatsnew"), .leading), (5, btn("backup-save"), .leading)])
+        }
+        // 27 choices — Settings, Your choices.
+        if want("choices") {
+            fresh()
+            tab(app, "settings")
+            tap(app, id: "settings-lists"); opened("lists-detail")
+            tap(app, id: "choices-fold-places")
+            guideShot(app, "choices", area: [btn("choices-fold-places"), btn("list-places-edit-3")], circles: [
+                (1, btn("choices-fold-places"), .leading), (2, btn("list-places-edit-0"), .center), (3, prefixed("list-places-grip-"), .center)])
+        }
+        // 28 sync — Settings, the iCloud sync card.
+        if want("sync") {
+            fresh()
+            tab(app, "settings")
+            _ = scrollUntil(app, "sync-card")
+            toTopThird(app, one("sync-card"))
+            guideShot(app, "sync", area: [one("sync-card"), btn("sync-copy")], circles: [
+                (1, one("sync-state-dot"), .center), (2, btn("sync-now"), .leading), (3, btn("sync-copy"), .leading)])
+        }
         app.terminate()
         _ = app
         #endif
