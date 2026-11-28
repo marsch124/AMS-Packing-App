@@ -20064,9 +20064,13 @@ final class AMSPackingUITests: XCTestCase {
     /// width, height) and the numbered circles (`marks`: n, x, y), in screen points. The cut-out is the
     /// screen's full width, from just above the highest of `area` (or `top`) to just below the lowest (or
     /// `bottom`). `tools/guide-pictures.py` turns a day run and a night run into the app's pictures.
+    /// `second` (0.132): the LOWER half of a two-part picture, taken after scrolling — written as `<name>~2`;
+    /// `tools/guide-pictures.py` stacks it under `<name>` with a torn edge between, so a long screen shows its
+    /// top and the part further down in one short picture.
     private func guideShot(_ app: XCUIApplication, _ name: String, area: [XCUIElement] = [],
-                           top: CGFloat? = nil, bottom: CGFloat? = nil, aboveTabs: Bool = false,
+                           top: CGFloat? = nil, bottom: CGFloat? = nil, aboveTabs: Bool = false, second: Bool = false,
                            circles: [(Int, XCUIElement, GuideSpot)] = []) {
+        let name = second ? name + "~2" : name
         guard let dir = ProcessInfo.processInfo.environment["GUIDE_SHOTS"], !dir.isEmpty else { return }
         usleep(700_000)   // let a sheet or a scroll come to rest
         let screen = app.windows.firstMatch.frame
