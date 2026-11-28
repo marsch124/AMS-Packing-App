@@ -931,7 +931,7 @@ the top three rows of Settings' card of doors, whose fourth is *Open a shared li
 One `.sheet(item: page)` (`Page` = `whatsNew | howItWorks | firstTrip`) shows the chosen page.
 
 **The sheet header** (`GuideHeader`, shared by all three): the title (22 heavy, Settings slate, id `guide-title`),
-Spacer, **Done** (filled `HeaderButtonStyle`, slate, id `guide-done`, calls `dismiss()`; Escape too, ⌘. on an iPhone
+Spacer, **Done** (filled `HeaderButtonStyle` in Home's blue since 0.132 — slate until then, which read as grey, and the main button is never grey; id `guide-done`, calls `dismiss()`; Escape too, ⌘. on an iPhone
 keyboard — 0.62; ⌘S too since 0.103, `commandS`, §20a), padding 16. Each page then
 scrolls in a `KeyboardAwayScroll` padded 16 / 24 on `Theme.bg`. Mac only: `.frame(minWidth: 520, minHeight: 620)`.
 
@@ -1141,7 +1141,7 @@ bigger"** (the Mac: "Click to see it bigger") — his sign rule (19 Nov 2026): w
 itself says so. A tap on either opens the part bigger.
 
 **Bigger** (`GuideViewer`, a sheet over How it works, container `guide-viewer`): the part's mark and title (Title 3 bold
-in the tab's colour), **Done** at the right (filled `HeaderButtonStyle` in the tab's colour, id `guide-viewer-done`;
+in the tab's colour), **Done** at the right (filled `HeaderButtonStyle` in the tab's colour — Home's blue for a Settings part since 0.132, as slate reads grey; id `guide-viewer-done`;
 Escape on the Mac), then the picture as wide as the sheet (circles 24 pt) and its lines in Body with 20-pt circles.
 iPhone: the picture fills the width (16 pt each side); pinch zooms it 1–4×, a drag moves it while zoomed, a double tap
 goes to 2× and back; the line "Pinch or double-tap the picture to zoom." (Footnote muted) says so. Mac: the sheet is
@@ -1160,6 +1160,10 @@ goes to 2× and back; the line "Pinch or double-tap the picture to zoom." (Footn
    keeps 256 colours (flat screens stay sharp at a third of the size), writes `Guide.xcassets/guide-<name>.imageset`
    (3x) and `guide-marks.json` (`{"<name>": {"size": [w, h], "marks": [[n, x, y] …]}}`, points relative to the cut-out).
    Run it again after any change to a screen a picture shows.
+   **Two-part pictures (0.132):** a long screen gets a second `guideShot(…, second: true)` after scrolling, written as
+   `<name>~2`; the script stacks it under the first part with a 16-pt band in the page's colour (`Theme.bg`) and a torn
+   edge across it (a zigzag, 6 pt steps, 3 pt high, 1.5 pt, `Theme.faint`), day and night; the second part's circles
+   move down with it. So every circle of a long screen is on its picture, and the picture stays short.
 A part whose picture or marks are missing from the app shows its lines only (`GuideCircles.picture` → nil).
 
 **Tests.** `testWhatsNewStartsWithThisVersion` (How it works opens with `guide-topic-0` and `guide-topic-1`),
