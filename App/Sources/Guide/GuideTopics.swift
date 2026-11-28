@@ -196,8 +196,8 @@ extension HowItWorksScreen {
         ]),
         Topic(section: .care, title: "A bag\u{2019}s page", picture: "bag", lines: [
             N(1, "Pockets: name them once; a thing can then have its usual pocket."),
-            N(2, "For the lost-luggage desk: brand, colour, type, size and marks, said once."),
-            N(3, "In it now: what it holds on the trip under way."),
+            N(2, "Its details: where it is kept, brand, colour, notes, and what a lost-luggage desk asks."),
+            N(3, "Usually in it: what goes in it; on a trip under way it says In it now."),
             N(4, "Label for P-touch: a code that opens this bag\u{2019}s page."),
             L("Cancel throws away what you changed; Done keeps it."),
         ]),

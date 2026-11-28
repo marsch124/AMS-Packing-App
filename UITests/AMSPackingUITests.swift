@@ -20052,7 +20052,9 @@ final class AMSPackingUITests: XCTestCase {
     // MARK: - How it works pictures (0.131)
 
     /// Where a numbered circle sits on its element: its left edge (the default), its middle, its right edge.
-    private enum GuideSpot { case leading, center, trailing }
+    /// `.before`: just left of a small icon button, so the circle never hides the icon; `.top`: on its top edge
+    /// (a row of chips, whose words the circle would cover); `.headline`: the left edge, 16 points below its top.
+    private enum GuideSpot { case leading, center, trailing, before, top, headline }
 
     /// One picture of How it works (0.131, his rule of 27 Nov 2026: each part = one picture of the real
     /// screen + short lines). Only when asked: `TEST_RUNNER_GUIDE_SHOTS=<folder>` on the xcodebuild line.
@@ -20079,8 +20081,16 @@ final class AMSPackingUITests: XCTestCase {
             let limit = aboveTabs && tabs.exists ? tabs.frame.minY - 2 : screen.maxY
             guard e.exists, e.frame.midY > low, e.frame.midX > 0, e.frame.midX < screen.maxX - 4, e.frame.midY < limit else { print("GUIDE-SHOT \(name): circle \(n) not on screen"); continue }
             let f = e.frame
-            let x: CGFloat = spot == .leading ? f.minX : spot == .center ? f.midX : f.maxX
-            marks.append([Double(n), Double(max(10, min(screen.maxX - 10, x))), Double(f.midY)])
+            let x: CGFloat, y: CGFloat
+            switch spot {
+            case .leading: (x, y) = (f.minX, f.midY)
+            case .center: (x, y) = (f.midX, f.midY)
+            case .trailing: (x, y) = (f.maxX, f.midY)
+            case .before: (x, y) = (f.midX - 28, f.midY)
+            case .top: (x, y) = (f.midX, f.minY)
+            case .headline: (x, y) = (f.minX, f.minY + 16)
+            }
+            marks.append([Double(n), Double(max(10, min(screen.maxX - 10, x))), Double(y)])
         }
         let image = XCUIScreen.main.screenshot()
         let folder = URL(fileURLWithPath: dir)
@@ -20134,7 +20144,7 @@ final class AMSPackingUITests: XCTestCase {
         if want("home") {
             fresh()
             guideShot(app, "home", area: [btn("home-settings"), btn("home-new-trip")], circles: [
-                (1, btn("home-settings"), .center), (2, btn("search-open"), .leading),
+                (1, btn("home-settings"), .before), (2, btn("search-open"), .leading),
                 (3, btn("home-countdown"), .leading), (4, txt("home-grab-heading"), .leading),
                 (5, btn("home-library-events"), .leading), (6, btn("home-new-trip"), .leading)])
         }
@@ -20160,7 +20170,7 @@ final class AMSPackingUITests: XCTestCase {
             guideShot(app, "newtrip", area: [btn("trip-create-top"), btn("trip-activity-0")], circles: [
                 (1, app.textFields["trip-name"], .leading), (2, btn("trip-kind-full"), .leading),
                 (3, txt("trip-range-title-0"), .leading), (4, btn("trip-activity-0"), .leading),
-                (6, btn("trip-create-top"), .center)])
+                (6, btn("trip-create-top"), .leading)])
         }
         // 5 ontrip — a trip under way.
         if want("ontrip") {
@@ -20174,7 +20184,7 @@ final class AMSPackingUITests: XCTestCase {
         if want("trip") {
             pictureTrip()
             guideShot(app, "trip", area: [btn("trip-settings"), btn("bags-toggle")], circles: [
-                (1, btn("trip-settings"), .center), (2, txt("trip-progress"), .leading),
+                (1, btn("trip-settings"), .before), (2, txt("trip-progress"), .leading),
                 (3, btn("trip-break"), .center), (4, one("trip-loop"), .leading),
                 (5, btn("trip-beforestart"), .leading), (6, app.textFields["weather-place"], .leading), (7, btn("bags-toggle"), .leading)])
         }
@@ -20206,9 +20216,9 @@ final class AMSPackingUITests: XCTestCase {
             fresh("-uiTestingPackingDay")
             openPackingDayTrip(app)
             guideShot(app, "stations", area: [one("trip-loop"), btn("trip-beforestart")], circles: [
-                (1, btn("day-station-bags"), .center), (2, btn("day-station-pack"), .center),
-                (3, btn("day-station-weigh"), .center), (4, btn("day-station-tags"), .center),
-                (5, btn("day-station-photos"), .center), (6, btn("day-station-ready"), .center)])
+                (1, btn("day-station-bags"), .top), (2, btn("day-station-pack"), .top),
+                (3, btn("day-station-weigh"), .top), (4, btn("day-station-tags"), .top),
+                (5, btn("day-station-photos"), .top), (6, btn("day-station-ready"), .top)])
         }
         // 11 onsite — the On site page.
         if want("onsite") {
@@ -20254,7 +20264,7 @@ final class AMSPackingUITests: XCTestCase {
             fresh()
             tab(app, "events")
             guideShot(app, "trips", area: [btn("events-map"), one("events-year")], circles: [
-                (1, txt("events-pile-now"), .leading), (2, btn("events-map"), .center), (3, txt("events-year-heading"), .leading)])
+                (1, txt("events-pile-now"), .leading), (2, btn("events-map"), .before), (3, txt("events-year-heading"), .leading)])
         }
         // 16 templates — the Templates tab.
         if want("templates") {
@@ -20354,16 +20364,17 @@ final class AMSPackingUITests: XCTestCase {
                 usleep(400_000)
             }
             hideKeyboard(app)
-            guideShot(app, "todo", aboveTabs: true, circles: [
-                (1, btn("actions-tab-todo"), .leading), (2, prefixed("actions-priority"), .leading), (3, app.textFields["action-add-text"], .leading)])
+            // Cut under the two to-dos (the add field sits at the foot of the screen, far below).
+            guideShot(app, "todo", bottom: prefixed("actions-priority").frame.maxY + 80, aboveTabs: true, circles: [
+                (1, btn("actions-tab-todo"), .leading), (2, prefixed("actions-priority"), .leading)])
         }
         // 26 settings — Settings.
         if want("settings") {
             fresh()
             tab(app, "settings")
-            guideShot(app, "settings", bottom: app.buttons["tab-home"].frame.minY - 4, aboveTabs: true, circles: [
+            guideShot(app, "settings", bottom: one("sync-card").frame.minY + 45, aboveTabs: true, circles: [
                 (1, btn("settings-desk"), .leading), (2, one("settings-reminders"), .trailing),
-                (3, one("sync-card"), .leading), (4, btn("settings-whatsnew"), .leading), (5, btn("backup-save"), .leading)])
+                (3, one("sync-card"), .headline), (4, btn("settings-whatsnew"), .leading), (5, btn("backup-save"), .leading)])
         }
         // 27 choices — Settings, Your choices.
         if want("choices") {
