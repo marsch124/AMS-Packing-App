@@ -959,11 +959,12 @@ line border, container id `guide-release-<n>`, n = position, 0 = newest). Each c
   blue), **FIXED** (Care orange), **REMOVED** (muted). The part name is upper-cased, 15 heavy (12 until 0.62), letter-spaced 0.6,
   in its colour; each line is a 6-pt dot in that colour and the text (16 ink, wraps).
 
-**The version history** (134 entries in `Releases.swift` since 0.131; N/C/F/R = number of New/Changed/Fixed/Removed lines — every count checked
+**The version history** (135 entries in `Releases.swift` since 0.132; N/C/F/R = number of New/Changed/Fixed/Removed lines — every count checked
 against `Releases.swift`):
 
 | Version | Date | Title | Lines | Gist |
 |---|---|---|---|---|
+| 0.132 | 28 Nov 2026 | Blue Done in the guide, every circle on its picture | C3 F2 | `GuideHeader` Done in Home blue (was Settings slate, read as grey); `GuideViewer` Done blue for Settings parts; two-part pictures (`guideShot(second:)`, `<name>~2`, stacked with a torn edge by `tools/guide-pictures.py`) for todo, settings, inventory, grablists, newtrip, stations, lostbag; the 11 missing circles placed (bags 2 on `bag-1`, lostbag 1 on the E-mail "not filled in", stations 5–6 on the swiped row) — 28 of 28 pictures complete |
 | 0.131 | 28 Nov 2026 | How it works in pictures and short lines | N4 C6 | How it works rebuilt (§7): 32 parts (`Guide/GuideTopics.swift`), 28 with a picture of the real screen (`Guide.xcassets`, day + night; `guide-marks.json` circles; made by `testGuidePictures` + `tools/guide-pictures.py`), lines of one sentence (191, was 237 paragraphs); `GuideTopicCard`, `GuidePicture`, `GuideNumber`, `GuideLines`, `GuideViewer` (sheet, pinch zoom on iPhone) in `Guide/GuidePictures.swift`; `PackingDayGuideCard` gone (Stations = a part); first-trip steps one sentence; Words after the parts, long meanings one sentence; the old guide's words in spec 08 |
 | 0.129 | 23 Nov 2026 | Backups restore again, the web app's new address, and fixes | C2 F7 | the cloud session's branch `claude/sleepy-rubin-hcg4b7` (22 Nov) merged into main: `SHARE_WEB_BASE` → AMS-Packing-Web-Helper; Quarterly check day under its own key (backups of 0.124–0.126 restore); first-run nut; sync bubble on screen; trip step strip full-height taps; Mac To do header + Tab into Details; trip group headings closer; ~15 stale UI tests brought up to date. Its own grab-heading size (Title 3) dropped: 0.127's Headline kept. |
 | 0.128 | 22 Nov 2026 | Smaller Edit Grab Lists, Show on Home, Library in one panel | N2 | Edit Grab Lists small (`SmallOutlineButtonStyle`, 13 pt, thin blue capsule); heading "Grab and Go"; Grab Lists page: "Show on Home" heading per part replaces the per-row "On Home" words; grab list Edit page: outlined Cancel, icon + name centred; New trip while away: outlined blue full-width button; Library heading + sync dot inside one frame; guide texts updated |
@@ -1164,6 +1165,9 @@ goes to 2× and back; the line "Pinch or double-tap the picture to zoom." (Footn
    `<name>~2`; the script stacks it under the first part with a 16-pt band in the page's colour (`Theme.bg`) and a torn
    edge across it (a zigzag, 6 pt steps, 3 pt high, 1.5 pt, `Theme.faint`), day and night; the second part's circles
    move down with it. So every circle of a long screen is on its picture, and the picture stays short.
+   In 0.132: To do, Settings (part 1 to Remind me to pack, part 2 iCloud sync to Save a backup), Inventory, Your grab
+   lists, A new trip, Packing Stations (the row, then the row swiped left for Photos and Ready) and If a bag goes
+   missing. Since 0.132 every numbered line of every part has its circle on the picture.
 A part whose picture or marks are missing from the app shows its lines only (`GuideCircles.picture` → nil).
 
 **Tests.** `testWhatsNewStartsWithThisVersion` (How it works opens with `guide-topic-0` and `guide-topic-1`),

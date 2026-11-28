@@ -18,6 +18,12 @@ struct Release: Identifiable {
 
 enum Releases {
     static let all: [Release] = [
+        Release(version: "0.132", date: "28 Nov 2026", title: "Blue Done in the guide, every circle on its picture",
+                changed: ["How it works, What\u{2019}s new and Your first real trip: Done at the top right is now blue. Before, it was filled slate, which looked grey \u{2014} and the main button of a page is never grey.",
+                          "How it works, the bigger view of a Settings part (Settings, Your choices, iCloud sync): its Done is blue too, for the same reason. The other parts keep their own colour.",
+                          "How it works: long screens now show their top and the part further down in one picture, with a torn edge between them \u{2014} To do, Settings, Inventory, Your grab lists, A new trip, Packing Stations and If a bag goes missing. Before, the lower part was cut off."],
+                fixed: ["How it works: every numbered circle is now on its picture. Before, 11 circles in 8 pictures were missing (their spot was off the screen), so those lines had a dot instead of a number; now all 28 pictures have every circle.",
+                        "Bags and weights: circle 2 now sits on a bag\u{2019}s row, which is what you tap to weigh it."]),
         Release(version: "0.131", date: "28 Nov 2026", title: "How it works in pictures and short lines",
                 new: ["How it works: each part now shows a picture of the real screen \u{2014} made with invented things, by day and by night, so it follows your iPhone\u{2019}s or Mac\u{2019}s look. 28 parts have one; before, there were no pictures at all.",
                       "Numbered circles on the busier pictures; the line with the same number says what that spot is for.",
