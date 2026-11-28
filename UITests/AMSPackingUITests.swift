@@ -20066,4 +20066,61 @@ final class AMSPackingUITests: XCTestCase {
         tap(app, id: "unpack-room-0-all")
         XCTAssertFalse(app.buttons["unpack-room-0-all"].waitForExistence(timeout: 1), "All back did not tick the room")
     }
+
+    // MARK: - How it works pictures (0.131)
+
+    /// Where a numbered circle sits on its element: its left edge (the default), its middle, its right edge.
+    private enum GuideSpot { case leading, center, trailing }
+
+    /// One picture of How it works (0.131, his rule of 27 Nov 2026: each part = one picture of the real
+    /// screen + short lines). Only when asked: `TEST_RUNNER_GUIDE_SHOTS=<folder>` on the xcodebuild line.
+    /// Writes `<name>.png` (the whole screen) and `<name>.json` — the cut-out the guide shows (`crop`: x, y,
+    /// width, height) and the numbered circles (`marks`: n, x, y), in screen points. The cut-out is the
+    /// screen's full width, from just above the highest of `area` (or `top`) to just below the lowest (or
+    /// `bottom`). `tools/guide-pictures.py` turns a day run and a night run into the app's pictures.
+    private func guideShot(_ app: XCUIApplication, _ name: String, area: [XCUIElement] = [],
+                           top: CGFloat? = nil, bottom: CGFloat? = nil,
+                           circles: [(Int, XCUIElement, GuideSpot)] = []) {
+        guard let dir = ProcessInfo.processInfo.environment["GUIDE_SHOTS"], !dir.isEmpty else { return }
+        usleep(700_000)   // let a sheet or a scroll come to rest
+        let screen = app.windows.firstMatch.frame
+        var low = top ?? .infinity, high = bottom ?? -.infinity
+        for e in area where e.exists {
+            low = min(low, e.frame.minY - 8); high = max(high, e.frame.maxY + 8)
+        }
+        if !low.isFinite { low = 54 }            // under the status bar
+        if !high.isFinite { high = screen.maxY }
+        low = max(54, low); high = min(screen.maxY, high)
+        var marks: [[Double]] = []
+        for (n, e, spot) in circles {
+            guard e.exists else { print("GUIDE-SHOT \(name): circle \(n) not on screen"); continue }
+            let f = e.frame
+            let x: CGFloat = spot == .leading ? f.minX : spot == .center ? f.midX : f.maxX
+            marks.append([Double(n), Double(max(10, min(screen.maxX - 10, x))), Double(f.midY)])
+        }
+        let image = XCUIScreen.main.screenshot()
+        let folder = URL(fileURLWithPath: dir)
+        try? image.pngRepresentation.write(to: folder.appendingPathComponent("\(name).png"))
+        let json: [String: Any] = ["crop": [0, Double(low), Double(screen.width), Double(high - low)], "marks": marks]
+        if let data = try? JSONSerialization.data(withJSONObject: json, options: [.sortedKeys]) {
+            try? data.write(to: folder.appendingPathComponent("\(name).json"))
+        }
+        print("GUIDE-SHOT \(name) \(Int(low))–\(Int(high)) · \(marks.count) circles")
+    }
+
+    /// Every picture of How it works, in the guide's order (0.131). Skipped unless GUIDE_SHOTS is set — it
+    /// proves nothing about the app; it only takes the pictures. iPhone only: the guide shows the iPhone.
+    func testGuidePictures() throws {
+        #if os(macOS)
+        throw XCTSkip("the guide's pictures are taken on the iPhone")
+        #else
+        try XCTSkipIf((ProcessInfo.processInfo.environment["GUIDE_SHOTS"] ?? "").isEmpty, "only when taking the guide's pictures")
+        // home — Home with the invented library.
+        var app = launch()
+        XCTAssertTrue(appears(app, "screen-home", timeout: 20))
+        guideShot(app, "home", circles: [(1, app.buttons["home-settings"], .center)])
+        app.terminate()
+        _ = app
+        #endif
+    }
 }
