@@ -38,14 +38,39 @@ final class GrabFoldsTests: XCTestCase {
         XCTAssertFalse(bike.folds(3, all))
     }
 
-    /// A skipped thing does not hold its heading open; a heading of skips alone is not done.
-    func testASkipCountsAsDoneButSkipsAloneAreNot() {
+    /// A skipped thing does not hold its heading open; a heading of skips alone is set aside (not
+    /// done — nothing is in hand) and folds too (0.130, his ask: "Fold a section when all items are
+    /// either checked off or noted as not this time"; until 0.130 it stayed open).
+    func testASkipCountsAsDoneAndSkipsAloneFoldSetAside() {
         let s = ticked(["Bottle"], skipped: ["Pump"])
-        XCTAssertEqual(s.progress(of: bike.groups[2], items: bike.items), GrabGroupProgress(inHand: 1, toTake: 1))
+        XCTAssertEqual(s.progress(of: bike.groups[2], items: bike.items), GrabGroupProgress(inHand: 1, toTake: 1, things: 2))
         XCTAssertTrue(bike.folds(2, s), "a skipped thing held its heading open")
+        XCTAssertFalse(s.progress(of: bike.groups[2], items: bike.items).setAside, "a heading with a thing in hand is set aside")
         let skipsOnly = ticked([], skipped: ["Bottle", "Pump"])
-        XCTAssertEqual(skipsOnly.progress(of: bike.groups[2], items: bike.items), GrabGroupProgress(inHand: 0, toTake: 0))
-        XCTAssertFalse(bike.folds(2, skipsOnly), "a heading with nothing in hand folded — its skips could not be taken back")
+        let p = skipsOnly.progress(of: bike.groups[2], items: bike.items)
+        XCTAssertEqual(p, GrabGroupProgress(inHand: 0, toTake: 0, things: 2))
+        XCTAssertFalse(p.done, "a heading with nothing in hand is done (green)")
+        XCTAssertTrue(p.setAside, "every thing left behind, and the heading is not set aside")
+        XCTAssertTrue(bike.folds(2, skipsOnly), "a heading whose things are all left behind stayed open")
+        XCTAssertEqual(bike.foldedGroups(skipsOnly, opened: []), [2], "only the set-aside heading folds")
+    }
+
+    /// ⊘ on a heading (0.130): every thing under it left behind, its ticks cleared; again (↻), every
+    /// one taken back, unticked. The other headings are not touched.
+    func testAHeadingsSkipLeavesEveryThingUnderItBehindAndTakesThemBack() {
+        let on = GrabState.names(of: bike.groups[1], items: bike.items)
+        XCTAssertEqual(on, ["Helmet", "Gloves", "Watch"])
+        var s = ticked(["Helmet", "Towel"], skipped: ["Gloves"])
+        s = s.groupSkipToggled(on)
+        XCTAssertEqual(Set(s.skipped), ["Helmet", "Gloves", "Watch"], "not every thing under the heading was left behind")
+        XCTAssertEqual(s.done, ["Towel"], "a tick under the heading stayed, or one elsewhere went")
+        XCTAssertTrue(bike.folds(1, s), "the heading left behind did not fold")
+        XCTAssertFalse(bike.folds(3, ticked([]).groupSkipToggled(on)), "another heading folded")
+        s = s.groupSkipToggled(on)
+        XCTAssertEqual(s.skipped, [], "↻ did not take them all back")
+        XCTAssertEqual(s.done, ["Towel"], "↻ ticked something or untouched a tick elsewhere")
+        XCTAssertFalse(bike.folds(1, s), "taken back, the heading stayed folded")
+        XCTAssertEqual(GrabState().groupSkipToggled([]), GrabState(), "nothing under a heading changed something")
     }
 
     /// The things above his first heading stand under none and never fold; nor does a list

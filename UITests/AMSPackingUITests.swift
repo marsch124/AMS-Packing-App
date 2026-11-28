@@ -15136,6 +15136,50 @@ final class AMSPackingUITests: XCTestCase {
         XCTAssertTrue(waitUntil { ring(1) == "0 of 3 in hand" && ring(2) == "0 of 2 in hand" }, "'\(ring(1))' / '\(ring(2))'")
     }
 
+    /// A heading left behind (0.130) — his ask, 28 Nov 2026: "Ability to set not this time for a
+    /// complete section, such as the Brompton … Fold a section when all items are either checked off
+    /// or noted as not this time." Outdoor bike (`-uiTestingGrabHeadings`): one of "On the bike"'s
+    /// three ticked, then ⊘ at the heading → all three left behind, the tick gone, "not this time"
+    /// beside the heading, folded, its neighbours open; the count leaves them out. A tap on the
+    /// heading opens it; ↻ at the heading takes all three along again, unticked, and it stays open.
+    func testAHeadingsSkipLeavesItsPartBehindAndFolds() {
+        let app = launch("-uiTestingGrabHeadings")
+        XCTAssertTrue(appears(app, "screen-home", timeout: 20))
+        tap(app, id: "grab-4")
+        XCTAssertTrue(appears(app, "grab-detail"), "Outdoor bike did not open")
+        let count = app.staticTexts["grab-count"]
+        XCTAssertTrue(waitUntil { self.words(count).hasPrefix("0 of 10") }, "the count: '\(words(count))'")
+        func shown(_ n: Int) -> Bool { app.buttons["grab-item-\(n)"].exists }
+        let aside = app.buttons["grab-group-1-aside"]
+        XCTAssertTrue(aside.waitForExistence(timeout: 5), "'On the bike' has no \u{2298}")
+        XCTAssertEqual(aside.label, "Not this time for On the bike")
+        XCTAssertFalse(app.staticTexts["grab-group-1-notthistime"].exists, "'not this time' before anything was left behind")
+
+        tap(app, id: "grab-item-5")
+        XCTAssertTrue(waitUntil { self.words(count).hasPrefix("1 of 10") }, "the count: '\(words(count))'")
+        tap(app, id: "grab-group-1-aside")
+        XCTAssertTrue(waitUntil { self.words(count).hasPrefix("0 of 7") && self.words(count).contains("3 skipped") },
+                      "the heading's three were not left behind, or the tick stayed: '\(words(count))'")
+        XCTAssertTrue(waitUntil { app.staticTexts["grab-group-1-notthistime"].exists }, "no 'not this time' at the heading")
+        XCTAssertTrue(waitUntil { !shown(5) && !shown(6) && !shown(7) }, "the heading left behind did not fold")
+        XCTAssertTrue(shown(4) && shown(8), "a neighbour's things folded too")
+        XCTAssertEqual(app.buttons["grab-group-1-aside"].label, "Take On the bike this time")
+        usleep(500_000)                                              // the fold settles (0.3 s) before the picture
+        shot(app, "grabaside-folded")
+
+        // A tap on the heading: its things are back, each left behind.
+        tapVisible(app, app.staticTexts["grab-group-1"])
+        XCTAssertTrue(waitUntil { shown(5) && shown(6) && shown(7) }, "a tap on the heading left behind did not open it")
+        shot(app, "grabaside-opened")
+
+        // \u{21BB}: all three taken along again, unticked; the heading stays open.
+        tap(app, id: "grab-group-1-aside")
+        XCTAssertTrue(waitUntil { self.words(count).hasPrefix("0 of 10") }, "\u{21BB} did not take them back: '\(words(count))'")
+        XCTAssertTrue(waitUntil { !app.staticTexts["grab-group-1-notthistime"].exists }, "'not this time' stayed")
+        usleep(1_200_000)
+        XCTAssertTrue(shown(5) && shown(6) && shown(7), "taken back, the heading folded")
+    }
+
     // MARK: Headers on one line (0.67 — his notes on 0.63)
 
     /// Where a tab's page begins for the eye: under the status bar on the iPhone; on

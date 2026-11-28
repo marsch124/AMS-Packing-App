@@ -858,8 +858,8 @@ is `"\u{2063}##"`, `GrabLine.storedHeading(name)` the whole form. So on a factor
 - `GrabFoldsTests` (0.87, done headings fold; each seen RED on a planted fault):
   - `testAHeadingIsDoneWhenEveryThingUnderItIsInHand` — 0 of 3, 2 of 3 (not done, no fold), 3 of 3 done; only that
     heading folds;
-  - `testASkipCountsAsDoneButSkipsAloneAreNot` — one ticked and one skipped: 1 of 1, folds; both skipped: 0 of 0,
-    does not fold;
+  - `testASkipCountsAsDoneAndSkipsAloneFoldSetAside` (0.130, renamed from `testASkipCountsAsDoneButSkipsAloneAreNot`) — one ticked and one skipped: 1 of 1, folds; both skipped: 0 of 0, set aside, folds (before 0.130: did not fold);
+  - `testAHeadingsSkipLeavesEveryThingUnderItBehindAndTakesThemBack` (0.130, new) — ⊘ on a heading skips every thing under it and clears their ticks; again, with all of them skipped, it brings them all back unticked; other headings are untouched;
   - `testWhatIsUnderNoHeadingNeverFolds` — the things above the first heading, done, do not fold; Indoor swim (no
     headings) all ticked folds nothing;
   - `testAHeadingOpenedByHandFoldsAgainOnceDoneAgain` — opened by hand: not folded, kept while done; unticked:
@@ -922,6 +922,7 @@ is `"\u{2063}##"`, `GrabLine.storedHeading(name)` the whole form. So on a factor
 - **0.87 (15 Oct 2026), done headings turn green and fold.** His yes to the idea put to him: "Done headings turn
   green and fold: in a grab list, when everything under a heading is in hand, it turns green and folds to one line,
   like the groups on a trip. You scroll less at the door." See "Done headings fold" below.
+- **0.130 (28 Nov 2026), a whole heading left behind.** His ask: "Ability to set not this time for a complete section, such as the Brompton… Fold a section when all items are either checked off or noted as not this time." See "A heading left behind (0.130)" below.
 - **0.127 (22 Nov 2026), larger headings.** His picture of "Hike" open on the iPhone, its five done headings
   (Clothes, Nutrition, Tech, Other, Brompton) marked in orange: "Larger headings in the grab lists." The heading
   goes from Footnote to **Title 3** semibold — a size above the things' Body — and keeps everything else: grey
@@ -1021,8 +1022,9 @@ is `"\u{2063}##"`, `GrabLine.storedHeading(name)` the whole form. So on a factor
    (`Metrics.tap` tall, nothing between, until 0.67).
 6. A footer, 8 pt above, in one row (`HStack`, top-aligned, 12 apart):
    - the words, **Subheadline** (15 pt before 0.62) `muted`, filling the row: "Tap each thing as you pick it up — or
-     tap ⊘ to leave something behind, just this once. Ticks and skips clear themselves 6 hours after your last tap."
-     (0.62: it said "after 6 hours", 14 pt.)
+     tap ⊘ to leave something behind, just this once; ⊘ at a heading leaves everything under it behind. Ticks and
+     skips clear themselves 6 hours after your last tap." (0.130 added the clause about a heading; 0.62: it said
+     "after 6 hours", 14 pt.)
    - at the right, **Share** (`grab-share`, 0.84; accessibility label "Share"): a ROUND button,
      **`ShareDoor.roundSize` across — 38 on the iPhone, 30 on the Mac** — the drawn share mark (`ShareMark`, 55 % of
      the circle, in the tone) on the tone at 10 % with a 1.4-pt ring in the tone, as Edit is outlined. Never grey.
@@ -1092,6 +1094,15 @@ The whole screen is the container `grab-detail` on a `bg` background.
 - **Where:** wherever a grab list is open for picking — `GrabScreen`, from a Home tile, Grab Lists, the Action
   button's menu or a Shortcut.
 
+**A heading left behind (0.130; model `PackingLibrary/GrabFolds.swift`, screen `groupHeading` in `GrabScreen`).** His ask of 28 Nov 2026 (see the purpose list). Only the open list (not Edit).
+- **Before.** One thing at a time could be left behind (the ⊘ on its line, `grab-skip-<n>`); a heading had no button. A heading whose things were ALL skipped was not done and stayed open (the "Done" rule above needed at least one thing in hand).
+- **The button.** Each of HIS headings has, at its right end, in the same column as the ⊘ on each thing, a button — `grab-group-<n>-aside`. Label "Not this time for <heading>" with ⊘; when every thing under it is already skipped, label "Take <heading> this time" with ↻. Things above the first heading (under no heading) have no heading button.
+- **Rule.** Tap with at least one thing under it not skipped: every thing under that heading is skipped (as ⊘ on each would do) and their ticks are cleared (a skipped thing is not in hand). Tap with all of them skipped: every one comes back, unticked. Other headings are not touched. A heading with no things under it shows no button. Ticks and skips stay on this device only and clear after 6 hours as before; Start over brings the list back to how it opens; the count at the top shows "· N skipped" as before; the "Ready to go" rules are unchanged.
+- **Fold rule changed.** A heading is done for folding when every thing under it is in hand or skipped — also when ALL are skipped ("set aside", 0 of 0). `testASkipCountsAsDoneAndSkipsAloneFoldSetAside`. Timing, animation, opening by hand and `keptOpen` are as in "Done headings fold".
+- **Look, set aside.** The heading stays grey (no soft green band, no green check; nothing is in hand), its name struck through, and the small words "not this time" stand at its right before the ↻ button (`grab-group-<n>-notthistime`). A tap on the heading opens it to show its things and a second tap folds it again. A heading with some things in hand and the rest skipped turns green with the check, as in 0.87.
+- **Help line** under Ready to go (exact words): "Tap each thing as you pick it up — or tap ⊘ to leave something behind, just this once; ⊘ at a heading leaves everything under it behind. Ticks and skips clear themselves 6 hours after your last tap." (before: without the clause about a heading).
+- **Guide.** How it works (grab list part; Signs in this app: ⊘ at a heading, the grey struck-through heading), Words ("Set aside ⊘") and What's new 0.130 say the same.
+
 **Done headings fold** (0.87; model `PackingLibrary/GrabFolds.swift`, screen `groupHeading`, `toggleFold`, `refold`,
 `showFolds` in `GrabScreen`). His yes of 15 Oct 2026 (see the purpose list). Only the open list (not Edit).
 - **The ring.** (0.127: the trip's own heading ring is gone, the trip has the group's round tick alone; the grab list keeps this ring, it has no tick button on its heading.) Beside each of his headings, 6 pt right of its words (the words, the ring, then a spacer), the trip's
@@ -1107,8 +1118,8 @@ The whole screen is the container `grab-detail` on a `bg` background.
 - **Done** (`GrabGroupProgress.done`) — **at least one thing under the heading in hand, and every one not skipped in
   hand**: the whole list's "All there" rule (`isComplete`) asked of the heading's things. Decided by the build:
   **a skipped thing counts as done** — it does not hold its heading open (he chose to leave it behind); and **a
-  heading whose things are ALL skipped is NOT done** — nothing under it is in hand, and it stays open with its ↻ in
-  reach, so a skip can be taken back. Done, the heading reads as a trip's done group: the ring becomes the filled
+  heading whose things are ALL skipped is NOT done** — nothing under it is in hand (until 0.130 it also stayed
+  open with its ↻ in reach; since 0.130 it is "set aside" and folds, grey — see "A heading left behind"). Done, the heading reads as a trip's done group: the ring becomes the filled
   green check (a short spring; a fade with Reduce Motion — the mark's own), the words turn the trip's green
   (`GroupProgressMark.words`: `#227147` by day, `#2f9e63` at night), on the trip's **soft green band** — a radius-8
   rounded rectangle in `AppSection.events` at 10 % by day, 18 % at night, 6 pt past the heading's row on each side
@@ -1188,6 +1199,7 @@ else is the same.
   thing's row — `XCTAssertTrue failed - no heading row 1`. Green on the iPhone (iOS 27, "Packing CI head", day and
   night, with 21 other grab-list tests) and on GitHub's Mac in a probe (8 of 8 light with six grab-list
   neighbours; the dark step green too, though the runner's Mac stayed light).
+- UI `testAHeadingsSkipLeavesItsPartBehindAndFolds` (0.130, `-uiTestingGrabHeadings`): ⊘ on a heading (`grab-group-<n>-aside`) leaves every thing under it behind and the heading folds, grey, its name struck through, with `grab-group-<n>-notthistime` "not this time"; a tap on the heading shows its things; ↻ brings them back unticked.
 - UI `testADoneHeadingTurnsGreenAndFolds` (0.87, `-uiTestingGrabHeadings`): Outdoor bike (`grab-4`), "0 of 10";
   `grab-group-1-progress` reads "0 of 3 in hand", `grab-group-0-progress` "0 of 4 in hand"; `grab-item-0` (under no
   heading) ticked → "1 of 10" and, 1.2 s on, still there; items 5 and 6 ticked → "2 of 3 in hand", 5–7 still there;
@@ -1284,7 +1296,8 @@ else is the same.
   - a heading with nothing under it being hidden on screen (the model pins `groups`);
   - (0.87) the fold's animation and its Reduce Motion fade, a done heading folded again by a second tap, and a list
     opened with a done heading already folded;
-  - (0.87) a heading whose things are all skipped showing no ring (the model pins it not done).
+  - (0.87) a heading whose things are all skipped showing no ring (the model pins it not done; since 0.130 the UI
+    test sees its "not this time" words and ↻ instead).
 
 ---
 
@@ -2737,7 +2750,7 @@ nothing on GitHub's slower runner, and would have on the phone too.
 - Grab list:
   - `grab-detail`, `grab-title` (0.86), `grab-edit`, `grab-done`, `grab-count`, `grab-allthere`;
   - `grab-group-<g>` (0.84 a kind's heading; since 0.85 one of HIS headings, as shown, top to bottom; since 0.87
-    a tap on it opens or folds it again when done), `grab-group-<g>-progress` (0.87, its ring: "x of y in hand" /
+    a tap on it opens or folds it again when done), `grab-group-<g>-aside` (0.130, its ⊘/↻ button), `grab-group-<g>-notthistime` (0.130, the words "not this time"), `grab-group-<g>-progress` (0.87, its ring: "x of y in hand" /
     "all in hand"), `grab-item-<n>`, `grab-skip-<n>`, `grab-ready`,
     `grab-reset`, `grab-empty` (0.62), `grab-share` (at the foot since 0.84);
   - `grab-notyet`, `grab-message`, `grab-message-ok`;

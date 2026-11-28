@@ -175,7 +175,8 @@ struct GrabButtons: View {
 }
 
 /// One grab list: tap each thing as you pick it up, ⊘ to leave one behind just
-/// this once; "Ready to go" refuses until everything not skipped is in hand.
+/// this once (0.130: ⊘ at one of his headings, everything under it); "Ready to go" refuses until
+/// everything not skipped is in hand.
 /// Edit: rename, move, remove and add things — and (0.85) his own headings — saved
 /// for the account, so the other device has the same list.
 struct GrabScreen: View {
@@ -386,7 +387,7 @@ struct GrabScreen: View {
                     // almost never use it. … can we make the share button more rounded?" It
                     // was the mark in an outlined capsule between Edit and Done until then.
                     HStack(alignment: .top, spacing: 12) {
-                        Text("Tap each thing as you pick it up — or tap ⊘ to leave something behind, just this once. Ticks and skips clear themselves 6 hours after your last tap.")
+                        Text("Tap each thing as you pick it up — or tap ⊘ to leave something behind, just this once; ⊘ at a heading leaves everything under it behind. Ticks and skips clear themselves 6 hours after your last tap.")
                             .font(.system(.subheadline)).foregroundStyle(Theme.muted)
                             .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -496,22 +497,52 @@ struct GrabScreen: View {
     /// filled green check, the words the trip's green on its soft green band, and its things fold
     /// away (`refold`). A tap on a done heading opens it, or folds it again; one not done does
     /// nothing, so nothing still to take is ever hidden.
+    ///
+    /// 0.130 (his ask, 28 Nov 2026: "Ability to set not this time for a complete section, such as the
+    /// Brompton … Fold a section when all items are either checked off or noted as not this time"):
+    /// ⊘ at the heading's right end, in the column of the things' own ⊘, leaves every thing under it
+    /// behind just this once (`groupSkipToggled`); with all of them left behind it is ↻ and takes them
+    /// all along again. A heading so SET ASIDE folds too, but stays grey — nothing under it is in hand,
+    /// so no green check — its name struck through and "not this time" beside ↻, the words a thing
+    /// left behind wears. Until 0.130 a heading had no button, and one of skips alone stayed open.
     private func groupHeading(_ group: GrabGroup, g: Int, shown: Int, items: [String], first: Bool) -> some View {
         let p = state.progress(of: group, items: items)
         let done = p.done
+        let aside = p.setAside
+        let names = GrabState.names(of: group, items: items)
+        let folded = faded.contains(g)
         return HStack(spacing: 6) {
             Text(group.heading)
                 // Larger (0.127, his ask 22 Nov 2026): headline, was footnote.
                 .font(.system(.headline, weight: .semibold))
                 .foregroundStyle(done ? GroupProgressMark.words(scheme) : Theme.muted)
+                .strikethrough(aside, pattern: .solid, color: Theme.muted)
                 .lineLimit(1).truncationMode(.tail)
                 .accessibilityAddTraits(.isHeader)
-                .accessibilityHint(!done ? "" : faded.contains(g) ? "All in hand, folded. Tap to see its things." : "All in hand. Tap to fold it.")
+                .accessibilityHint(!p.settled ? ""
+                    : aside ? (folded ? "Left behind this time, folded. Tap to see its things." : "Left behind this time. Tap to fold it.")
+                    : (folded ? "All in hand, folded. Tap to see its things." : "All in hand. Tap to fold it."))
                 .accessibilityIdentifier("grab-group-\(shown)")
             if p.toTake > 0 {
                 GroupProgressMark(packed: p.inHand, total: p.toTake, id: "grab-group-\(shown)-progress", word: "in hand")
             }
             Spacer(minLength: 0)
+            if aside {
+                Text("not this time")
+                    .font(.system(.footnote, weight: .semibold)).foregroundStyle(Theme.muted)
+                    .accessibilityIdentifier("grab-group-\(shown)-notthistime")
+            }
+            if !names.isEmpty {
+                Button { change { $0.groupSkipToggled(names) } } label: {
+                    AsideMark(back: aside).onGrid(Metrics.glyph)
+                        .frame(width: Metrics.lineButton, height: Metrics.line).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).focusEffectDisabled()
+                // The row stays as tall as its words; the press still takes the whole line's height.
+                .padding(.vertical, -4)
+                .accessibilityIdentifier("grab-group-\(shown)-aside")
+                .accessibilityLabel(aside ? "Take \(group.heading) this time" : "Not this time for \(group.heading)")
+            }
         }
         // The trip's soft green band (0.82), a little past the words on each side.
         .background {
@@ -529,7 +560,8 @@ struct GrabScreen: View {
 
     // MARK: Folding (0.87)
 
-    /// A tap on a done heading: opens it when folded, folds it again when open. Not done: nothing.
+    /// A tap on a done (or, 0.130, set-aside) heading: opens it when folded, folds it again when open.
+    /// Neither: nothing.
     private func toggleFold(_ g: Int) {
         guard list.folds(g, state) else { return }
         if faded.contains(g) { openedByHand.insert(g) } else { openedByHand.remove(g) }

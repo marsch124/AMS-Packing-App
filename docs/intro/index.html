@@ -489,7 +489,7 @@ function grabHTML() {
     <div>${g.items.map((it, i) => `<div class="gl${G.skip.includes(it) ? ' skip' : ''}" data-act="grab-tick" data-id="${i}" data-t="gi-${i}" role="button" tabindex="0">${tkc(G.done.includes(it))}<span class="nm sp">${esc(it)}</span><button class="skipb" data-act="grab-skip" data-id="${i}" aria-label="Leave behind">${icon('nosign', 'g')}</button></div>`).join('')}</div>
     <button class="mainb" data-act="grab-ready" data-t="grab-ready" style="background:var(${g.col});border-radius:12px;margin-top:12px">Ready to go</button>
     <button class="quiet" data-act="grab-reset">Start over</button>
-    <p class="help">Tap each thing as you pick it up \u2014 or tap \u2298 to leave something behind, just this once. Ticks and skips clear themselves 6 hours after your last tap.</p></div>
+    <p class="help">Tap each thing as you pick it up \u2014 or tap \u2298 to leave something behind, just this once; \u2298 at a heading leaves everything under it behind. Ticks and skips clear themselves 6 hours after your last tap.</p></div>
     ${G.msg ? grabOverlay(G.msg, missing) : ''}</div>`;
 }
 function grabOverlay(kind, missing) {

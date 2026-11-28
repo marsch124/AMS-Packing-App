@@ -11,8 +11,12 @@ import PackingCore
 //   • A heading's things are "to take" unless skipped ⊘; it is DONE when at least one of them is
 //     in hand and every one to take is — exactly the whole list's own "All there" rule
 //     (`GrabState.isComplete`), asked of the heading's things alone. So a skipped thing counts as
-//     done (it does not hold its heading open), and a heading whose things are ALL skipped is not
-//     done: nothing under it is in hand, and it stays open so a skip can be taken back.
+//     done (it does not hold its heading open).
+//   • 0.130 (his ask, 28 Nov 2026: "Fold a section when all items are either checked off or noted
+//     as not this time"): a heading whose things are ALL skipped is SET ASIDE — not done (nothing
+//     under it is in hand, so no green check) but it folds too, grey, and its own ⊘ (now ↻) takes
+//     them all back in one tap. Until 0.130 it stayed open "so a skip can be taken back".
+//     A heading folds when it is done OR set aside: everything under it is in hand or skipped.
 //   • Only a heading of his folds. The things above his first heading stand under none and never
 //     fold; a list without headings is one plain run, as before.
 //   • Nothing still to take is ever hidden: only a done heading folds, and the moment one of its
@@ -29,27 +33,56 @@ public struct GrabGroupProgress: Equatable, Sendable {
     public var inHand: Int
     /// Its things to take: not skipped.
     public var toTake: Int
+    /// All its things, skipped or not (0.130).
+    public var things: Int
 
-    public init(inHand: Int, toTake: Int) { self.inHand = inHand; self.toTake = toTake }
+    public init(inHand: Int, toTake: Int, things: Int? = nil) {
+        self.inHand = inHand; self.toTake = toTake; self.things = things ?? toTake
+    }
 
     /// Something under it is in hand and nothing under it is left to take.
     public var done: Bool { toTake > 0 && inHand >= toTake }
+    /// Every thing under it is left behind this time (0.130): nothing to take, nothing in hand.
+    public var setAside: Bool { things > 0 && toTake == 0 }
+    /// Nothing under it is left to take — done or set aside — so it folds (0.130).
+    public var settled: Bool { done || setAside }
 }
 
 extension GrabState {
     /// How far a group is: its things, read from the list's `items` by their places.
     public func progress(of group: GrabGroup, items: [String]) -> GrabGroupProgress {
         let names = group.rows.filter { $0 >= 0 && $0 < items.count }.map { items[$0] }
-        return GrabGroupProgress(inHand: inHand(names), toTake: active(names).count)
+        return GrabGroupProgress(inHand: inHand(names), toTake: active(names).count, things: names.count)
+    }
+
+    /// The names under a group, read from the list's `items` by their places (0.130).
+    public static func names(of group: GrabGroup, items: [String]) -> [String] {
+        group.rows.filter { $0 >= 0 && $0 < items.count }.map { items[$0] }
+    }
+
+    /// ⊘ on a heading (0.130, his ask of 28 Nov 2026: "Ability to set not this time for a complete
+    /// section, such as the Brompton"): every thing under it is left behind just this once, its
+    /// ticks cleared, as ⊘ on each would. When they are ALL left behind already, the same button
+    /// (↻) takes every one of them along again, unticked.
+    public func groupSkipToggled(_ names: [String], now: Date = Date()) -> GrabState {
+        guard !names.isEmpty else { return self }
+        var s = self; s.at = now
+        if names.allSatisfy(skipped.contains) {
+            s.skipped.removeAll { names.contains($0) }
+        } else {
+            for n in names where !s.skipped.contains(n) { s.skipped.append(n) }
+            s.done.removeAll { names.contains($0) }
+        }
+        return s
     }
 }
 
 extension GrabDefinition {
-    /// Can this group fold now — one of his headings, and done?
+    /// Can this group fold now — one of his headings, and done or (0.130) set aside?
     public func folds(_ g: Int, _ state: GrabState) -> Bool {
         let all = groups
         guard g >= 0, g < all.count, !all[g].heading.isEmpty else { return false }
-        return state.progress(of: all[g], items: items).done
+        return state.progress(of: all[g], items: items).settled
     }
 
     /// The groups (by their place in `groups`) shown folded: each done heading of his, but those
