@@ -30,7 +30,7 @@ runs on the iPhone and on the Mac; every difference between the two is written d
   templates "Common base", "Hiking" and "Swim"; things such as Passport, Hiking boots and Headlamp; owners
   Kim and Robin; the trip "Weekend in the hills") or other invented names.
 
-## The seven files
+## The eight files
 
 **[01 — Storage, sync and backup](01-storage-sync-backup.md).** The foundation. The data model — `Library`
 and every collection it holds, every field of a thing, a place on a template, a template, a trip and its
@@ -87,6 +87,10 @@ then batteries and To charge, Take a break with the messages when a trip moves o
 stations of the Pack step: Bags out, Pack, Weigh, Tags, Photos, Ready (0.79), lost luggage (0.80), progress you
 can see — a green ring per group and "23 left · 2 to charge · about 25 min" at his own pace (0.82) — and the
 decision log of what he turned down.
+
+**[08 — How it works in full words](08-how-it-works-details.md)** (0.131). Every word the in-app guide said until
+0.130 — its fifteen topics, the Packing Stations card, the first trip's longer steps and the Words' full meanings —
+and spec 06 §7 as it stood, kept when the guide became pictures and short lines (spec 06 §7 says how it is built now).
 
 Some subjects are seen from two sides: the backup and Restore (storage in 01, the Settings screen in 06),
 Save as Excel and sharing (the file and the codes in 01, the trip screen in 03), Your choices (04 and 06),

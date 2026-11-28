@@ -18,6 +18,17 @@ struct Release: Identifiable {
 
 enum Releases {
     static let all: [Release] = [
+        Release(version: "0.131", date: "28 Nov 2026", title: "How it works in pictures and short lines",
+                new: ["How it works: each part now shows a picture of the real screen \u{2014} made with invented things, by day and by night, so it follows your iPhone\u{2019}s or Mac\u{2019}s look. 28 parts have one; before, there were no pictures at all.",
+                      "Numbered circles on the busier pictures; the line with the same number says what that spot is for.",
+                      "Tap a picture (click on the Mac) and the part opens bigger in a sheet of its own, with its lines; Done closes it (Escape on the Mac). On the iPhone you can pinch or double-tap the bigger picture to zoom. A small \u{201C}Tap to see it bigger\u{201D} under each picture says so.",
+                      "Signs in this app has a line for the numbered circle."],
+                changed: ["How it works is read in a minute: before, 16 parts with 237 long paragraphs (about 17 000 words; the Care part alone had 59); now 32 parts, each a title, its picture and 3 to 7 lines of one sentence \u{2014} 191 lines, about 2 300 words.",
+                          "Bigger topics are split into parts of their own: Home became Home, Grab and Go, Your grab lists, A new trip and On your trip; Packing a trip became A trip\u{2019}s page, Packing the list, Before you go and Bags and weights; Care became Care, Your things, A thing\u{2019}s page, A bag\u{2019}s page and All your things \u{00B7} table; and there are new parts for Unpack, A thing\u{2019}s life, Your choices and iCloud sync.",
+                          "The Packing Stations are a part like the others, with a picture of the row and one line per station; before, a card of their own with long texts.",
+                          "Your first real trip in 6 steps: one sentence per step (before, two or three).",
+                          "Words now comes after the parts (before, third, ahead of every part), and its longest meanings are one sentence.",
+                          "Search in How it works finds the new short lines; every word the old guide said is kept in the app\u{2019}s written specification, so no detail is lost."]),
         Release(version: "0.130", date: "28 Nov 2026", title: "Leave a whole part of a grab list behind",
                 new: ["Grab lists: each of your own headings in an open grab list now has \u{2298} at its right end, in the same column as the \u{2298} on each thing. Before, only one thing at a time could be left behind, with the \u{2298} on its line, and a heading had no button. Now one tap on a heading\u{2019}s \u{2298} leaves everything under it behind, just this once \u{2014} as if you had tapped \u{2298} on each thing. Any tick under it is cleared, because a thing left behind is not in hand.",
                       "When everything under a heading is already left behind, its button shows \u{21BB}. One tap takes all of them along again, unticked. Other headings are not touched. Things above your first heading have no heading button, as before."],

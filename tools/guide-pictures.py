@@ -11,7 +11,7 @@ to this script:
     python3 tools/guide-pictures.py <day folder> <night folder>
 
 It writes App/Resources/Guide.xcassets/guide-<name>.imageset (day, and night for the dark look) and
-App/Resources/guide-marks.json (the circles, in the picture's own points). No real data: the test
+App/Resources/guide-marks.json (each picture's size and its circles, in the picture's own points). No real data: the test
 only knows the invented library.
 """
 import json, os, shutil, sys
@@ -62,10 +62,11 @@ def main():
             print(f"  {name}: no night picture")
         with open(os.path.join(folder, "Contents.json"), "w") as f:
             json.dump({"images": images, "info": {"author": "xcode", "version": 1}}, f, indent=2)
-        marks[name] = [[int(n), round(mx - x, 1), round(my - y, 1)] for n, mx, my in info["marks"]]
+        marks[name] = {"size": [round(w, 1), round(h, 1)],
+                       "marks": [[int(n), round(mx - x, 1), round(my - y, 1)] for n, mx, my in info["marks"]]}
         size = sum(os.path.getsize(os.path.join(folder, p)) for p in os.listdir(folder) if p.endswith(".png"))
         total += size
-        print(f"guide-{name}  {int(w)} x {int(h)} points · {len(marks[name])} circles · {size // 1024} KB")
+        print(f"guide-{name}  {int(w)} x {int(h)} points · {len(marks[name]['marks'])} circles · {size // 1024} KB")
     with open(MARKS, "w") as f:
         json.dump(marks, f, indent=1, sort_keys=True)
     print(f"{len(names)} pictures, {total // 1024} KB in all")

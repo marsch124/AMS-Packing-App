@@ -959,11 +959,12 @@ line border, container id `guide-release-<n>`, n = position, 0 = newest). Each c
   blue), **FIXED** (Care orange), **REMOVED** (muted). The part name is upper-cased, 15 heavy (12 until 0.62), letter-spaced 0.6,
   in its colour; each line is a 6-pt dot in that colour and the text (16 ink, wraps).
 
-**The version history** (111 entries; N/C/F/R = number of New/Changed/Fixed/Removed lines — every count checked
+**The version history** (134 entries in `Releases.swift` since 0.131; N/C/F/R = number of New/Changed/Fixed/Removed lines — every count checked
 against `Releases.swift`):
 
 | Version | Date | Title | Lines | Gist |
 |---|---|---|---|---|
+| 0.131 | 28 Nov 2026 | How it works in pictures and short lines | N4 C6 | How it works rebuilt (§7): 32 parts (`Guide/GuideTopics.swift`), 28 with a picture of the real screen (`Guide.xcassets`, day + night; `guide-marks.json` circles; made by `testGuidePictures` + `tools/guide-pictures.py`), lines of one sentence (191, was 237 paragraphs); `GuideTopicCard`, `GuidePicture`, `GuideNumber`, `GuideLines`, `GuideViewer` (sheet, pinch zoom on iPhone) in `Guide/GuidePictures.swift`; `PackingDayGuideCard` gone (Stations = a part); first-trip steps one sentence; Words after the parts, long meanings one sentence; the old guide's words in spec 08 |
 | 0.129 | 23 Nov 2026 | Backups restore again, the web app's new address, and fixes | C2 F7 | the cloud session's branch `claude/sleepy-rubin-hcg4b7` (22 Nov) merged into main: `SHARE_WEB_BASE` → AMS-Packing-Web-Helper; Quarterly check day under its own key (backups of 0.124–0.126 restore); first-run nut; sync bubble on screen; trip step strip full-height taps; Mac To do header + Tab into Details; trip group headings closer; ~15 stale UI tests brought up to date. Its own grab-heading size (Title 3) dropped: 0.127's Headline kept. |
 | 0.128 | 22 Nov 2026 | Smaller Edit Grab Lists, Show on Home, Library in one panel | N2 | Edit Grab Lists small (`SmallOutlineButtonStyle`, 13 pt, thin blue capsule); heading "Grab and Go"; Grab Lists page: "Show on Home" heading per part replaces the per-row "On Home" words; grab list Edit page: outlined Cancel, icon + name centred; New trip while away: outlined blue full-width button; Library heading + sync dot inside one frame; guide texts updated |
 | 0.127 | 22 Nov 2026 | One tick, bigger grab headings, Signs in this app | N2 | trip group heading loses `GroupProgressMark` (count + round tick only; grab headings keep the ring, now Headline 17 semibold); How it works: Create trip line ABOVE the button, Unpack row "N/M back · K still in the bag"; new last topic "Signs in this app" (section 7) |
@@ -1092,311 +1093,75 @@ no entry shows no marker anywhere (and fails the test).
 
 ---
 
-## 7. *How it works* (`HowItWorksScreen`)
+## 7. *How it works* (`HowItWorksScreen`) — pictures and short lines since 0.131
 
-**Purpose.** "The whole app in plain words, one screen at a time, with each tab's own mark."
+**Purpose.** "The whole app, part by part: a picture of the real screen and a few short lines each." Until 0.130 the
+guide was twelve-odd topic cards of long paragraphs (one topic, Care, had 59 of them); his rule of 27 Nov 2026 —
+first said about AMS SimCard Menu, "No human can read this stuff (you should know better!)" — made every app's guide
+one picture per part with lines of one sentence, read in a minute. **Every word the old guide said is kept in
+[spec 08](08-how-it-works-details.md)**, part by part, together with this section as it stood until 0.130.
 
-**On screen,** under `GuideHeader("How it works")` and (0.90) the search field (§7a), in this order inside a
-`VStack(spacing: 12)` — since 0.90 the view `HowItWorksGuide`, which watches nothing, so a key pressed in the search
-field never builds it again; the sheet's container id stays `guide-howitworks`:
-1. `FirstTripCard` (§8) — "at the very top" (his idea 13, 2 Oct 2026).
-2. `LoopGuideCard` (§9).
-3. `WordsCard` (§10).
-4. Twelve topic cards (eleven until 0.71) (padding 14, card, radius 12, line border, container id `guide-topic-<n>`): a header row —
-   the topic's section mark (`SectionMark`, 24 pt, line 1.9, in the section's colour) and the title (19 heavy ink)
-   — then each line as a 6-pt dot in the section colour + text (16 ink, wraps).
-5. (0.103) **Keyboard shortcuts** (`KeysGuide`, `Guide/KeysGuide.swift`) — last, after the twelve topics: a heading card
-   and a card for each kind of key (§7b).
-4a. (0.80) A topic of its own, **If a bag goes missing** (the trips' section), right after *On site* (so the topics after
-   it are numbered one more): where the Lost bag page is (Lost bag? in Bags, the Packing Stations' Photos and Ready), what it
-   holds, "not filled in" and where a tap fills it in, the bag-tag number typed on the page, the AirTag's Find My hint,
-   Share as PDF and Copy as text, his details in Settings → For the lost-luggage desk (or under This is me). Spec 07
-   part 18 C. **Words** gains "Lost bag" (after "Packing Stations"). (0.83) Its second line ends "Not in a bag and On
-   body (what you wear) have none — no desk can lose them."
-5. (0.79) **Packing Stations** — "The Packing day" until 0.81, when he renamed it (14 Oct 2026; spec 07 part 17
-   "0.81") — (`PackingDayGuideCard`, `Screens/PackingDay.swift`; container id `guide-packingday`) —
-   right after topic 1, *Packing a trip* (drawn inside the topics' `ForEach`, after the topic of that title; it has no
-   `guide-topic-<n>` id, so the topics keep their numbers). His ask of 13 Oct 2026: "remember to write about the
-   Packing-Day-Stations in the How-this-works". Card padding 14, radius 12, `Theme.card`, a 1.2-pt ring of the Pack
-   green at 70 % (the topics' is the hairline). Top to bottom, 12 apart:
-   - the day's mark (`StationMark`, 24 pt, a sun rising out of an open case, the Pack step's readable green) and
-     "Packing Stations" (Body semibold ink), one element `guide-day-title`;
-   - "On a trip you are packing, a row sits right under the loop: Stations, then six stations in the order you go
-     through them, each with a short word on its chip — Bags, Pack, Weigh, Tag, Photo, Ready. A station turns green
-     when it is done. The one you tap is lit, and stays lit until you tap another (each trip remembers its own, on
-     this device); before you tap one, the first still to do is lit. On the iPhone the row slides sideways." (0.101;
-     until then "…; the next one to do is lit. On the iPhone …"; until 0.84 "…
-     under the loop: Packing Stations, then six stations in the order you go through them. A station …"). The
-     numbered stations below keep their full names (Bags out, Tags, Photos);
-   - the six stations, in the row's order, each a row: the station's mark (20 pt, white) in a 34-pt green disc — the
-     look of a station that is done; its own element `guide-day-<key>-mark`, label = what it shows ("Two bags on the
-     floor" …) — then "<n> · <name>" (Body semibold, readable green) + " — <what the mark shows>" (Footnote muted), and
-     under it what the station does and what turns it green (Callout ink); the words (`PackingDayGuideCard.says`)
-     one element `guide-day-<key>` (`bags`, `pack`, `weigh`, `tags`, `photos`, `ready`):
-     1. **Bags out** — "Lay every bag out where you pack, and tick it as it comes out. The bags are the ones your list
-        packs into — “Not in a bag” is not one. Green when every bag is out." Since 0.81 then: "At the foot, + Add a bag:
-        one of your bags not on the trip yet, or a new one (its name, whether it goes in the cabin, its max weight if
-        you like). It joins the trip empty, and Weigh, Tags, Photos and Bags ask about it too; to fill it, pick it as
-        Usually packed in on its things' pages. The ✕ beside an empty one takes it off again."
-     2. **Pack** — "The trip's own list — how far you are is the count under the trip's name — and a tap takes you
-        straight to the list. Green when everything is packed; a thing set aside ⊘ counts as done." (Until 0.84 "Its
-        station shows how far you are — 12/40 — and a tap …".)
-     3. **Weigh** — "The luggage scale, one bag after another: hang it on the scale, type what it says, Save — the next
-        bag comes up. It is the same weight as in Bags. When you tick the last thing on the list, Weigh opens by itself
-        — once per trip. Green when every bag is weighed."
-     4. **Tags** — (0.81) "A card for every bag, with a green edge: a Name tag tick, and an AirTag tick for each bag
-        that has one — each wearing the tag's or the AirTag's drawing. A bag whose ticks are all on turns light green,
-        with a ✓. Remind me, under a bag not done yet, writes a To do on the trip — “Name tag for …”, ready to change —
-        and it shows in Before you go." (until 0.81 "A Name tag tick for every bag, and an AirTag tick for each bag
-        that has one.") "Has an AirTag is the
-        bag's own switch — under the bag here, or on its page in Care → Bags; switch it on once and every trip asks for
-        it. Green when every tick is on." Since 0.86 (spec 07 part 17 "0.86") then: "A bag packed inside another bag on
-        this trip — a toiletry bag in the suitcase — never goes through the airport on its own, so it has no card here,
-        nor an AirTag tick: one quiet line under the cards names it (“No tags inside another bag: …”). Which bag it is in
-        is what the trip's list says (grouped by Into — "sorted" until 0.101); take it out — its Usually packed in set to No bag — and its card
-        is back."
-     5. **Photos** — "One photo of all your bags side by side, and each bag's own photo (the same ones as in Bags) —
-        for the airline desk if a bag goes missing. With one bag, its own photo is enough. The photo of all of them
-        stays in Bags after you leave. Green when every photo is there."
-     6. **Ready** — "Every station, done or what is left — tap one to open it — and Ready to go once all are green. I
-        leave at is right there: 15 minutes before, the iPhone names what is still unticked." Since 0.81 then: "Add a
-        reminder, at the foot: anything last-minute, written as a To do on the trip — it shows in Before you go."
-   - four dotted lines since 0.81 (three before; as a topic's, Pack green): getting around ("tap a station in the row to open it — Pack goes
-     straight to the list and lights the first thing not packed yet a moment, wherever you are on it" — the words after
-     "list" since 0.101. At the foot of each station, Next offers the next one still to do; in the sheet the
-     stations are at the top too. Done closes it."); a trip with no bags yet ("those four stations are faded with a
-     dashed edge and say “no bags yet”; opened, they say how to give things a bag … Ready then waits only for the
-     packing."); (0.81) a To do written here ("A To do written here (Remind me, Add a reminder) is a line of the trip's
-     own, under To do: due at once, so it is in Before you go at the top of the trip straight away — tick it there or
-     on the list. Like every reminder it counts on the list: Pack waits for it."); afterwards ("Once the trip sets off,
-     the row is gone — the weights and photos stay in Bags. A trip you share, or start again from this one, begins its
-     stations afresh." — "its Packing day afresh" until 0.81).
-   Spec 07 part 17 holds every rule behind these words.
+**On screen,** under `GuideHeader("How it works")` and the search field (§7a), in this order inside a `VStack(spacing: 12)`
+(the view `HowItWorksGuide`, which watches nothing, so a key pressed in the search field never builds it again; the
+sheet's container id stays `guide-howitworks`):
+1. `FirstTripCard` (§8) — the six steps, one sentence each since 0.131.
+2. `LoopGuideCard` (§9) — the drawn loop and its five steps (unchanged).
+3. **The parts** (`HowItWorksScreen.topics`, `Guide/GuideTopics.swift`; one `GuideTopicCard` each, container
+   `guide-topic-<n>`, n = its place): 32 parts in 0.131 — Home, Grab and Go, Your grab lists, A new trip, On your trip
+   (Home's blue); A trip's page, Packing the list, Before you go, Bags and weights, Packing Stations, Pack by voice
+   (iPhone, a test), On site, Unpack, If a bag goes missing, After a trip, Trips (green); Your templates, A template
+   (violet); Care, Your things, A thing's page, A bag's page, All your things · table (orange); Inventory, A thing's
+   life (teal); To do (red); Settings, Your choices, iCloud sync (slate); Shortcuts and the Action button, iPhone and
+   Mac, and last **Signs in this app** (one line per mark; 0.131 added the numbered circle). The Packing Stations are a part like the others since
+   0.131 (until then their own card, `PackingDayGuideCard`, after "Packing a trip", ids `guide-packingday`,
+   `guide-day-<key>`, `guide-day-<key>-mark` — gone).
+4. `WordsCard` (§10) — after the parts since 0.131 (third until then).
+5. `KeysGuide` (§7b) — last.
 
-**The topics and their lines** (summarised; the code holds the exact sentences):
+**A part** (`GuideTopicCard`, padding 14, `Theme.card`, radius 12, 1-pt `Theme.line` ring): a header row — the tab's
+`SectionMark` (24 pt, line 1.9, in the tab's colour) and the title (Body semibold ink); then its **picture** (when it
+has one); then its **lines** (`GuideLines`, 6 pt apart, Callout ink): 3 to 7 lines of ONE sentence each (Signs in this
+app: one per mark). A line that explains a numbered circle on the picture starts with that circle (`GuideNumber`,
+18 pt); any other line with a 6-pt dot in the tab's colour. A line's number whose circle is not on the picture (an
+element the picture test could not reach) shows the dot instead, so a number never points at nothing. Parts with no
+screen of their own (Pack by voice, Shortcuts, iPhone and Mac, Signs) are lines only.
 
-0. **Home** (Home mark): (1) eight grab lists, four in a row; tap one, tick what is in your hand; (0.85, replacing
-   0.84's grouping by Kind of thing) HIS OWN grey headings (a size larger than the things since 0.127) group it: in Edit, holding a thing (right-click on the
-   Mac) → Heading above puts one right above it, ready to name (unnamed, dropped on Save), A new heading + Add puts
-   one last, its grip ≡ (on the Mac ▲▼ too) moves it, a thing belongs to the heading above it, tap a heading's name to change
-   it, ✕ removes it and its things stay, joining what is above; headings are never ticked or counted; a list without
-   them stays one plain list; (0.87) beside each heading a small ring fills as its things are ticked, and once everything
-   under it is in hand (a thing left behind with ⊘ counts too) the heading turns green with a check and folds to that
-   one line ("so you scroll less at the door"), a tap on a folded heading opens it again, a thing unticked under it
-   keeps it open until everything is in hand again, Start over opens them all; the count stays at
-   the top; Ready to go too early says Not yet in the middle with what is missing; ticks clear themselves 6 hours after
-   the last tap (0.62). (2) Grab Lists: the ones on Home
-   (up to eight) in order, and the waiting ones; make a new one at the bottom; tapping a waiting one opens it, On Home puts it on
-   Home — when full, you pick which one steps back; Make refuses a name already in use (0.62). (3) The countdown to the next trip under the grab lists; tap
-   opens the trip. (4) Create new trip: name, then Full trip or Quick (Quick = only the ticked templates, not the Always
-   packed templates and no Plane or RV template, picking Plane still turns on the airport checks — the line under it
-   names the Always packed templates, 0.78; 0.76 said "no common base or plane or RV template"); the dates in the calendar that is always open (first day,
-   last day, set at once; the line under it says range and nights; Clear dates leaves none; no day tapped = no
-   dates; Trip settings has the field with OK and Cancel) (0.67). (5) Create trip is always ready; what is missing is said under it.
-   (6) So is every Add, New, Make, Weather: empty press adds nothing and a short red line says what is missing,
-   gone as soon as you type. (7) (0.76) Travelling by: Plane or RV with their drawings, both off for an ordinary
-   trip, one at a time, the lit one tapped off again; the line under them says what each adds (the airport checks,
-   the RV template by its name). (8) (0.76) More choices folds Season, Food and Laundry away with one line of what is
-   picked, a tap opens it; (0.78) Summer and Winter carry the sun and the snowflake, as Plane and RV carry theirs;
-   Food is Self-sufficient, Eating out or Mix; Season follows the dates (November to March Winter, otherwise Summer) until picked by
-   hand; the device remembers open or closed. (9) Pick templates, Travelling by and More choices; (0.91) a template given a colour shows it on its pill — filled once
-   picked, outlined until then, the others violet once picked; workout colours (Swim blue, Bike yellow,
-   Run green, Strength orange, Breath work lavender, Mobility pink) until one is given a colour of its own; each picked workout its own Context line
-   (Indoor, Outdoor, Race) set in under them — Run outdoors and Swim indoors on one trip (0.67); templates without an activity area come last, under Other Templates (0.62; his casing 0.78). (10) Laundry: per-night things count only the nights before a wash — 4 unless 3, 5, 7, 10 or 14; shown as
-   ×4 · laundry with a washtub. (11) This Device: how many trips, things and templates.
-1. **Packing a trip** (Trips mark): tap to tick / untick; the round button ticks a section; (0.82, spec 07 part 20)
-   "Green as you go" — the ring beside each heading's count, the green check and green heading when it is done, the
-   round button unchanged — and "Under the trip's count" — "23 left · 2 to charge · about 25 min", All packed, the time
-   from his own pace (the middle time between ticks over his last packings, a pause over 10 minutes a break, 45 s a
-   thing until 20 are measured); Before you go
-   (0.77: one card, one count of what is left, red / orange / green All set — folded to one line, its arrow opens it;
-   0.101: its arrow folds it to one line whenever he likes, and this device remembers that per trip;
-   its parts: the checks — cabin red/orange, a battery in a checked bag red (0.76), expiry six months ahead for
-   passports/IDs; To do — the reminders due, each with its template's icon, a tap ticks — and (0.101, spec 07 part 21) a
-   thing's own reminders due, as "Camera: Empty the SD card", the same tick as under its line; To charge from the day before
-   the trip, with "1 of 2", a charge tick apart from packing — and (0.87) "Charge tonight" on the iPhone at 20:00 the
-   evening before, the names not charged yet, four then how many more, only while something is left, a tap opens
-   the trip at To charge); the pen opens Trip settings (every field it holds, Plane or RV and Pack weather gear anyway included, nothing folded, new dates leaving the season as it is — 0.76;
-   Save rebuilds, own ticks/additions/what was sent stay; a swipe down closes it only when nothing is changed — 0.62); Start a new trip from this one, and last Clear every tick (asks first; 0.79 — Tick everything gone); the round button's Undo for 6 seconds above the add bar (0.79); Save as
-   Excel and Share side by side; folding sections (remembered per trip; 0.101: the two-arrow button beside Group by
-   folds every section at once and, all folded, opens them all; on the Mac Option-click on a section's arrow too); ⊘ not this time (any tick goes — 0.62), ↻ back unticked; (0.104, spec 03 "A line's menu") a line's menu — right-click
-on the Mac, held on the iPhone, a tap still ticks: Show note (the Swedish name, the thing's note, its templates'
-notes, the line's note on this trip or for the way home; No note, switched off, when nothing), Open thing (Cancel or
-Save back to the trip), Tick and Not this time as a tap and ⊘; on the Mac the pointer resting on a line shows its
-notes; (0.105, spec 03 "Several lines selected") "Several lines at once, on the Mac": ⌘-click selects a line (again lets
-it go), ⇧-click every line from the one chosen last to this one as the list shows them, across its headings, ⌘A every
-line shown; selected lines take the Mac's accent colour and are not ticked; with two or more a bar above Add a thing —
-"4 selected", Tick, Untick, Not this time, Move to bag (the trip's bags), Clear; right-click one of them and its Tick
-and Not this time act on all; Space ticks them, Esc lets them go; a plain click still ticks just its line; (0.101, spec 07 part 21) two lines after the reminder's: a thing's
-   own reminders — "2 left" in orange on its line, under it once ticked "Before it goes: …" each with its own tick, in
-   Before you go's To do at their step as "Camera: …", one tick wherever ticked — and a line "with Camera" that came along
-   with another thing (its own bag and place; goes when the camera goes unless a template, another thing or he himself
-   put it there, a packed one stays; ⊘ on the camera sets it aside too, ↻ brings it back); Group by ("Sorting" until 0.101; "puts the lines under headings") When /
-   Into / From where / Category / Section / Template / Whose it is (0.103: under the owner of each thing, Both have one last — pack
-   what you share on your own); Weather line with + and Add all; tap a bag for Goes in the cabin; Bags fill
-   colours and the scale reading, Clear, up to three photos, "Tap to weigh" on a bag with nothing weighed (0.62); (0.83) + Add a bag at its foot, as in Bags out, "nothing in it yet" and its ✕ for a bag added empty; Set place under "No place set"; (0.69) opened from a place's label, only what is kept there — the place's name
-   under Group by shows every line again; typing a thing adds it
-   to this trip only, Bought on site adds it ticked; Delete trip at the very end asks first (things and
-   templates stay); a trip someone sent arrives Quick, and sharing sends just the list (0.62); (0.77) Take a break —
-   since 0.84 "the round cup" — at the end of the count's line while packing — how far you have come (41 of 63, your
-   list's groups under Group by ✓ or N left, To charge, To do), Continue when? In an hour / This evening 19:00 / Tomorrow 18:00 or
-   your time / Just pause, the iPhone's "🎒 Back to packing" (the backpack since 0.84) and since 0.84 "the cup shows
-   when, small beside it (19:00; on another day, Fri 18:00)" (the button's "Back at 19:00" until then), Add to
-   Calendar "— filled once a time is chosen —" (0.84) (nothing added until you say), one break per trip, gone when
-   the last thing is ticked, from the Mac your iPhone reminds you. (34 lines since 0.105, counted from the code.)
-2. **Pack by voice (iPhone, a test)** (Trips mark, 0.71 — spec 07 part 10): the button at the end of a trip's
-   Group by row (Sorting until 0.101) walks what is still to pack, place by place as From where groups them — the place, then the thing
-   ("Garage. Goggles.") — and listens for five words; Packed ticks, Skip sets aside (as ⊘), Later moves on
-   unticked, Where says the place again, Stop ends; other ways of saying them (packed it, next, not this time,
-   that's all); the count at each new place and after every five things ("Garage done, 12 of 40"); English,
-   understood on the iPhone itself without the internet, nothing leaves it, AirPods work; asks for the microphone
-   and speech recognition the first time, and says where to allow them; the panel (thing, place, said, heard, the
-   five words as buttons); the screen stays on, put away it stops; at the end what it did, how often it understood,
-   how long it took, each answer — and it stays only if it understands at least 9 times in 10 and beats tapping;
-   "once more?" over what was left for later; a scanned place code starts it at that place (switch on the panel).
-   (8 lines.)
-3. **On site** (Trips mark): the door appears once the trip began or something was bought, with a summary line
-   ("2 bought · 1 left · 3 notes · home 4/9"); Bought on site; Left on site with Undo; Maintenance notes (also
-   dated onto the thing); Pack to go home with its own ticks; Used up / Undo; search with ✕ (Tick everything until 0.79);
-   notes and Open on the way home; the packed-bag photos at the top, Next steps through them. (10 lines.)
-4. **After a trip** (Trips mark): Review (since 0.84 its first line says where: "the violet button beside Done at the
-   top of a trip, there once the trip has started — On site, or after it (a trip with no dates has it all along)";
-   then tap unused, type missed, pick its template, Add, Save); the loop strip
-   under a trip's name (Plan · Pack · On site · Review · Refine) with the step's own mark — a map, a suitcase with
-   a tick, a pin on a map, a magnifier, a sprout (0.77; the tab's mark until then) — and (0.101) "As in the Stations
-   row: a step done is in full colour, the one you are on is lightly shaded with a stronger ring, the steps ahead are
-   outlined." (until 0.101 "the step it is at filled in"); nothing is removed — "Didn't
-   use" adds to history, missed things go onto a template. (4 lines.)
-5. **Trips** (Trips mark): Now, Coming up and Done — Now always there; Planned / Packing / Ready; reviewed trips fold
-   away; Your year; All your trips with the map; the pin opens Where you have been (pins with counts, line oldest
-   first, card per place; a trip joins as soon as it has a place). (3 lines.)
-6. **Your templates** (Templates mark): templates are the building blocks, in activity areas (GA, WET…); the areas are
-   his — the Activity areas pill, at the foot of the tab after the last area (0.91; under the Refine card until then): + Add (a name only), pen, grip ≡ (Mac arrows), Remove (asks; one holding templates
-   stays and says which; Workout, Exercise & Training always stays), nothing until Save, both devices the same (0.89); each has
-   an icon (the one its name suggests — a beach template gets the lounger under its parasol — or one of 132 drawn ones under six headings, or Letter; 50 until 0.74, 91 until 0.92, whose 41 close each heading so the ones he knows keep their places; 0.91: Find an icon finds one by its name or other words for it in English, Swedish or German — flyg, cykel, Fahrrad — the ✕ shows all, ⌘F on the Mac); + New asks the activity area; rename, ✕ takes a thing off (asks; the thing
-   stays), (0.90) a colour of his — Automatic or "one of seventeen, in two rows" (fifteen until 0.101, when "then Red, Plum,
-   Violet, Indigo, Navy, Light blue, Olive, Light yellow, Sand, Brown and Grey — on the pale ones the icon is drawn dark, so
-   it reads" came in), How many and Section per template, a blank How many or Note = "the same as the thing" (0.62); Find a thing on this template ("3 of 40", ✕, adding clears it);
-   Choose from your things (in the order ticked) or type a new one (one already there is not added twice — 0.62);
-   folding in the picker (Fold all / Unfold all, counts, search opens
-   all); Group: sections, When, Into, From where, Kind, A–Z; Activity area is a drop-down above Delete template — Always packed, his areas, No activity area, a new area at
-   its foot; a template moved out of WET loses its own Context (0.89; a door beside Delete since 0.62); Delete template asks first; Arrange — drag headings and things, rename or remove a heading (0.63); Share at the top (a grab
-   list's at its bottom right, round, under Ready to go — 0.84); Refine (violet card) after two or more reviews — Keep / Drop. (17 lines since 0.89, counted from the code.)
-7. **Care** (Care mark): Your things (changes reach trips ahead on unticked lines; a name he has is not added
-   again — 0.62); (0.104, spec 05 "Before a trip") a thing's page order now Name, Notes, Before a trip (Battery, Also
-   pack, Remember, On a plane, Valid until), Photos, Kind of thing…, Care, and at its foot one line "a change reaches all
-   its templates, and past trips stay as they were packed" (was: Name, Notes, Photos, Remember with it, Goes with, Kind
-   of thing … On a plane, Battery, Valid until — 0.101); a line of its own on the frame: the chevron or its title line
-   folds it to one line that says what is set ("Battery · Also pack Charger · 1 reminder", "Nothing set"), kept on this
-   device for every thing; a line on On a plane and Valid until: a pill turns on (filled) or off, the hint beside the
-   date (a document: 6 months ahead), how far away it is, +1 month … +10 years; (0.101, spec 07 part 21 — named Remember
-   and Also pack since 0.104) a line on the two: reminders with a When, where they show (To do at their time, under the
-   line when ticked), + Add opens the line for a new one (type, When, Add), tap to change words or When or remove, the
-   grip ≡ / the Mac's arrows; Also pack's things come along as their own lines, + Add and ✕; nothing changed until Save;
-   Just added at the top until you
-   leave; ✕ in search; (0.69) the search finds words in a thing's notes and its templates' notes, the matching line
-   under the thing; the rest of a thing's page — its templates'
-   notes under Notes, places to tap under Kept at home, No bag, Care how often and what to do (0.62); Bags with max weight,
-   litres, empty weight and their own page; All your things · table (sort, filter, columns, Change all — the line says what changed, Undo puts
-   back just that, the bar counts ticked things out of sight — 0.62;
-   own window on the Mac); Filter by every column (pills, Clear); Sort up to three levels (blank last); the arrow
-   opens the thing and returns to the same spot; Services List or Calendar (Done today, Today); the numbers under
-   the services; the bag page's saving line — (0.98, the Apple way) "Everything you change on a bag’s page — its
-   numbers, Notes, the desk’s words and pills, the switches, a new name and its pockets — is kept as you go and saved
-   only when you leave the page with Done (⌘S on the Mac); Duplicate and Its details save it first. So typing, moving
-   to the next field and scrolling never wait. Switch to another app and back and the page is still open with all of
-   it; close the app (swipe it away) or quit it and nothing you did not confirm with Done is kept." (0.94 to 0.97 it
-   said the app going to the background saved it, and that a glance at Control Center saved nothing); its Cancel line
-   (0.98) "… nothing you changed there is kept, the pockets included." (until 0.98 "the pockets go back as they were
-   too"). (34 lines since 0.104, counted from the code — the line on On a plane and Valid until became two, Before a
-   trip's and its pills'.)
-8. **To do** (To-do mark): To do (0.101: Priority at the top — "!" when adding, or held / right-clicked Mark as
-   priority; a ticked to-do goes into Done at the foot, folded until tapped, Undo under the list; To buy the same with
-   Bought); (0.101, the second line) "The To do tab wears a small red badge: how many to-dos
-   and to-buys are still open, together — no badge when there are none. VoiceOver says the two counts; on the Mac,
-   rest the pointer on the tab to see them (3 to do · 2 to buy)."; To buy with worn-out or run-down suggestions, Undo after a removal (0.62); Send to Reminders into the list
-   "To buy · Packing", each once, dated, all day, ticks read back; ticks and removals here follow there, and a reminder deleted there can be sent again
-   (0.62). (4 lines since 0.101.)
-9. **Settings** (Settings mark): Remind me to pack (9 in the morning, per device, next reminder shown; says in red when the iPhone does not allow
-   notifications, switch on or off, and where to allow them — 0.62); (0.77) Messages when a trip moves on (iPhone, on
-   until switched off: Have a good trip when it sets off, else at 8; Welcome home at 10 the morning after, tap → the
-   review; (0.87) the same switch holds Charge tonight, at 20:00 the evening before, while something is still to
-   charge; nothing without lines or dates, or once reviewed); (0.92) Show my things in Spotlight (on unless switched
-   off, per device: a thing's name in Spotlight shows where it is — packed in which bag and pocket on a trip under way,
-   else where it usually goes and is kept at home — with its photo; a tap opens its page; found by kind, owner,
-   templates and brand, never its notes; nothing while the iPhone is locked; off takes them out at once); iCloud sync
-   (times, what is not in iCloud, Sync now, Copy details for Claude, "Can't tell" explained — 0.62; since 0.101 first
-   "at its top right the same dot as on Home, and its words in that colour — green In sync, orange while changes are on
-   their way, red Stuck", and "With iCloud on, each device checks in by itself every quarter of an hour while it is
-   open, so the card says when each was last there; Sync now checks in from here at once"; since 0.104, in place of
-   "Receiving from iCloud that has hung for ten minutes says so in red: quit Packing and open it again.": "When
-   receiving or sending hangs, the app restarts its connection to iCloud by itself after five minutes, as quitting
-   Packing and opening it again would, and the card and the dot on Home say so: “Receiving was stuck — restarted the
-   connection at 07:51.” It waits while a page holds changes you have not confirmed with Done. Stuck in red: Restart
-   sync on the card does it at once."); Save a backup / restore (a copy is kept
-   first; when the last backup was saved, where the library came from — 0.62); Your first real trip door; Your choices (places, owners, packers, conditions, When steps; the pen renames, the arrows move, the grip drags (0.70), owners stay A–Z,
-   no duplicates, the reason for a refused remove right under it, Owners from his things when he has no list — 0.62);
-   (0.69) each storage place's square code and its label for the P-touch, 12 mm tape (iPhone: Share → Save Image, and
-   Brother's app takes it from Photos; Mac: saved as a picture), all places at once; the Camera on a label opens the
-   trip being packed on that place, what goes back after a trip, or everything kept there — Open on the place's page
-   shows the same on the Mac; Worth a look
-   (only when something seems wrong; one-press fix such as Remove it; an undated photo nothing shows goes only on Remove — 0.62); Open a shared link (trip arrives unticked,
-   template links to existing things — with a name he has, a name of its own or Replace (0.62) —, grab list takes a free Home place or waits);
-   (0.90, the sixth line, after the first-real-trip door) How it works' own search — "How it works has a search field
-   at its top: type a word and only what says it shows — each paragraph under its part, with the word marked, and at
-   the top how many places say it (“4 places”). Capitals and accents do not count; a part whose heading alone says it
-   shows whole. The ✕ brings the whole guide back, where you were reading. On the Mac ⌘F puts the cursor in the
-   field, and Escape empties it." (11 lines; 10 until 0.90.)
-10. **Shortcuts and the Action button** (Home mark): three actions (Choose a grab list, Open a grab list, Open my next
-   trip); the Action-button path (iPhone Settings → Action Button → Shortcut → Packing → Choose a grab list); if
-   Packing is missing, open it once; Home Screen or Siri ("Open Swim in Packing"); (0.86) hold the Packing icon on
-   the Home Screen for the four grab lists opened most recently — on the Mac, right-click its Dock icon for all of
-   them; since 0.105: "Hold the Packing icon on the Home Screen: New Thing opens a new, empty thing’s page, and below
-   it are the three grab lists you opened last — tap one and it opens, ready to tick. On the Mac, right-click Packing
-   in the Dock for New Thing and all your grab lists." (5 lines.)
-11. **iPhone and Mac** (Settings mark): both hold the same library through iCloud, a change arrives within a minute or
-    so; the magnifier searches everything (a thing's notes too — 0.69); every page's Cancel and Save/Done and the swipe
-    that asks (0.92) — and (0.98, the Apple way, replacing 0.94's "Put the app away with a template, Your choices or a
-    bag open and what you changed there is kept; back in the app, Cancel puts back only what you change after that.")
-    "Switch to another app and back with a page open and it is still open, with what you changed; close the app (swipe
-    it away) or quit it and what you did not confirm with Save or Done is not kept — as in Calendar or Contacts."
-    (§20a); (0.93) "Save keeps only
-    what you changed on that page — a change made on the other device while it was open stays" — (0.95) ", and so does
-    what it added to the same list (a section, a kind of thing, a grab list’s things)" — (0.98) "; Cancel never touches
-    what the other device changed." (0.95 to 0.97: "Cancel on a bag takes back only what you changed there.") — (0.102,
-    warn instead of merge, §20c) "If the other device changed the same grab list, template (its name, look or sections),
-    kit or list of Your choices while your page was open, Save or Done asks first — “Changed on your iPhone meanwhile”:
-    Keep both keeps what each device added and took off, Keep mine keeps your page as it is. If its change arrives only
-    after yours was saved and takes its place, a small note names what was changed there — open it to check." — (0.93) "If a change cannot be
-    saved, a small note says “Couldn't save that — try again.” The screen then shows what is kept; just do it again"
-    — (0.94) "— a bag, a template or Your choices stays open with what you changed, so Done again saves it." (§20b); on the Mac Escape closes a window as its Cancel or Done does, never saving
-    (0.62); (0.103) the last line now also says "⌘S is Save (or Done) on every page, even one that only shows
-    something, like a trip. ⌘1 to ⌘6 change tabs. The All your things window closes with Done or ⌘W. Every key is on
-    its own card under Keyboard shortcuts, the last part of this guide."; (0.105) after "change tabs.": "⌘N opens a new,
-    empty thing’s page from any tab, as a new note in Notes — Save makes the thing, Cancel makes nothing (in Your things
-    too; on a thing’s page ⌘N is Save and New); a new window is ⌥⌘N. ⌘K is Quick open: type a few letters of a thing, a
-    trip or a template — a thing’s Swedish name too — and Return opens it, or of a command such as Go to Care or Sync
-    details; on a trip’s page it offers the trip’s Group by choices and Fold all. ↑ ↓ move, Esc closes it." (5 lines.)
-    Also (0.105), before that last line, a line of its
-    own: "Undo: on the Mac, Edit ▸ Undo (⌘Z) takes back your last change, whatever page it was on — a tick or a heading’s
-    ticks, something set aside, things added to or taken off a trip, a thing’s or a template’s Done, a delete (a trip, a
-    thing, a template or a bag comes back whole) — and the menu says which: “Undo Tick Passport”. ⇧⌘Z puts it back. Up
-    to 50 steps, kept until the app quits or a restore. On the iPhone, shake it, or swipe left with three fingers. On a
-    page with its own fields — a thing, a template, Trip settings — undo is your typing’s, never the library’s. Undo takes
-    back only what is still as you left it: what your other device changed since stays, and a small note says so
-    (“Partly undone — Passport was changed on your iPhone”). The 6-second Undo under a trip and To do’s Undo take back
-    the same step — never twice." (6 lines.)
-12. **Keyboard shortcuts** (0.103; not one of the `topics` — a part of its own, `KeysGuide`, §7b): every key the app
-    answers, as cards of key caps.
-13. **Signs in this app** (0.127; the last of the `topics`, section Home, 11 lines): every mark and colour that means something, each with its one meaning: the line's round tick, the group heading's round tick (the only tick on a trip heading), the grab list heading's ring, the faint ⊘ and ↻, ＋ Add, the sync dot, the Sample tag, the red line above Create trip, the part colours, the full-colour main button. Findable by search like any topic.
+**A picture** (`GuidePicture`, `Guide/GuidePictures.swift`): `Image("guide-<name>")` from `App/Resources/Guide.xcassets`
+— each image set holds the day picture and the night one (appearance "dark"), so the picture follows the device's look
+with nothing to choose. Drawn at most as wide as it really is (its points), narrower when the card is narrower (the
+iPhone: about 0.85×), aspect kept, radius-10 corners, a 1-pt `Theme.line` ring. Its numbered circles
+(`GuideNumber`, 20 pt: white figure on near-black by day, black on white by night, a 1.5-pt ring of the opposite
+colour, so it reads on any part of a screen) sit where `App/Resources/guide-marks.json` says, in the picture's own
+points, scaled with it. The picture is a button (id `guide-picture-<name>`, VoiceOver "Picture of <part>. Shows it
+bigger"); under it at the right a small outlined capsule in the tab's colour says what a tap does — **"Tap to see it
+bigger"** (the Mac: "Click to see it bigger") — his sign rule (19 Nov 2026): when a tap is not obvious, the screen
+itself says so. A tap on either opens the part bigger.
 
-**Tests.** `testWhatsNewStartsWithThisVersion` (topics 0 and 1 exist), `testTheLoopShowsWhereATripStands` (loop
-card, first-trip card, Words), (0.79) `testHowItWorksExplainsThePackingDayStations` (the Packing day part is there;
-its six stations in order, "1 · " … "6 · ", each wearing its own mark — the label of `guide-day-<key>-mark` is his
-pick's — the first five saying what turns them green, Weigh that it opens by itself, Tags the bag's Has an AirTag;
-pictures `day-howitworks-1`/`-2`, day and night; seen red with the card left out: "How it works has no Packing day
-part"); (0.90) `testHowItWorksSearchShowsOnlyWhatSaysTheWords` (§7a); (0.103) `testHowItWorksHasAKeyboardShortcutsTopic`
-and model `KeyGuideTests` (§7b). **Not covered:** the number of topics, their order, their text.
+**Bigger** (`GuideViewer`, a sheet over How it works, container `guide-viewer`): the part's mark and title (Title 3 bold
+in the tab's colour), **Done** at the right (filled `HeaderButtonStyle` in the tab's colour, id `guide-viewer-done`;
+Escape on the Mac), then the picture as wide as the sheet (circles 24 pt) and its lines in Body with 20-pt circles.
+iPhone: the picture fills the width (16 pt each side); pinch zooms it 1–4×, a drag moves it while zoomed, a double tap
+goes to 2× and back; the line "Pinch or double-tap the picture to zoom." (Footnote muted) says so. Mac: the sheet is
+1.5 times the picture's width plus 32, at most the screen's width less 120, never under 480; 420 to 700 points tall.
+
+**How the pictures are made** — never by hand, never with his data:
+1. The screen test `testGuidePictures` (end of `UITests/AMSPackingUITests.swift`) walks the app on an iPhone 17 Pro
+   simulator with the invented sample library and its launch modes (`-uiTestingOnTrip`, `-uiTestingPackingDay`,
+   `-uiTestingSamples` …), one `guideShot(app, "<name>", area:, top:, bottom:, circles:)` per picture: the whole screen
+   as `<name>.png`, and `<name>.json` with the cut-out (full width, from 8 pt above the highest `area` element to 8 pt
+   below the lowest, never above the status bar's 54 pt) and each circle's place (the element's left edge, middle or
+   right edge, at its vertical middle). It is skipped unless `GUIDE_SHOTS` is set (`TEST_RUNNER_GUIDE_SHOTS=<folder>` on
+   the xcodebuild line), and on the Mac.
+2. It runs twice on one simulator: `xcrun simctl ui <device> appearance light`, then `dark`, each into its own folder.
+3. `python3 tools/guide-pictures.py <day folder> <night folder>` cuts both with the DAY run's cut-out (the same layout),
+   keeps 256 colours (flat screens stay sharp at a third of the size), writes `Guide.xcassets/guide-<name>.imageset`
+   (3x) and `guide-marks.json` (`{"<name>": {"size": [w, h], "marks": [[n, x, y] …]}}`, points relative to the cut-out).
+   Run it again after any change to a screen a picture shows.
+A part whose picture or marks are missing from the app shows its lines only (`GuideCircles.picture` → nil).
+
+**Tests.** `testWhatsNewStartsWithThisVersion` (How it works opens with `guide-topic-0` and `guide-topic-1`),
+`testHowItWorksPictureOpensBigger` (0.131: `guide-picture-home` is there, a tap opens `guide-viewer`, `guide-viewer-done`
+closes it and How it works is still open), the loop, first-trip, search and keys tests of §7a–§10.
 
 ### 7a. Search in How it works (0.90; `HowItWorksScreen`, `GuideSearchResults`, `GuideHitCard`, `GuideMarks` in `Guide/GuideScreen.swift`; the matching in `Core/Sources/PackingLibrary/GuideSearch.swift`)
 
@@ -1426,20 +1191,21 @@ list):
 2. `loop` — "The loop" (`LoopGuideCard.title`): its first line (`LoopGuideCard.intro`), the five steps "<name> —
    <sentence>" (`LoopStep.explained`) and the bold line (`LoopWords.footer`). **Not** the picture: its boxes repeat the
    steps' words.
-3. `words` — "Words" (`WordsCard.title`): every entry "<term> — <meaning>". **The Words list IS searched** — it is a
-   part of How it works, and a word he wonders about is the likeliest thing to look up.
-4. `topic-<n>` — each topic, its title and its lines (n = the topic's own number, as `guide-topic-<n>`), and, right
-   after `Packing a trip` (`HowItWorksScreen.stationsAfter`), `stations` — "Packing Stations"
-   (`PackingDayGuideCard.title`): its first paragraph (`.intro`), the six stations "<n> · <name> — <words>"
-   (`PackingDayGuideCard.says`; not the drawn marks' descriptions), its four closing lines (`.more`).
-
+3. `topic-<n>` — each part (0.131: `HowItWorksScreen.topics`, 32 parts), its title and its lines' words (`GuideLine.text`;
+   a line's circle number is not searched, nor the pictures). Until 0.130 a `stations` part — "Packing Stations"
+   (`PackingDayGuideCard`) — followed `Packing a trip`; since 0.131 the Stations are a topic like the others.
+4. `words` — "Words" (`WordsCard.title`): every entry "<term> — <meaning>" — after the parts since 0.131 (third until
+   then). **The Words list IS searched** — it is a part of How it works, and a word he wonders about is the likeliest
+   thing to look up.
 5. (0.103) `keys` — "Keyboard shortcuts" (`KeyGuide.title`), the last part: the line at the top, each card's heading
    with where its keys work (and its line), and each row "<action> — <keys in words> (<keys as symbols>). <note>
    <card>." (`KeyGuide.paragraphs`, in the model): "Save, or Done — Command S (⌘S). On any page." — so the key names, the
    symbols he sees in a menu and the action words all find it.
 
 `Loop.swift` and `PackingDay.swift` gave up their inline sentences for these statics in 0.90 (the cards draw the same
-words); `Words.swift` gained `WordsCard.title`, `FirstTripCard` its `title`.
+words); `Words.swift` gained `WordsCard.title`, `FirstTripCard` its `title`. (0.131: `PackingDay.swift`'s guide card is
+gone; its words are in spec 08.) A hit card's look: a part wears its tab's `SectionMark`; the stations' own look (Pack
+green ring, sun-out-of-a-case mark) went with their card in 0.131.
 
 **How words match** (`GuideSearch`, model-tested): as the app's other searches — `normName` (trimmed, lower case, runs
 of spaces as one) and the words are ONE phrase ("bag weight" finds "bag weight", not "bag … weight"); and, the guide
@@ -1581,6 +1347,8 @@ card's six rows `Home, Command 1` … `Settings, Command 6, or Command comma`, `
 
 ## 8. *Your first real trip in 6 steps* (`FirstTripCard`, `FirstTripScreen`)
 
+**0.131:** each step says one sentence (two or three until then — the old words are in spec 08); the titles, ids and order are unchanged.
+
 **Purpose and origin.** His idea 13 (2 Oct 2026, 0.47): "the whole app as one path, numbered, at the top of How it
 works"; its own door since 0.56. The SAME card is used in both places "so the two can never say different things".
 
@@ -1646,6 +1414,8 @@ the mark he picked (0.77), no step says "You are here" in the guide. (The same t
 ---
 
 ## 10. *Words* — the glossary (`Guide/Words.swift`)
+
+**0.131:** the Words card stands after the parts (third, before every topic, until then), and its longest meanings — Activity area, Quick, Cabin bag, On site, Set aside ⊘, Loop strip, Packing Stations, Lost bag, Before you start — say one sentence (their old words are in spec 08).
 
 **Purpose and origin.** His asks in tests F.7 and I.2 (2026-09-28): "We need to create a definition of words there,
 a new chapter with these definitions", and "What do you mean by kit? … write that in the definition section".

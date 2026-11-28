@@ -18977,41 +18977,23 @@ final class AMSPackingUITests: XCTestCase {
         shot(app, "day-ready")
     }
 
-    /// How it works has a part of its own for the Packing day (his ask, 13 Oct 2026: "write about
-    /// the Packing-Day-Stations in the How-this-works"), right after Packing a trip: each station in
-    /// order, wearing its own mark (what it shows in its label), with what turns it green.
-    func testHowItWorksExplainsThePackingDayStations() {
+    /// How it works in pictures (0.131, his rule of 27 Nov 2026; spec 06 §7): Home's part has its picture,
+    /// the screen itself says what a tap does, a tap opens the part bigger in a sheet of its own, and Done
+    /// closes only that sheet. The Packing Stations are a part with its own picture.
+    func testHowItWorksPictureOpensBigger() {
         let app = launch()
         tab(app, "settings")
         tap(app, id: "settings-howitworks")
         XCTAssertTrue(appears(app, "guide-howitworks", timeout: 5), "How it works did not open")
-        XCTAssertTrue(waitUntil { self.guidePart(app, "guide-day-title").exists }, "How it works has no Packing day part")
-        let title = guidePart(app, "guide-day-title")
-        toTopThird(app, title)
-        shot(app, "day-howitworks-1")
-        let marks = ["bags": "Two bags on the floor", "pack": "A list going into an open case",
-                     "weigh": "A luggage scale, a bag hanging from it", "tags": "A luggage tag and an AirTag",
-                     "photos": "A photo print with a bag", "ready": "A bag by the door"]
-        for (n, key) in ["bags", "pack", "weigh", "tags", "photos", "ready"].enumerated() {
-            let part = guidePart(app, "guide-day-\(key)")
-            XCTAssertTrue(part.exists, "How it works says nothing about the \(key) station")
-            XCTAssertTrue(words(part).hasPrefix("\(n + 1) \u{00B7} "), "station \(n + 1) is out of order: '\(words(part))'")
-            XCTAssertTrue(words(part).contains("Green when") || key == "ready", "\(key) does not say what turns it green: '\(words(part))'")
-            let mark = guidePart(app, "guide-day-\(key)-mark")
-            XCTAssertEqual(mark.exists ? mark.label : "no mark", marks[key], "the \(key) station does not wear its own mark")
-        }
-        XCTAssertTrue(words(guidePart(app, "guide-day-weigh")).contains("opens by itself"), "Weigh does not say it opens by itself")
-        XCTAssertTrue(words(guidePart(app, "guide-day-tags")).contains("Has an AirTag"), "Tags does not name the bag's switch")
-        // 0.81: the new name, and what each station gained (his decisions of 14 Oct 2026).
-        XCTAssertTrue(words(title).contains("Packing Stations"), "How it works still says '\(words(title))'")
-        XCTAssertTrue(words(guidePart(app, "guide-day-bags")).contains("Add a bag"), "Bags out does not explain + Add a bag")
-        XCTAssertTrue(words(guidePart(app, "guide-day-tags")).contains("Remind me"), "Tags does not explain Remind me")
-        XCTAssertTrue(words(guidePart(app, "guide-day-ready")).contains("Add a reminder"), "Ready does not explain Add a reminder")
-        // 0.86: no tags inside another bag (his yes of 15 Oct 2026).
-        XCTAssertTrue(words(guidePart(app, "guide-day-tags")).contains("inside another bag"),
-                      "Tags does not explain that a bag inside another has no card")
-        toTopThird(app, guidePart(app, "guide-day-tags"))
-        shot(app, "day-howitworks-2")
+        XCTAssertTrue(app.buttons["guide-picture-home"].waitForExistence(timeout: 5), "Home's part has no picture")
+        XCTAssertTrue(app.buttons["guide-picture-stations"].exists, "the Packing Stations part has no picture")
+        shot(app, "guide-pictures-0")
+        tap(app, id: "guide-picture-home")
+        XCTAssertTrue(appears(app, "guide-viewer", timeout: 5), "a tap on the picture did not open it bigger")
+        shot(app, "guide-pictures-1-bigger")
+        tap(app, id: "guide-viewer-done")
+        XCTAssertTrue(disappears(app, "guide-viewer", timeout: 5), "Done did not close the bigger picture")
+        XCTAssertNotNil(find(app, "guide-howitworks"), "Done closed How it works too")
     }
 
     // MARK: - Search in How it works (0.90, his ask of 19 Oct 2026; spec 06 §7a)
@@ -19068,9 +19050,9 @@ final class AMSPackingUITests: XCTestCase {
         let count = app.staticTexts["guide-search-count"]
         XCTAssertTrue(waitUntil { self.words(count) == "2 places" }, "the count says '\(words(count))', not 2 places")
         XCTAssertFalse(app.staticTexts["guide-hit-topic-1-0"].exists, "a paragraph that does not say it shows")
-        // Packing a trip's Siri paragraph is 8 since 0.111 (a new first paragraph); Shortcuts is topic 12
-        // since 0.117 (Inventory before it).
-        for (part, n) in [("topic-1", 8), ("topic-12", 3)] {
+        // 0.131 (the guide in pictures and short lines): On your trip (topic 4) says it in its third line,
+        // Shortcuts and the Action button (topic 29) in its fourth.
+        for (part, n) in [("topic-4", 2), ("topic-29", 3)] {
             XCTAssertNotNil(find(app, "guide-hit-\(part)"), "the part \(part) is not shown")
             XCTAssertFalse(guideHit(app, "guide-hit-\(part)-title").said.isEmpty, "the part \(part) shows no heading")
             let hit = guideHit(app, "guide-hit-\(part)-\(n)")
