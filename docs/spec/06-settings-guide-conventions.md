@@ -1129,7 +1129,10 @@ screen of their own (Pack by voice, Shortcuts, iPhone and Mac, Signs) are lines 
 **A picture** (`GuidePicture`, `Guide/GuidePictures.swift`): `Image("guide-<name>")` from `App/Resources/Guide.xcassets`
 — each image set holds the day picture and the night one (appearance "dark"), so the picture follows the device's look
 with nothing to choose. Drawn at most as wide as it really is (its points), narrower when the card is narrower (the
-iPhone: about 0.85×), aspect kept, radius-10 corners, a 1-pt `Theme.line` ring. Its numbered circles
+iPhone: about 0.85×), aspect kept, radius-10 corners, a 1-pt `Theme.line` ring. **Drawn only while in sight**
+(`onScrollVisibilityChange`, threshold 0.001): the guide builds every part at once (its search and the tests need them
+all), and 28 full pictures held at once would weigh about 200 MB; out of sight, a frame of the same size in `Theme.line`
+at 40 % keeps the page's length. Its numbered circles
 (`GuideNumber`, 20 pt: white figure on near-black by day, black on white by night, a 1.5-pt ring of the opposite
 colour, so it reads on any part of a screen) sit where `App/Resources/guide-marks.json` says, in the picture's own
 points, scaled with it. The picture is a button (id `guide-picture-<name>`, VoiceOver "Picture of <part>. Shows it

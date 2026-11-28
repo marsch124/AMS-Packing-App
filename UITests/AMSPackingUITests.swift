@@ -18987,6 +18987,7 @@ final class AMSPackingUITests: XCTestCase {
         XCTAssertTrue(appears(app, "guide-howitworks", timeout: 5), "How it works did not open")
         XCTAssertTrue(app.buttons["guide-picture-home"].waitForExistence(timeout: 5), "Home's part has no picture")
         XCTAssertTrue(app.buttons["guide-picture-stations"].exists, "the Packing Stations part has no picture")
+        toTopThird(app, app.buttons["guide-picture-home"])
         shot(app, "guide-pictures-0")
         tap(app, id: "guide-picture-home")
         XCTAssertTrue(appears(app, "guide-viewer", timeout: 5), "a tap on the picture did not open it bigger")
@@ -20053,7 +20054,8 @@ final class AMSPackingUITests: XCTestCase {
 
     /// Where a numbered circle sits on its element: its left edge (the default), its middle, its right edge.
     /// `.before`: just left of a small icon button, so the circle never hides the icon; `.top`: on its top edge
-    /// (a row of chips, whose words the circle would cover); `.headline`: the left edge, 16 points below its top.
+    /// (a row of chips, whose words the circle would cover); `.headline`: as `.leading`, 16 points below its top. `.leading` sits 10 points left of the element, so it never
+    /// covers its first letter.
     private enum GuideSpot { case leading, center, trailing, before, top, headline }
 
     /// One picture of How it works (0.131, his rule of 27 Nov 2026: each part = one picture of the real
@@ -20083,12 +20085,12 @@ final class AMSPackingUITests: XCTestCase {
             let f = e.frame
             let x: CGFloat, y: CGFloat
             switch spot {
-            case .leading: (x, y) = (f.minX, f.midY)
+            case .leading: (x, y) = (f.minX - 10, f.midY)   // just left of the words, never on their first letter
             case .center: (x, y) = (f.midX, f.midY)
             case .trailing: (x, y) = (f.maxX, f.midY)
             case .before: (x, y) = (f.midX - 28, f.midY)
             case .top: (x, y) = (f.midX, f.minY)
-            case .headline: (x, y) = (f.minX, f.minY + 16)
+            case .headline: (x, y) = (f.minX - 10, f.minY + 16)
             }
             marks.append([Double(n), Double(max(10, min(screen.maxX - 10, x))), Double(y)])
         }

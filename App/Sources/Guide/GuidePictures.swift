@@ -70,14 +70,23 @@ struct GuidePicture: View {
     let picture: GuideCircles.Picture
     var fill = false
     var circle: CGFloat = 20
+    /// Drawn only while it is in sight: How it works builds every part at once (its search and the tests
+    /// need them all), and 28 full pictures held at once would weigh about 200 MB. Out of sight, an empty
+    /// frame of the same size keeps the page's length.
+    @State private var inSight = false
 
     var body: some View {
         let natural = picture.natural
         let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
-        Image("guide-\(name)")
-            .resizable()
-            .interpolation(.high)
+        Group {
+            if inSight {
+                Image("guide-\(name)").resizable().interpolation(.high)
+            } else {
+                Rectangle().fill(Theme.line.opacity(0.4))
+            }
+        }
             .aspectRatio(natural, contentMode: .fit)
+            .onScrollVisibilityChange(threshold: 0.001) { inSight = $0 }
             .frame(maxWidth: fill ? .infinity : natural.width)
             .clipShape(shape)
             .overlay(shape.stroke(Theme.line, lineWidth: 1))
