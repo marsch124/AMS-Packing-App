@@ -20239,7 +20239,7 @@ final class AMSPackingUITests: XCTestCase {
             // Part 2: the row swiped left, so Photos and Ready show.
             let strip = app.scrollViews.containing(.button, identifier: "day-station-ready").firstMatch
             for _ in 0..<3 where btn("day-station-ready").frame.maxX > app.windows.firstMatch.frame.maxX - 6 { strip.swipeLeft(); usleep(500_000) }
-            guideShot(app, "stations", top: btn("day-station-photos").frame.minY - 20, bottom: btn("day-station-photos").frame.maxY + 8, second: true, circles: [
+            guideShot(app, "stations", top: btn("day-station-photos").frame.minY - 8, bottom: btn("day-station-photos").frame.maxY + 8, second: true, circles: [
                 (5, btn("day-station-photos"), .top), (6, btn("day-station-ready"), .top)])
         }
         // 11 onsite — the On site page.
@@ -20404,14 +20404,13 @@ final class AMSPackingUITests: XCTestCase {
         if want("settings") {
             fresh()
             tab(app, "settings")
-            guideShot(app, "settings", top: btn("settings-desk").frame.minY - 50, bottom: one("sync-card").frame.minY + 32, aboveTabs: true, circles: [
-                (1, btn("settings-desk"), .leading), (2, one("settings-reminders"), .trailing),
-                (3, one("sync-card"), .headline)])
+            // Part 1: the top down to Remind me to pack (its switch row); part 2: iCloud sync to Save a backup.
+            guideShot(app, "settings", top: btn("settings-desk").frame.minY - 50, bottom: one("settings-reminders").frame.maxY, aboveTabs: true, circles: [
+                (1, btn("settings-desk"), .leading), (2, one("settings-reminders"), .trailing)])
             _ = scrollUntil(app, "backup-save")
-            toTopThird(app, btn("settings-whatsnew"))
-            print("SET-FRAMES wn \(btn("settings-whatsnew").frame) bk \(btn("backup-save").frame)")
-            guideShot(app, "settings", area: [btn("settings-whatsnew"), btn("backup-save")], aboveTabs: true, second: true, circles: [
-                (4, btn("settings-whatsnew"), .leading), (5, btn("backup-save"), .leading)])
+            toTopThird(app, one("sync-card"))
+            guideShot(app, "settings", top: one("sync-card").frame.minY - 8, bottom: btn("backup-save").frame.maxY + 8, aboveTabs: true, second: true, circles: [
+                (3, one("sync-card"), .headline), (4, btn("settings-whatsnew"), .leading), (5, btn("backup-save"), .leading)])
         }
         // 27 choices — Settings, Your choices.
         if want("choices") {
