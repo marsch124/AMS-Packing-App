@@ -146,7 +146,7 @@ struct SettingsScreen: View {
                     Text("Save a backup…")
                         .font(.system(.body, weight: .semibold)).foregroundStyle(.white)
                         .frame(maxWidth: .infinity, minHeight: Metrics.row)
-                        .background(RoundedRectangle(cornerRadius: 12).fill(AppSection.settings.color))
+                        .background(RoundedRectangle(cornerRadius: 12).fill(AppSection.settingsMain))
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain).focusEffectDisabled()

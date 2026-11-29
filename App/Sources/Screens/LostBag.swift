@@ -514,8 +514,9 @@ struct DeskDetailsScreen: View {
                     .accessibilityIdentifier("desk-cancel")
                 Spacer()
                 // Never grey: with nothing changed it simply closes.
+                // Blue, not Settings' slate, which reads as grey (0.133).
                 Button("Save") { save() }
-                    .buttonStyle(HeaderButtonStyle(tint: tint, filled: true)).focusEffectDisabled()
+                    .buttonStyle(HeaderButtonStyle(tint: AppSection.settingsMain, filled: true)).focusEffectDisabled()
                     .keyboardShortcut("s", modifiers: .command)  // ⌘S = Save (0.92)
                     .accessibilityIdentifier("desk-save")
             }

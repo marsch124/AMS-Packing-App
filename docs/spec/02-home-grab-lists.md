@@ -2300,7 +2300,7 @@ Before its first look the dot's place is kept empty (8 × 8), so nothing shifts 
   since 07:57", "Can’t tell how the sync is going".
 - **Details** closes the bubble and, once it has gone (its `onDisappear`, then 0.35 s — two windows at once, SwiftUI
   shows neither), opens **Sync details** (`SyncDetailsSheet`): "Sync details" (Title 3 bold, Settings slate,
-  `sync-details-title`) and **Done** (filled slate header button, Escape too, `sync-details-done`) over Settings' own
+  `sync-details-title`) and **Done** (filled header button (Home blue `AppSection.settingsMain` since 0.133 — slate until then, which read as grey), Escape too, `sync-details-done`) over Settings' own
   `SyncCard` — the same card, lines, Sync now and Copy details for Claude (spec 01 §8). The sheet is a container
   `sync-details`; iPhone: medium and large detents; Mac: at least 460 × 380.
 - It looks at the store's record (`SyncWatch.look`: `SyncCheck.read()` OFF the main thread, about 8 ms on a library

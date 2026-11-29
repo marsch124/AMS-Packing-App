@@ -602,7 +602,7 @@ File name: `Library.backupFileName(on: Today.local)` = `ams-packing-list-backup-
 
 **What is on screen (the Backup block of Settings).**
 1. Heading "BACKUP" (`SectionTitle`: upper-cased, 18 heavy, kerning 0.8, ink, top padding 16), id `backup-heading`.
-2. **"Save a backup…"** — full width, min height 52, 18 bold white on slate `#64748b`, corner 12, id `backup-save`.
+2. **"Save a backup…"** — full width, min height 52, 18 bold white on Home blue `#2f6fe0` since 0.133 (slate `#64748b` until then, which read as grey), corner 12, id `backup-save`.
 3. Status line, 15 medium muted, id `backup-status`: "The same file the web app writes, so either app can read it." until something happens; then "Choosing where to save…", "Saved: <file name>", "Not saved.", or the restore messages of §11.
 3a. (0.62) Only once a backup has been saved from this device: "Last saved from this <device> <when>." (15 medium muted, id `backup-last`; `Library.lastSavedWords`, `<when>` as on the sync card, §8).
 4. **"Restore from a file…"** (§11), id `backup-restore`.
@@ -801,7 +801,7 @@ A thing on no list and in no trip is deliberately NOT a worry.
 **What is on screen** (header: "Open a shared link", 20 heavy ink, · Done; then a scroll column, spacing 12):
 1. "A trip, a template or a grab list someone shared, from the web app or this one." (15 muted).
 2. A text field "Paste the link or code" (1–4 lines, 15 monospaced, card with line border, `shared-input`).
-3. "Paste and open" (slate filled, 16 bold white, min height 46, `shared-paste`: replaces the field with the clipboard and opens it) · "Open" (outlined slate, `shared-open`).
+3. "Paste and open" (filled (Home blue `AppSection.settingsMain` since 0.133 — slate until then, which read as grey), 16 bold white, min height 46, `shared-paste`: replaces the field with the clipboard and opens it) · "Open" (outlined slate, `shared-open`).
 4. When an attempt found nothing: "This is not an AMS Packing link or code." (15 bold red, `shared-bad`).
 5. When something was found — a preview card (`shared-preview`): the kind upper-cased ("A TRIP", "A TEMPLATE", "A GRAB LIST"; 12 heavy, kerning 0.6, muted, `shared-kind`), the name (18 bold ink, `shared-name`; a trip without a name shows "Untitled trip"), "1 thing" / "<N> things" (15 medium muted, `shared-count`; a trip counts all its lines — "1 things" until 0.62). Then:
    - Trip: "Add this trip" (green filled, 17 bold, min height 48, `shared-add`) → `importTrip` (the sender's own marks left out — `Library.justTheList` —, arrives Quick so Trip settings keeps its list as it came, appended, `updatedAt` now; 0.62, see the trips spec) → "Added. It is under Trips, nothing ticked."

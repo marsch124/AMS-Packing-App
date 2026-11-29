@@ -3431,7 +3431,7 @@ field reported on screen under the status bar took no focus).
   - Sheets it opens (one `.sheet(item:)`): **For the lost-luggage desk** (`DeskDetailsScreen`), **Trip settings**
     (`TripSettingsScreen`), **the bag's page** (`BagDetail`), and a photo large (`BigPhoto`).
 - **For the lost-luggage desk** (`DeskDetailsScreen`, a sheet, id `desk-screen`; Mac at least 460 × 480): header
-  **Cancel** top left (outlined muted, Escape, `desk-cancel`) and **Save** top right (filled, the Settings slate, ⌘S,
+  **Cancel** top left (outlined muted, Escape, `desk-cancel`) and **Save** top right (filled (Home blue `AppSection.settingsMain` since 0.133 — slate until then, which read as grey); Cancel keeps the slate, ⌘S,
   `desk-save`; never grey — with nothing changed it just closes), then "For the lost-luggage desk" (Title 3 bold) on a
   line of its own under them (0.92, Cancel everywhere — until then the title led the row and both buttons stood at
   its right, Cancel in slate); "What a baggage desk asks about you.

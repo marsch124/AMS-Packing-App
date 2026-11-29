@@ -18,6 +18,10 @@ struct Release: Identifiable {
 
 enum Releases {
     static let all: [Release] = [
+        Release(version: "0.133", date: "29 Nov 2026", title: "Settings\u{2019} main buttons are blue",
+                changed: ["Settings: the main button of each page is now blue instead of filled slate, which looked grey \u{2014} the main button is never grey. 11 buttons: Save a backup\u{2026}; Your choices\u{2019} Done, Add, Rename and Share labels; Sync details\u{2019} Done; a place\u{2019}s page Done and its main button; Open a shared link\u{2019}s Done and Paste and open; For the lost-luggage desk\u{2019}s Save.",
+                          "Settings\u{2019} headings, marks, outlined buttons, Cancel and the small Me tag keep their slate, so you still see you are in Settings.",
+                          "How it works: the Settings picture shows the blue Save a backup\u{2026}."]),
         Release(version: "0.132", date: "28 Nov 2026", title: "Blue Done in the guide, every circle on its picture",
                 changed: ["How it works, What\u{2019}s new and Your first real trip: Done at the top right is now blue. Before, it was filled slate, which looked grey \u{2014} and the main button of a page is never grey.",
                           "How it works, the bigger view of a Settings part (Settings, Your choices, iCloud sync): its Done is blue too, for the same reason. The other parts keep their own colour.",

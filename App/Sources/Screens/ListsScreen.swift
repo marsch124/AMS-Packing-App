@@ -106,8 +106,8 @@ struct ListsPage: View {
                 Spacer(minLength: 4)
                 // A save the store refused (0.94) leaves the page open, holding it, for Done again.
                 Button("Done") { page.done { dismiss() } }
-                    .buttonStyle(HeaderButtonStyle(tint: AppSection.settings.color, filled: true)).focusEffectDisabled()
-                    .font(.system(.body, weight: .semibold)).foregroundStyle(AppSection.settings.color)
+                    .buttonStyle(HeaderButtonStyle(tint: AppSection.settingsMain, filled: true)).focusEffectDisabled()
+                    .font(.system(.body, weight: .semibold)).foregroundStyle(AppSection.settingsMain)
                     .keyboardShortcut(removing == nil ? KeyboardShortcut("s", modifiers: .command) : nil)  // ⌘S = Done (0.92)
                     .accessibilityIdentifier("lists-done")
             }
@@ -222,7 +222,7 @@ struct ListsPage: View {
                                     .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.line, lineWidth: 1))
                                     .onSubmit { add(kind) }
                                     .accessibilityIdentifier("list-\(kind.rawValue)-add-name")
-                                Button { add(kind) } label: { FieldButtonLabel(title: "Add", tint: AppSection.settings.color) }
+                                Button { add(kind) } label: { FieldButtonLabel(title: "Add", tint: AppSection.settingsMain) }
                                     .buttonStyle(.plain).focusEffectDisabled()
                                     .accessibilityIdentifier("list-\(kind.rawValue)-add")
                             }
@@ -275,7 +275,7 @@ struct ListsPage: View {
                 Text(labelFiles.count == 1 ? "Share 1 label" : "Share \(labelFiles.count) labels")
                     .font(.system(.body, weight: .semibold)).foregroundStyle(.white)
                     .frame(maxWidth: .infinity, minHeight: Metrics.tap)
-                    .background(RoundedRectangle(cornerRadius: 12).fill(AppSection.settings.color))
+                    .background(RoundedRectangle(cornerRadius: 12).fill(AppSection.settingsMain))
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -419,7 +419,7 @@ struct ListsPage: View {
                     .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.line, lineWidth: 1))
                     .onSubmit { rename(kind, entry) }
                     .accessibilityIdentifier("list-\(kind.rawValue)-rename-name")
-                Button { rename(kind, entry) } label: { FieldButtonLabel(title: "Rename", tint: AppSection.settings.color) }
+                Button { rename(kind, entry) } label: { FieldButtonLabel(title: "Rename", tint: AppSection.settingsMain) }
                     .buttonStyle(.plain).focusEffectDisabled()
                     .accessibilityIdentifier("list-\(kind.rawValue)-rename")
             }

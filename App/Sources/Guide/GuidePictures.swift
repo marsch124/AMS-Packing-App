@@ -205,7 +205,7 @@ struct GuideViewer: View {
                 Spacer(minLength: 8)
                 Button("Done") { dismiss() }
                     // Full colour, never grey (0.132): a Settings part's slate would read as grey, so blue.
-                    .buttonStyle(HeaderButtonStyle(tint: topic.section == .settings ? AppSection.home.color : topic.section.color,
+                    .buttonStyle(HeaderButtonStyle(tint: topic.section == .settings ? AppSection.settingsMain : topic.section.color,
                                                    filled: true)).focusEffectDisabled()
                     .font(.system(.body, weight: .semibold))
                     .keyboardShortcut(.cancelAction)

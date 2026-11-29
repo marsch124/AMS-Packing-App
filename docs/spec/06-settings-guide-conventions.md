@@ -140,7 +140,7 @@ tall (minimum height 60 with 14 horizontal padding until 0.67); whole row tappab
 Reached only through the door. **Since 0.92 the page works on a copy of the library** (`ListsScreen` =
 `DraftedPage { ListsPage(page:) }`, §20a): every Add, Remove, Rename, move and This is me changes the copy — and so
 does For the lost-luggage desk opened from This is me. Left with **Done** (top right, `HeaderButtonStyle(tint:
-settings slate, filled: true)`, id `lists-done`, ⌘S), which hands over what was changed (`PageDraft.save`; since
+AppSection.settingsMain, filled: true)` — Home blue since 0.133, Settings slate until then, which read as grey; id `lists-done`, ⌘S), which hands over what was changed (`PageDraft.save`; since
 0.102 `PageDraft.done`: a list the other device changed too meanwhile is asked about first — "Your storage places",
 Keep both or Keep mine, §20c), or
 **Cancel** (top left, outlined muted, id `lists-cancel`; Escape too — ⌘. on an iPhone keyboard, §20), which throws the
@@ -187,7 +187,7 @@ did), and every Add, Remove, Rename and move was written at once through `Librar
       (`PlaceLabels.keepCodes`), every label written there as "<place> label.png" (a file of that name replaced);
       under the button "<n> labels saved in <folder>." / "1 label saved in …" / "Not saved." (Footnote muted, id
       `list-places-labels-said`). iPhone: two steps, so nothing is kept just by opening this page — the press keeps
-      the codes and makes the files, then the button becomes **Share <n> labels** ("Share 1 label"; white on slate,
+      the codes and makes the files, then the button becomes **Share <n> labels** ("Share 1 label"; white on Home blue since 0.133 — slate until then,
       `Metrics.tap` tall, radius 12; id `list-places-labels-share`), a Share of all the PNGs (Save Images → Photos,
       or Save to Files) for Brother's app. The labels: spec 05, "A place's code and its label".
       - categories (0.107): "What a thing is — clothing, footwear, electronics. You pick it under Kind of thing on a
@@ -959,11 +959,12 @@ line border, container id `guide-release-<n>`, n = position, 0 = newest). Each c
   blue), **FIXED** (Care orange), **REMOVED** (muted). The part name is upper-cased, 15 heavy (12 until 0.62), letter-spaced 0.6,
   in its colour; each line is a 6-pt dot in that colour and the text (16 ink, wraps).
 
-**The version history** (135 entries in `Releases.swift` since 0.132; N/C/F/R = number of New/Changed/Fixed/Removed lines — every count checked
+**The version history** (136 entries in `Releases.swift` since 0.133; N/C/F/R = number of New/Changed/Fixed/Removed lines — every count checked
 against `Releases.swift`):
 
 | Version | Date | Title | Lines | Gist |
 |---|---|---|---|---|
+| 0.133 | 29 Nov 2026 | Settings' main buttons are blue | C3 | `AppSection.settingsMain` (Home blue) fills Settings' main buttons instead of the slate that read as grey (§20): `backup-save`, `lists-done`, Your choices' Add / Rename `FieldButtonLabel`s, `list-places-labels-share`, `sync-details-done`, `place-code-done` + the place page's main button, `shared-done`, `shared-paste`, `desk-save`; guide picture `settings` re-taken |
 | 0.132 | 28 Nov 2026 | Blue Done in the guide, every circle on its picture | C3 F2 | `GuideHeader` Done in Home blue (was Settings slate, read as grey); `GuideViewer` Done blue for Settings parts; two-part pictures (`guideShot(second:)`, `<name>~2`, stacked with a torn edge by `tools/guide-pictures.py`) for todo, settings, inventory, grablists, newtrip, stations, lostbag; the 11 missing circles placed (bags 2 on `bag-1`, lostbag 1 on the E-mail "not filled in", stations 5–6 on the swiped row) — 28 of 28 pictures complete |
 | 0.131 | 28 Nov 2026 | How it works in pictures and short lines | N4 C6 | How it works rebuilt (§7): 32 parts (`Guide/GuideTopics.swift`), 28 with a picture of the real screen (`Guide.xcassets`, day + night; `guide-marks.json` circles; made by `testGuidePictures` + `tools/guide-pictures.py`), lines of one sentence (191, was 237 paragraphs); `GuideTopicCard`, `GuidePicture`, `GuideNumber`, `GuideLines`, `GuideViewer` (sheet, pinch zoom on iPhone) in `Guide/GuidePictures.swift`; `PackingDayGuideCard` gone (Stations = a part); first-trip steps one sentence; Words after the parts, long meanings one sentence; the old guide's words in spec 08 |
 | 0.129 | 23 Nov 2026 | Backups restore again, the web app's new address, and fixes | C2 F7 | the cloud session's branch `claude/sleepy-rubin-hcg4b7` (22 Nov) merged into main: `SHARE_WEB_BASE` → AMS-Packing-Web-Helper; Quarterly check day under its own key (backups of 0.124–0.126 restore); first-run nut; sync bubble on screen; trip step strip full-height taps; Mac To do header + Tab into Details; trip group headings closer; ~15 stale UI tests brought up to date. Its own grab-heading size (Title 3) dropped: 0.127's Headline kept. |
@@ -1545,7 +1546,7 @@ it → the old one goes, the undated worry moves up; Remove it → card gone, ph
 same file the web app writes, so either app can read it."
 
 **On screen.** `SectionTitle("Backup")` → **"BACKUP"** (18 heavy, letter-spaced 0.8, ink, 16 pt above, id
-`backup-heading`). **"Save a backup…"** — full width, min height 52, Settings-slate fill, radius 12, 18 bold white,
+`backup-heading`). **"Save a backup…"** — full width, min height 52, Home-blue fill (`AppSection.settingsMain`, 0.133; Settings slate until then), radius 12, 18 bold white,
 id `backup-save`. Under it the status line (15 medium muted, id `backup-status`): by default **"The same file the web
 app writes, so either app can read it."**, otherwise the last message. Under that, once a backup has been saved from
 this device (0.62): **"Last saved from this <iPhone|Mac> <when>."** (15 medium muted, id `backup-last`; UserDefaults
@@ -1824,6 +1825,15 @@ path data, the template icon catalog's and `SVGPath` (§30). No SF Symbol there 
 exception: a template's `Cover` shows `list.emoji` as text when the template has no icon (his covers "are his data").
 
 ## 20. Buttons (`Buttons.swift`, `SmallDelete.swift`) and the "main button never grey" rule
+
+**0.133 — Settings' main buttons are blue** (his yes of 29 Nov 2026). Settings' own colour, slate `#64748b`, reads as
+grey, so a page's main button there broke this rule. `AppSection.settingsMain` (= Home blue `#2f6fe0`) now fills them
+all: How it works / What's new / Your first real trip Done (`guide-done`, 0.132) and a Settings part's bigger view
+(`guide-viewer-done`, 0.132); Save a backup… (`backup-save`); Your choices' Done (`lists-done`), Add and Rename (the
+`FieldButtonLabel`s) and Share <n> labels (`list-places-labels-share`); Sync details' Done (`sync-details-done`); a
+place's page Done (`place-code-done`) and main button; Open a shared link's Done (`shared-done`) and Paste and open
+(`shared-paste`); For the lost-luggage desk's Save (`desk-save`). Headings, marks, outlined buttons, Cancel, chips and
+the small "Me" tag keep the slate.
 
 **The rule** (his standing rule, 2026-09-26): "the app's central button is ALWAYS full colour; pressed too early it
 says what's missing under it. Never disable+grey a primary action." Until the field test of 3 Oct 2026 the Add / New

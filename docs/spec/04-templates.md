@@ -2401,7 +2401,7 @@ Activity areas page (§1a), with the same tools.
 
 ### How it is reached and left
 Settings → "Your choices" card ("Places, kinds, owners, packers, conditions, When" since 0.107; id `settings-lists`).
-Since 0.92 on a copy of the library until Done (spec 06 §2.3, §20a): left by "Done" (`lists-done`, filled slate,
+Since 0.92 on a copy of the library until Done (spec 06 §2.3, §20a): left by "Done" (`lists-done`, filled (Home blue `AppSection.settingsMain` since 0.133 — slate until then, which read as grey),
 ⌘S) — what was changed is kept — or "Cancel" (`lists-cancel`, top left, outlined muted; Escape too) or a swipe (with
 something changed it asks "Discard changes?" first, spec 06 §20a)
 down — nothing changed here is kept. Container `lists-detail`. Mac: min 520 × 600.

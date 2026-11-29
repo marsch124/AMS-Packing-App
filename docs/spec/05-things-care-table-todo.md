@@ -398,7 +398,7 @@ minimum 460 × 480):
 
 **The place's own page in Your choices** (`PlaceCodeSheet`, container `place-code-detail`; Mac minimum 460 ×
 600) — opened by the square beside a place (spec 06 §2):
-- Header: the place's name (`place-code-title`) and **Done** (filled Settings slate; Escape; `place-code-done`).
+- Header: the place's name (`place-code-title`) and **Done** (filled (Home blue `AppSection.settingsMain` since 0.133 — slate until then, which read as grey); Escape; `place-code-done`).
 - "Print its label and stick it where these things are kept. Point the iPhone's Camera at the square and tap the
   link that appears: the app opens on this place." (Subheadline, ink 85 %.)
 - The code, large (`place-code`): `PlaceLabel.codeImage` (10 pixels a square, 4 squares of white round it) shown
@@ -406,7 +406,7 @@ minimum 460 × 480):
 - "Label for P-touch, 12 mm tape" (Subheadline semibold) and the label as it prints (`place-label`): the PNG's
   picture at ¾ point a dot (64 dots → 48 points tall), never smoothed, on a white card (padding 8 × 10, radius 6,
   hairline).
-- The main button, full colour (Settings slate, `Metrics.row` tall, radius 12): iPhone — **Label for P-touch**
+- The main button, full colour (Home blue since 0.133, `AppSection.settingsMain` — Settings slate until then, `Metrics.row` tall, radius 12): iPhone — **Label for P-touch**
   (`place-label-share`), a Share of the PNG file ("<place> label.png", written to the app's temporary folder
   `Place labels` as the page opens): Save Image puts it in Photos, where Brother's app picks it up, or Save to
   Files. Mac — **Label for P-touch…** (`place-label-save`), a Save window for "<place> label.png"; under it "Saved:

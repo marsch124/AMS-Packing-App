@@ -139,7 +139,7 @@ struct PlaceCodeSheet: View {
                     .accessibilityIdentifier("place-code-title")
                 Spacer()
                 Button("Done") { dismiss() }
-                    .buttonStyle(HeaderButtonStyle(tint: AppSection.settings.color, filled: true)).focusEffectDisabled()
+                    .buttonStyle(HeaderButtonStyle(tint: AppSection.settingsMain, filled: true)).focusEffectDisabled()
                     .keyboardShortcut(.cancelAction)
                     .commandS { dismiss() }                         // ⌘S = Done (0.103)
                     .accessibilityIdentifier("place-code-done")
@@ -242,7 +242,7 @@ struct PlaceCodeSheet: View {
     private func mainLabel(_ title: String) -> some View {
         Text(title).font(.system(.body, weight: .semibold)).foregroundStyle(.white)
             .frame(maxWidth: .infinity, minHeight: Metrics.row)
-            .background(RoundedRectangle(cornerRadius: 12).fill(AppSection.settings.color))
+            .background(RoundedRectangle(cornerRadius: 12).fill(AppSection.settingsMain))
             .contentShape(Rectangle())
     }
 

@@ -43,6 +43,11 @@ enum AppSection: String, CaseIterable, Identifiable {
         }
     }
 
+    /// A Settings page's main button (Done, Save a backup…, Paste and open …): Home's blue, never Settings'
+    /// slate, which reads as grey — the main button is always full colour (0.133, his yes of 29 Nov 2026).
+    /// Headings, marks and outlined buttons in Settings keep the slate.
+    static let settingsMain = AppSection.home.color
+
     /// The mark, drawn in a 24-unit box — the web app's own SVG drawings.
     var mark: Path {
         switch self {

@@ -61,8 +61,8 @@ private struct GuideHeader: View {
             // Done is the page's main button: full colour, never grey (0.132, his yes of 28 Nov 2026) — Home's
             // blue, not Settings' slate, which reads as grey.
             Button("Done") { dismiss() }
-                .buttonStyle(HeaderButtonStyle(tint: AppSection.home.color, filled: true)).focusEffectDisabled()
-                .font(.system(.body, weight: .semibold)).foregroundStyle(AppSection.home.color)
+                .buttonStyle(HeaderButtonStyle(tint: AppSection.settingsMain, filled: true)).focusEffectDisabled()
+                .font(.system(.body, weight: .semibold)).foregroundStyle(AppSection.settingsMain)
                 .keyboardShortcut(.cancelAction)            // Escape closes it, as Done does (Escape everywhere, 5 Oct 2026)
                 .commandS { dismiss() }                         // ⌘S = Done (0.103)
                 .accessibilityIdentifier("guide-done")

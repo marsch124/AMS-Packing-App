@@ -253,8 +253,8 @@ struct OpenSharedScreen: View {
                 Text("Open a shared link").font(.system(.title3, weight: .bold)).foregroundStyle(Theme.ink)
                 Spacer()
                 Button("Done") { dismiss() }
-                    .buttonStyle(HeaderButtonStyle(tint: AppSection.settings.color, filled: true)).focusEffectDisabled()
-                    .font(.system(.body, weight: .semibold)).foregroundStyle(AppSection.settings.color)
+                    .buttonStyle(HeaderButtonStyle(tint: AppSection.settingsMain, filled: true)).focusEffectDisabled()
+                    .font(.system(.body, weight: .semibold)).foregroundStyle(AppSection.settingsMain)
                     .keyboardShortcut(.cancelAction)            // Escape closes it, as Done does (Escape everywhere, 5 Oct 2026)
                     .commandS { dismiss() }                         // ⌘S = Done (0.103)
                     .accessibilityIdentifier("shared-done")
@@ -276,7 +276,7 @@ struct OpenSharedScreen: View {
                         Button { text = Clipboard.read(); open() } label: {
                             Text("Paste and open").font(.system(.callout, weight: .semibold)).foregroundStyle(.white)
                                 .frame(maxWidth: .infinity, minHeight: Metrics.tap)
-                                .background(RoundedRectangle(cornerRadius: 12).fill(AppSection.settings.color))
+                                .background(RoundedRectangle(cornerRadius: 12).fill(AppSection.settingsMain))
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain).focusEffectDisabled()
