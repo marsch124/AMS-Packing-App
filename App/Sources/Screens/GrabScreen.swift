@@ -1151,7 +1151,8 @@ struct GrabScreen: View {
         landed = true
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
             guard flying else { return }
-            withAnimation(.spring(duration: 1.6, bounce: 0.25))   // 1.6 s: his "a bit slower" (0.9 s in the first video) { flierAtEnd = true } completion: { flying = false }
+            // 1.6 s: his "make it fly a bit slower" (0.9 s in the first try).
+            withAnimation(.spring(duration: 1.6, bounce: 0.25)) { flierAtEnd = true } completion: { flying = false }
         }
     }
 }
