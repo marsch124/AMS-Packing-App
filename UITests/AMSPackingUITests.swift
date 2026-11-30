@@ -7590,6 +7590,32 @@ final class AMSPackingUITests: XCTestCase {
         tap(app, id: "grab-done")
         XCTAssertTrue(disappears(app, "grab-detail", timeout: 5))
     }
+    /// All in hand (0.134, his ask): the list's icon lands, big, under the help line — and goes back
+    /// beside the name when one thing is unticked.
+    func testAllPackedTheIconLandsAndGoesBack() {
+        let app = launch()
+        XCTAssertTrue(appears(app, "screen-home", timeout: 20))
+        let button = app.buttons["grab-0"]
+        XCTAssertTrue(button.waitForExistence(timeout: 5), "no grab buttons on Home")
+        button.tap()
+        XCTAssertTrue(appears(app, "grab-detail"), "the grab list did not open")
+        XCTAssertNil(find(app, "grab-landed"), "the icon landed before anything was ticked")
+        for n in 0..<40 {
+            if app.staticTexts["grab-allthere"].exists { break }
+            let item = app.buttons["grab-item-\(n)"]
+            guard item.waitForExistence(timeout: 2) else { break }
+            if item.isHittable { item.tap() }
+        }
+        XCTAssertTrue(app.staticTexts["grab-allthere"].waitForExistence(timeout: 5), "the list never said All there")
+        XCTAssertTrue(waitUntil { self.find(app, "grab-landed") != nil }, "the icon did not land when all was in hand")
+        Thread.sleep(forTimeInterval: 3.2)   // the flight (0.8 s wait + 1.6 s spring) is over: the picture shows it landed
+        shot(app, "grab-landed")
+        // Folded headings hide their things: Start over brings the icon back beside the name.
+        app.buttons["grab-reset"].tap()
+        XCTAssertTrue(waitUntil { self.find(app, "grab-landed") == nil }, "the icon stayed down after Start over")
+        tap(app, id: "grab-done")
+    }
+
     /// A thing typed while packing joins the trip — and the count.
     func testAThingTypedWhilePackingJoinsTheTrip() {
         let app = launch()

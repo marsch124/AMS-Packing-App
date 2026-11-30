@@ -43,6 +43,7 @@ extension HowItWorksScreen {
             N(4, "The count at the top stays while you scroll."),
             N(5, "Ready to go too early says Not yet, with what is missing."),
             L("Ticks clear themselves 6 hours after your last tap."),
+            L("All in hand: the list\u{2019}s icon flies down and lands under the help line."),
         ]),
         Topic(section: .home, title: "Your grab lists", picture: "grablists", lines: [
             N(1, "Drag a list by its grip \u{2261} to change its place on Home."),

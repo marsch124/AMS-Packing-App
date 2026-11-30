@@ -980,6 +980,21 @@ is `"\u{2063}##"`, `GrabLine.storedHeading(name)` the whole form. So on a factor
        `inHand / active` of the width (0 when nothing is active). The bar is hidden from accessibility.
    - **Complete:** a 52-tall tone-filled rounded bar saying **"All there — go!"** (20 pt heavy white,
      `grab-allthere`) replaces both.
+   - **All packed, the icon lands (0.134, his ask 29 Nov 2026: "animation when all packed?", an arrow
+     from the list's icon down to the empty space under the help line).** When `change` turns the list
+     complete, `land()` sets `landed` + `flying`: the title's 36-pt `GrabDoodle` goes to opacity 0 (keeps
+     its room), a 120-pt `GrabDoodle` (`GrabScreen.landedSize`) is put under the help line + Share
+     (32 pt above it, centred, `grab-landed`, accessibility label "All packed") at opacity 0 while
+     flying. After **0.8 s** (the folds of `refold(delay: 0.4)` have settled, so the landing place stands
+     still) a flier — the same 120-pt doodle in an overlay of the whole screen (coordinate space
+     `grab-screen`, so the scroll view's edge does not cut it), scaled to the frame it stands on,
+     tilted −12° at the start — springs (`.spring(duration: 1.6, bounce: 0.25)` — 0.9 s / 0.3 in the first try; his "make it fly a bit slower", 30 Nov 2026) from the title icon's
+     frame to the landing frame (both read with `onGeometryChange`); on completion `flying` = false
+     and the landed doodle shows. Reduce Motion: no flier, the landed doodle fades in (0.4 s ease-out).
+     The flash (`flash`) is unchanged and comes first. Not complete any more (an untick, Start over):
+     `landed`/`flying` false in 0.25 s, the icon back beside the name. Opening a list already complete:
+     `landed` true at once, no flight. Hidden while editing (the editor replaces the list).
+     UI test `testAllPackedTheIconLandsAndGoesBack`.
 3. The scrolling list, one row per item in list order (**no** spacing between rows since 0.67 — 6 until
    then; 4 pt top, 16 pt side and 24 pt bottom padding), with a hairline under each row. A list with nothing on it (one just made) shows instead
    "Nothing on this list yet. Press Edit to put things on it." (17 pt semibold `ink`, 12 pt above and

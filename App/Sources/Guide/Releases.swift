@@ -18,6 +18,12 @@ struct Release: Identifiable {
 
 enum Releases {
     static let all: [Release] = [
+        Release(version: "0.134", date: "30 Nov 2026", title: "The icon lands when all is packed",
+                new: ["Grab lists: when the last thing is in your hand, the list\u{2019}s icon leaves its place beside the name, flies slowly down (about a second and a half) with a little swing and lands big (120 points) in the empty space under the help line. It sets off once the done headings have folded, so it lands where it stays. The screen still blinks the list\u{2019}s colour first, as before.",
+                      "Untick a thing, or press Start over, and the icon is back beside the name at once.",
+                      "A list that opens with everything already in hand shows the icon down there straight away, without the flight.",
+                      "With Reduce Motion switched on, the icon fades in down there instead of flying.",
+                      "How it works, Grab and Go: one new line says so."]),
         Release(version: "0.133", date: "29 Nov 2026", title: "Settings\u{2019} main buttons are blue",
                 changed: ["Settings: the main button of each page is now blue instead of filled slate, which looked grey \u{2014} the main button is never grey. 11 buttons: Save a backup\u{2026}; Your choices\u{2019} Done, Add, Rename and Share labels; Sync details\u{2019} Done; a place\u{2019}s page Done and its main button; Open a shared link\u{2019}s Done and Paste and open; For the lost-luggage desk\u{2019}s Save.",
                           "Settings\u{2019} headings, marks, outlined buttons, Cancel and the small Me tag keep their slate, so you still see you are in Settings.",

@@ -238,6 +238,18 @@ struct GrabScreen: View {
     @State private var faded: Set<Int> = []
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// 0.134 (his ask, 29 Nov 2026: "animation when all packed?", an arrow from the list's icon down
+    /// into the empty space under the help line): when the last thing is in hand, the icon leaves the
+    /// title, flies down and lands there, big. `landed` = it stands there (the title's place is
+    /// empty); `flying` = the flier is on its way (the big one waits unseen); `flierAtEnd` = where the
+    /// flier is drawn. Untick one and it is back beside the name.
+    @State private var landed = false
+    @State private var flying = false
+    @State private var flierAtEnd = false
+    @State private var titleIconFrame: CGRect = .zero
+    @State private var landingFrame: CGRect = .zero
+    static let space = "grab-screen"
+    static let landedSize: Double = 120
 
     private var list: GrabDefinition {
         leaving ?? model.library.grabList(id: listId) ?? lastSeen ?? GRAB_FACTORY[0]
@@ -266,6 +278,8 @@ struct GrabScreen: View {
                         .accessibilityIdentifier("grab-cancel")
                 } else {
                     GrabDoodle(icon: list.icon, size: 36, initial: list.label).foregroundStyle(tint)
+                        .opacity(landed ? 0 : 1)
+                        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(GrabScreen.space)) } action: { titleIconFrame = $0 }
                     Text(list.title).font(.system(.title3, weight: .bold)).foregroundStyle(Theme.ink)
                         .lineLimit(1).minimumScaleFactor(0.7)
                         .accessibilityIdentifier("grab-title")
@@ -396,9 +410,34 @@ struct GrabScreen: View {
                         }
                     }
                     .padding(.top, 8)
+                    // All packed (0.134): the list's icon, landed here from beside the name.
+                    if landed {
+                        GrabDoodle(icon: list.icon, size: GrabScreen.landedSize, initial: list.label).foregroundStyle(tint)
+                            .opacity(flying ? 0 : 1)
+                            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(GrabScreen.space)) } action: { landingFrame = $0 }
+                            .frame(maxWidth: .infinity)
+                            .padding(.top, 32)
+                            .accessibilityElement()
+                            .accessibilityLabel("All packed")
+                            .accessibilityIdentifier("grab-landed")
+                    }
                 }
                 .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 24)
             } }
+        }
+        .coordinateSpace(.named(GrabScreen.space))
+        // The icon on its way down (0.134): drawn above everything, so the list's edge does not cut it.
+        .overlay(alignment: .topLeading) {
+            if flying {
+                let r = flierAtEnd ? landingFrame : titleIconFrame
+                GrabDoodle(icon: list.icon, size: GrabScreen.landedSize, initial: list.label).foregroundStyle(tint)
+                    .scaleEffect(max(r.width, 1) / GrabScreen.landedSize)
+                    .rotationEffect(.degrees(flierAtEnd ? 0 : -12))
+                    .frame(width: GrabScreen.landedSize, height: GrabScreen.landedSize)
+                    .position(x: r.midX, y: r.midY)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
         }
         .background(Theme.bg.ignoresSafeArea())
         // The moment the last thing is ticked, the whole screen blinks the list's
@@ -417,6 +456,8 @@ struct GrabScreen: View {
             GrabQuickActions.didOpen(listId)
             // A heading already done when the list opens is folded already (0.87).
             refoldAtOnce()
+            // All in hand already as it opens (0.134): the icon is down there, no flight.
+            landed = state.isComplete(list.items)
         }
         // His headings changed — by his Save, or arriving from the other device: the folds are
         // read again, and what he had opened by hand is forgotten (the places may have moved).
@@ -1089,6 +1130,28 @@ struct GrabScreen: View {
         if !was && state.isComplete(list.items) {
             flash = true
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { flash = false }
+            land()
+        } else if was && !state.isComplete(list.items) {
+            // One unticked: the icon is back beside the name.
+            withAnimation(.easeOut(duration: 0.25)) { landed = false; flying = false; flierAtEnd = false }
+        }
+    }
+
+    /// The icon flies from beside the name down to its place under the help line (0.134). It sets off
+    /// once the done headings have folded (`refold(delay: 0.4)`), so its landing place stands still.
+    /// With Reduce Motion it fades in there instead.
+    private func land() {
+        guard !landed else { return }
+        if reduceMotion {
+            withAnimation(.easeOut(duration: 0.4)) { landed = true }
+            return
+        }
+        flierAtEnd = false
+        flying = true
+        landed = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+            guard flying else { return }
+            withAnimation(.spring(duration: 1.6, bounce: 0.25))   // 1.6 s: his "a bit slower" (0.9 s in the first video) { flierAtEnd = true } completion: { flying = false }
         }
     }
 }
