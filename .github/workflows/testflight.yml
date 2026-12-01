@@ -237,7 +237,7 @@ jobs:
       # from his Mac instead.
       - name: The iPhone archive must carry the HealthKit entitlement
         run: |
-          APP="build/AMSPacking-iOS.xcarchive/Products/Applications/AMSPacking.app"
+          APP="build/AMSPacking-iOS.xcarchive/Products/Applications/AMS Packing.app"
           codesign -d --entitlements - "$APP" > build/entitlements-iOS.txt 2>&1 || true
           cat build/entitlements-iOS.txt
           if ! grep -q "com.apple.developer.healthkit" build/entitlements-iOS.txt; then
