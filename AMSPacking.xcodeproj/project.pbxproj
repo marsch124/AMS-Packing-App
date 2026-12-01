@@ -847,6 +847,7 @@
 				"CODE_SIGN_ENTITLEMENTS[sdk=iphoneos*]" = "App/Config/AMSPacking-iOS.entitlements";
 				"CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]" = "App/Config/AMSPacking-iOS.entitlements";
 				CODE_SIGN_IDENTITY = "iPhone Developer";
+				EXECUTABLE_NAME = AMSPacking;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = App/Config/Info.plist;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = NO;
@@ -856,6 +857,8 @@
 				);
 				PACKING_USES_ICLOUD = NO;
 				PRODUCT_BUNDLE_IDENTIFIER = com.schabbauer.AMSPacking;
+				PRODUCT_MODULE_NAME = AMSPacking;
+				PRODUCT_NAME = "AMS Packing";
 				SDKROOT = auto;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
 				SUPPORTS_MACCATALYST = NO;
@@ -922,7 +925,7 @@
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
-				MARKETING_VERSION = 0.134;
+				MARKETING_VERSION = 0.134.1;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -943,6 +946,7 @@
 				"CODE_SIGN_ENTITLEMENTS[sdk=iphoneos*]" = "App/Config/AMSPacking-iOS.entitlements";
 				"CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]" = "App/Config/AMSPacking-iOS.entitlements";
 				CODE_SIGN_IDENTITY = "iPhone Developer";
+				EXECUTABLE_NAME = AMSPacking;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = App/Config/Info.plist;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = NO;
@@ -952,6 +956,8 @@
 				);
 				PACKING_USES_ICLOUD = NO;
 				PRODUCT_BUNDLE_IDENTIFIER = com.schabbauer.AMSPacking;
+				PRODUCT_MODULE_NAME = AMSPacking;
+				PRODUCT_NAME = "AMS Packing";
 				SDKROOT = auto;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
 				SUPPORTS_MACCATALYST = NO;
@@ -1012,7 +1018,7 @@
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
-				MARKETING_VERSION = 0.134;
+				MARKETING_VERSION = 0.134.1;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
