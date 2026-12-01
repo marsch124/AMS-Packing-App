@@ -3039,6 +3039,7 @@ every one of his things does.
 (every script and workflow runs it first). The generated project and its shared scheme are ALSO in the repository,
 so a change to `project.yml` is committed together with the regenerated files. "One target for the iPhone and the Mac, like AMS Coffee."
 
+- **Mac app file (0.134.1, 1 Dec 2026):** `PRODUCT_NAME` is "AMS Packing" (with a space, like the other apps), so the Mac app is "AMS Packing.app" (before: AMSPacking.app). The module and the executable keep the joined name `AMSPacking`; the iPhone name, data and settings do not change.
 - **Project:** name `AMSPacking`; bundle id prefix and `DEVELOPMENT_TEAM` set in the file (the owner's); deployment
   targets **iOS 18.0, macOS 15.0**; automatic signing; Swift language mode 5.0; **`MARKETING_VERSION` "0.60"**,
   **`CURRENT_PROJECT_VERSION` "2"** (local builds; a release overrides the build number — one above the highest App

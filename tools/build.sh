@@ -20,10 +20,10 @@ xcodegen generate
 
 if [ "${2:-iphone}" = "mac" ]; then
   DEST='platform=macOS'
-  OUT="$DD/Build/Products/Debug/AMSPacking.app"
+  OUT="$DD/Build/Products/Debug/AMS Packing.app"
 else
   DEST='platform=iOS Simulator,name=iPhone 18 Pro,OS=27.0'
-  OUT="$DD/Build/Products/Debug-iphonesimulator/AMSPacking.app"
+  OUT="$DD/Build/Products/Debug-iphonesimulator/AMS Packing.app"
 fi
 
 # After a RED test xcodebuild otherwise sits "collecting diagnostics" for ten

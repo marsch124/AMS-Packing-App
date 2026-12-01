@@ -790,8 +790,8 @@ for platform in iOS macOS; do
     fi
     fail "the $platform archive failed — log: $WORK/archive-$platform.log"
   fi
-  APP="$WORK/AMSPacking-$platform.xcarchive/Products/Applications/AMSPacking.app"
-  [ -d "$APP" ] || fail "the $platform archive holds no AMSPacking.app"
+  APP="$WORK/AMSPacking-$platform.xcarchive/Products/Applications/AMS Packing.app"
+  [ -d "$APP" ] || fail "the $platform archive holds no AMS Packing.app"
   PLIST="$APP/Info.plist"; [ $platform = macOS ] && PLIST="$APP/Contents/Info.plist"
   got="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$PLIST") ($(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$PLIST"))"
   [ "$got" = "$VERSION ($BUILD)" ] || fail "the $platform archive says $got, not $VERSION ($BUILD)"
@@ -856,12 +856,12 @@ if [ $DRY = 1 ]; then
   rm -rf "$WORK/ipa" "$WORK/pkg"
   IPA=$(ls "$WORK/export-iOS"/*.ipa 2>/dev/null | head -1 || true); [ -n "$IPA" ] || fail "the iPhone export made no .ipa"
   mkdir -p "$WORK/ipa"; (cd "$WORK/ipa" && unzip -q "$IPA")
-  check_entitlements iOS "$WORK/ipa/Payload/AMSPacking.app" export
-  say "iOS signed by: $(codesign -dvv "$WORK/ipa/Payload/AMSPacking.app" 2>&1 | sed -n 's/^Authority=//p' | head -1)"
+  check_entitlements iOS "$WORK/ipa/Payload/AMS Packing.app" export
+  say "iOS signed by: $(codesign -dvv "$WORK/ipa/Payload/AMS Packing.app" 2>&1 | sed -n 's/^Authority=//p' | head -1)"
   PKG=$(ls "$WORK/export-macOS"/*.pkg 2>/dev/null | head -1 || true); [ -n "$PKG" ] || fail "the Mac export made no .pkg"
   pkgutil --expand-full "$PKG" "$WORK/pkg" >/dev/null
-  MACAPP=$(find "$WORK/pkg" -name AMSPacking.app -maxdepth 4 -type d | head -1)
-  [ -n "$MACAPP" ] || fail "the Mac .pkg holds no AMSPacking.app"
+  MACAPP=$(find "$WORK/pkg" -name AMS Packing.app -maxdepth 4 -type d | head -1)
+  [ -n "$MACAPP" ] || fail "the Mac .pkg holds no AMS Packing.app"
   check_entitlements macOS "$MACAPP" export
   say "macOS signed by: $(codesign -dvv "$MACAPP" 2>&1 | sed -n 's/^Authority=//p' | head -1)"
   say "installer signed by: $(pkgutil --check-signature "$PKG" | sed -n 's/^ *1\. //p' | head -1)"

@@ -18,6 +18,9 @@ struct Release: Identifiable {
 
 enum Releases {
     static let all: [Release] = [
+        Release(version: "0.134.1", date: "1 Dec 2026", title: "The Mac app file has spaces",
+                changed: ["On the Mac, the app\u{2019}s file is now called \u{201C}AMS Packing\u{201D} with spaces, like your other apps, so Finder, Alfred and Spotlight show it that way. Before: AMSPacking.",
+                          "Nothing else changes: your lists, trips, settings and the name on the iPhone stay the same."]),
         Release(version: "0.134", date: "30 Nov 2026", title: "The icon lands when all is packed",
                 new: ["Grab lists: when the last thing is in your hand, the list\u{2019}s icon leaves its place beside the name, flies slowly down (about a second and a half) with a little swing and lands big (120 points) in the empty space under the help line. It sets off once the done headings have folded, so it lands where it stays. The screen still blinks the list\u{2019}s colour first, as before.",
                       "Untick a thing, or press Start over, and the icon is back beside the name at once.",

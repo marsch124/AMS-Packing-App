@@ -12,7 +12,7 @@ settings:
     DEVELOPMENT_TEAM: D24ENP83QQ
     CODE_SIGN_STYLE: Automatic
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "0.134"
+    MARKETING_VERSION: "0.134.1"
     CURRENT_PROJECT_VERSION: "2"
 packages:
   # The model — everything the app knows about packing, with no screen in it.
@@ -46,6 +46,10 @@ targets:
         com.apple.security.personal-information.calendars: true
     settings:
       base:
+        # 1 Dec 2026: the app file reads "AMS Packing" (with spaces); inside it keeps its old joined name.
+        PRODUCT_NAME: "AMS Packing"
+        PRODUCT_MODULE_NAME: AMSPacking
+        EXECUTABLE_NAME: AMSPacking
         PRODUCT_BUNDLE_IDENTIFIER: com.schabbauer.AMSPacking
         # The app's one piece of Objective-C (24 Oct 2026, crash A): an exception a framework throws,
         # caught where it is thrown — Swift cannot catch one (Store/ObjCExceptions.h says why).
