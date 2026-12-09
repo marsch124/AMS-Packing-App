@@ -19014,11 +19014,13 @@ final class AMSPackingUITests: XCTestCase {
         tab(app, "settings")
         tap(app, id: "settings-howitworks")
         XCTAssertTrue(appears(app, "guide-howitworks", timeout: 5), "How it works did not open")
-        XCTAssertTrue(app.buttons["guide-picture-home"].waitForExistence(timeout: 5), "Home's part has no picture")
-        XCTAssertTrue(app.buttons["guide-picture-stations"].exists, "the Packing Stations part has no picture")
-        toTopThird(app, app.buttons["guide-picture-home"])
+        // A Button can hide its own id, so the picture is looked for as any element (memory: Button hides its card id).
+        let home = app.descendants(matching: .any)["guide-picture-home"].firstMatch
+        XCTAssertTrue(home.waitForExistence(timeout: 5), "Home's part has no picture")
+        XCTAssertTrue(app.descendants(matching: .any)["guide-picture-stations"].firstMatch.exists, "the Packing Stations part has no picture")
+        toTopThird(app, home)
         shot(app, "guide-pictures-0")
-        tap(app, id: "guide-picture-home")
+        home.tap()
         XCTAssertTrue(appears(app, "guide-viewer", timeout: 5), "a tap on the picture did not open it bigger")
         shot(app, "guide-pictures-1-bigger")
         tap(app, id: "guide-viewer-done")
@@ -19081,8 +19083,8 @@ final class AMSPackingUITests: XCTestCase {
         XCTAssertTrue(waitUntil { self.words(count) == "2 places" }, "the count says '\(words(count))', not 2 places")
         XCTAssertFalse(app.staticTexts["guide-hit-topic-1-0"].exists, "a paragraph that does not say it shows")
         // 0.131 (the guide in pictures and short lines): On your trip (topic 4) says it in its third line,
-        // Shortcuts and the Action button (topic 29) in its fourth.
-        for (part, n) in [("topic-4", 2), ("topic-29", 3)] {
+        // Shortcuts and the Action button (topic 27 since 0.135 took out the two Inventory parts) in its fourth.
+        for (part, n) in [("topic-4", 2), ("topic-27", 3)] {
             XCTAssertNotNil(find(app, "guide-hit-\(part)"), "the part \(part) is not shown")
             XCTAssertFalse(guideHit(app, "guide-hit-\(part)-title").said.isEmpty, "the part \(part) shows no heading")
             let hit = guideHit(app, "guide-hit-\(part)-\(n)")
