@@ -19015,9 +19015,14 @@ final class AMSPackingUITests: XCTestCase {
         tap(app, id: "settings-howitworks")
         XCTAssertTrue(appears(app, "guide-howitworks", timeout: 5), "How it works did not open")
         // A Button can hide its own id, so the picture is looked for as any element (memory: Button hides its card id).
-        let home = app.descendants(matching: .any)["guide-picture-home"].firstMatch
+        // The Mac gives the picture button its words, not its id — so it is found by either.
+        func picture(_ id: String, _ title: String) -> XCUIElement {
+            app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ OR label BEGINSWITH %@", id, "Picture of \(title).")).firstMatch
+        }
+        let home = picture("guide-picture-home", "Home")
         XCTAssertTrue(home.waitForExistence(timeout: 5), "Home's part has no picture")
-        XCTAssertTrue(app.descendants(matching: .any)["guide-picture-stations"].firstMatch.exists, "the Packing Stations part has no picture")
+        XCTAssertTrue(picture("guide-picture-stations", "Packing Stations").exists || picture("guide-picture-stations", "The Packing Stations").exists,
+                      "the Packing Stations part has no picture")
         toTopThird(app, home)
         shot(app, "guide-pictures-0")
         home.tap()
