@@ -197,7 +197,7 @@ final class QuickOpenState: ObservableObject {
 enum QuickCommands {
     static func entries(trip: String?, tab: AppSection?, library: Library) -> [QuickOpen.Entry] {
         guard let trip else {
-            var out = AppSection.allCases.enumerated().map { n, s in
+            var out = AppSection.goList.enumerated().map { n, s in
                 QuickOpen.Entry(id: "go:\(s.rawValue)", kind: .command, title: "Go to \(s.label)", also: otherWords(s),
                                 keys: "\u{2318}\(n + 1)", current: s == tab)
             }

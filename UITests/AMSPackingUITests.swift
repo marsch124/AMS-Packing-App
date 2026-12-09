@@ -14371,7 +14371,8 @@ final class AMSPackingUITests: XCTestCase {
     }
 
     /// The Inventory tab (0.117): totals, rooms, a room opens only its things.
-    func testInventoryTab() {
+    func testInventoryTab() throws {
+        throw XCTSkip("0.135: the Inventory tab moved to AMS Inventory")
         let app = launch()
         tab(app, "inventory")
         XCTAssertTrue(app.staticTexts["inventory-title"].waitForExistence(timeout: 5), "no Inventory page")
@@ -14386,7 +14387,8 @@ final class AMSPackingUITests: XCTestCase {
     }
 
     /// 0.120: reminders switch, No receipt yet list, the insurance PDF says it is ready.
-    func testInventoryInsuranceAndReceipts() {
+    func testInventoryInsuranceAndReceipts() throws {
+        throw XCTSkip("0.135: the Inventory tab moved to AMS Inventory")
         let app = launch()
         tab(app, "inventory")
         XCTAssertTrue(switchNamed(app, "inventory-remind").exists, "no reminders switch")    // a check box on the Mac
@@ -14445,7 +14447,8 @@ final class AMSPackingUITests: XCTestCase {
     }
 
     /// 0.124: the quarterly check opens from the Inventory tab and "Still here" takes a thing off it.
-    func testQuarterlyCheck() {
+    func testQuarterlyCheck() throws {
+        throw XCTSkip("0.135: the Inventory tab moved to AMS Inventory")
         let app = launch()
         tab(app, "inventory")
         tap(app, id: "inventory-check")
@@ -20054,7 +20057,8 @@ final class AMSPackingUITests: XCTestCase {
 
     /// Look-alikes (0.125): `-uiTestingLookAlikes` adds a "Sun glasses" thing next to the sample's
     /// "Sunglasses"; the Inventory tab then has a Look-alikes row, and its page lists the pair.
-    func testLookAlikesRowAndGroup() {
+    func testLookAlikesRowAndGroup() throws {
+        throw XCTSkip("0.135: the Inventory tab moved to AMS Inventory")
         let app = launch("-uiTesting", ["-uiTestingLookAlikes"])
         tab(app, "inventory")
         XCTAssertTrue(app.staticTexts["inventory-title"].waitForExistence(timeout: 5), "no Inventory page")
@@ -20384,7 +20388,7 @@ final class AMSPackingUITests: XCTestCase {
                 (4, prefixed("table-0-pick"), .leading)])
         }
         // 23 inventory — the Inventory tab.
-        if want("inventory") {
+        if false && want("inventory") {   // 0.135: no Inventory tab, no guide picture of it
             fresh("-uiTesting", ["-uiTestingSamples"])
             tab(app, "inventory")
             guideShot(app, "inventory", area: [one("inventory-totals"), one("inventory-room-1")], aboveTabs: true, circles: [
@@ -20459,5 +20463,12 @@ final class AMSPackingUITests: XCTestCase {
         app.terminate()
         _ = app
         #endif
+    }
+
+    /// 0.135: five tabs, no Inventory — AMS Inventory does it now, on the same things.
+    func testNoInventoryTab() {
+        let app = launch()
+        XCTAssertTrue(app.descendants(matching: .any)["tab-home"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.descendants(matching: .any)["tab-inventory"].exists, "the Inventory tab is still there")
     }
 }

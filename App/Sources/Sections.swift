@@ -7,13 +7,16 @@ import PackingCore
 /// when a label is reworded.
 enum AppSection: String, CaseIterable, Identifiable {
     case home, events, templates, care, actions, settings
-    /// The Inventory tab (0.117, his pick of 11 Nov 2026) — last here so ⌘1–⌘6 stay as they were; ⌘7.
+    /// The Inventory tab (0.117) — no longer a tab since 0.135 (9 Dec 2026): AMS Inventory does it, on the same
+    /// things. The case stays for the colour of rooms and the old guide lines; it is never offered (`goList`).
     case inventory
     var id: String { rawValue }
 
     /// The tabs (0.110, the redesign "B"): five — Settings is the nut on Home, and on the Mac the
     /// sidebar's last row. `allCases` keeps Settings for the Go menu (⌘6) and the guide.
-    static let tabs: [AppSection] = [.home, .events, .templates, .care, .inventory, .actions]
+    static let tabs: [AppSection] = [.home, .events, .templates, .care, .actions]
+    /// What the Go menu, its keys (⌘1–⌘6) and Quick open offer: every section but the retired Inventory tab.
+    static let goList: [AppSection] = allCases.filter { $0 != .inventory }
 
     var label: String {
         switch self {
@@ -39,7 +42,7 @@ enum AppSection: String, CaseIterable, Identifiable {
         case .care: return Color(hex: 0xdd7324)
         case .actions: return Color(hex: 0xdc3d43)
         case .settings: return Color(hex: 0x64748b)
-        case .inventory: return Color(hex: 0x0f8b8d)
+        case .inventory: return Color(hex: 0x3c3489)   // AMS Inventory's indigo (0.135; was teal 0f8b8d)
         }
     }
 

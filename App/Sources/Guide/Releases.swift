@@ -18,6 +18,15 @@ struct Release: Identifiable {
 
 enum Releases {
     static let all: [Release] = [
+        Release(version: "0.135", date: "9 Dec 2026", title: "The Inventory tab moved to AMS Inventory",
+                changed: ["The Inventory tab is gone from Packing. The tabs are now Home, Trips, Templates, Care and To do: 5, before 6.",
+                          "Everything it did lives in the new app AMS Inventory, which since 9 Dec reads and writes the very same things in Packing\u{2019}s iCloud: change a thing in one app and the other shows it.",
+                          "Your things (Care \u{25B8} Your things) and each thing\u{2019}s page stay, with all their details: rooms, spots, papers, warranty, lent, gone. Inventory and Packing share them.",
+                          "Packing\u{2019}s warranty and care reminders (\u{201C}Remind me at 9:00\u{201D} and the quarterly check reminder) are switched off, because AMS Inventory\u{2019}s Look after tab reminds instead \u{2014} nothing reminds twice. Reminders that were waiting are cleared.",
+                          "The Inventory tab\u{2019}s colour was teal. Where that colour still marks rooms (Unpack\u{2019}s \u{201C}Give it a room\u{201D} and Look-alikes) it is now indigo, AMS Inventory\u{2019}s own colour.",
+                          "Quick open (the search) and the keys list no longer offer Inventory, and \u{2318}7 is gone on the Mac.",
+                          "How it works: the two Inventory parts (Inventory, A thing\u{2019}s life) are gone, and the part-colours line no longer lists Inventory.",
+                          "Your data: nothing is removed. Every thing, room, paper and photo stays."]),
         Release(version: "0.134.1", date: "1 Dec 2026", title: "The Mac app file has spaces",
                 changed: ["On the Mac, the app\u{2019}s file is now called \u{201C}AMS Packing\u{201D} with spaces, like your other apps, so Finder, Alfred and Spotlight show it that way. Before: AMSPacking.",
                           "Nothing else changes: your lists, trips, settings and the name on the iPhone stay the same."]),

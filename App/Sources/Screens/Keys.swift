@@ -109,7 +109,7 @@ struct GoCommands: Commands {
 
     var body: some Commands {
         CommandMenu("Go") {
-            ForEach(Array(AppSection.allCases.enumerated()), id: \.element) { n, section in
+            ForEach(Array(AppSection.goList.enumerated()), id: \.element) { n, section in
                 Toggle(section.label, isOn: Binding(get: { window?.current == section }, set: { _ in window?.go(section) }))
                     .keyboardShortcut(KeyEquivalent(Character(String(n + 1))), modifiers: .command)
                     .disabled(window == nil || pages.open)
@@ -150,7 +150,7 @@ extension ThingKeys {
     /// `go-actions`, `go-settings`, `go-settings-comma`, `help-keys` — and since 0.105 `go-quick-open`,
     /// `file-new-thing`, `file-new-window`.
     static func nameGoMenuItems(_ bar: NSMenu) {
-        let tabs = Dictionary(uniqueKeysWithValues: AppSection.allCases.map { ($0.label, "go-\($0.rawValue)") })
+        let tabs = Dictionary(uniqueKeysWithValues: AppSection.goList.map { ($0.label, "go-\($0.rawValue)") })
         func name(_ item: NSMenuItem, _ id: String) {
             guard item.identifier?.rawValue != id else { return }
             item.identifier = NSUserInterfaceItemIdentifier(id)

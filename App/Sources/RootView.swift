@@ -87,7 +87,7 @@ struct RootView: View {
             }
             PackingReminders.shared.start()
             // A tapped warranty or care reminder (0.120): the Inventory tab.
-            InventoryReminders.shared.open = { _ in section = .inventory }
+            InventoryReminders.shared.open = { _ in section = .care }   // 0.135: no Inventory tab; Your things is in Care
             #if os(iOS)
             SaveNote.shared.watchKeyboard()    // a failed save's note sits above the keyboard (0.93)
             SystemUndo.shared.use(undoManager, model)            // shake to undo (0.105)

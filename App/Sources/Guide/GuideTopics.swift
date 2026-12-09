@@ -209,23 +209,6 @@ extension HowItWorksScreen {
             N(4, "Tick several rows and Change all; Undo puts it back."),
             L("Drag the edge of a heading to make its column wider."),
         ]),
-        // MARK: Inventory
-        Topic(section: .inventory, title: "Inventory", picture: "inventory", lines: [
-            N(1, "How many things you own, what they cost and what they are worth today, in kronor."),
-            N(2, "Rooms: tap one to see what is in it."),
-            N(3, "Warranty ends soon: within the next 60 days."),
-            N(4, "No receipt yet, and reminders at 9:00 for warranty and care."),
-            N(5, "Insurance list: a PDF, room by room, with the receipts."),
-            N(6, "\u{FF0B} Room walk: photograph a room\u{2019}s things one after another."),
-            L("Lent out, Gone, Look-alikes and the Quarterly check have their rows here too."),
-        ]),
-        Topic(section: .inventory, title: "A thing\u{2019}s life", picture: "thinglife", lines: [
-            N(1, "Mark as gone: sold, given away, broken, lost or stolen; Back in use undoes it."),
-            N(2, "Lent to\u{2026}: who has it; every three weeks you are asked to get it back."),
-            N(3, "Spare parts go onto To buy by themselves when they are due."),
-            N(4, "Write a claim letter, Sell it\u{2026}, or a label for P-touch."),
-            L("Value today is the price less 15 % a year, never below 10 %, unless you type your own."),
-        ]),
         // MARK: To do
         Topic(section: .actions, title: "To do", picture: "todo", lines: [
             N(1, "To do or To buy."),
@@ -288,7 +271,7 @@ extension HowItWorksScreen {
             L("Orange \u{201C}Sample\u{201D} tag: one of the sample things, never one of yours."),
             L("Red line above a button: what is still missing."),
             L("Numbered circle on a picture in this guide: the line with the same number explains it."),
-            L("Part colours: Home blue, Trips green, Templates violet, Care orange, To do red, Inventory teal, Settings grey."),
+            L("Part colours: Home blue, Trips green, Templates violet, Care orange, To do red, Settings grey. (Inventory has its own app, AMS Inventory, in indigo.)"),
             L("The main button is always full colour; a button that is only a symbol has a word beside it, except \u{FF0B} and the gear."),
         ]),
     ]

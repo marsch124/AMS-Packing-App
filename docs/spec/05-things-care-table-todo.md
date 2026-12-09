@@ -3638,3 +3638,15 @@ Core: `Core/Sources/PackingLibrary/InventoryMore.swift`.
 **Tests.** One data test (trip under way first, then next trip, else usual); one screen test finds the label row by its id.
 
 **Version.** 0.126. **Docs.** What's new 0.126; How it works: Bag labels.
+
+
+## Inventory tab moved to AMS Inventory (0.135, 9 Dec 2026)
+
+Everything under "Inventory tab (0.117)" above, and its later parts (papers, reminders, insurance list, no receipt yet, lent out, look-alikes, quarterly check rows), no longer sits in Packing as a tab; it lives in the new app AMS Inventory. Since 9 Dec AMS Inventory reads and writes the very same things in Packing's iCloud, so a change in one app shows in the other.
+
+- **Tabs.** Home, Trips, Templates, Care, To do: five (was six). The Inventory tab (`tab-inventory`, `screen-inventory`), its Mac sidebar row, Go > Inventory and Cmd-7 are gone. Cmd-1 to Cmd-6 as before (Settings stays Cmd-6 / Cmd-,).
+- **Stays in Packing.** Care > Your things and each thing's page, with every detail (rooms, spots, papers, warranty, lent, gone, look-alikes data). Both apps share them. His data: nothing removed; every thing, room, paper and photo stays.
+- **Reminders.** Packing's warranty and care reminders ("Remind me at 9:00", `inventory-remind`, the quarterly check reminder) are switched off; AMS Inventory's Look after tab reminds instead, so nothing reminds twice. Waiting reminders are cleared.
+- **Colour.** Teal #0f8b8d (against his no-teal rule) is replaced by indigo #3C3489, AMS Inventory's own colour, where it still marks rooms: Unpack's "Give it a room" and Look-alikes.
+- **Search and keys.** Quick open and the keys list no longer offer "Inventory".
+- **Docs.** What's new 0.135; How it works: the Inventory and A thing's life topics removed, the part-colours line without Inventory (spec 08).

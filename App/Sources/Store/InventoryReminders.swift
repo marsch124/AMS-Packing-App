@@ -16,6 +16,8 @@ final class InventoryReminders {
     static let prefix = "inv-"
 
     static var isOn: Bool { UserDefaults.standard.bool(forKey: onKey) }
+    /// Packing no longer reminds about things (0.135): AMS Inventory does.
+    static let retired = true
 
     /// Where a tapped one goes: the Inventory tab (the thing's id is handed along).
     var open: ((String) -> Void)?
@@ -25,7 +27,8 @@ final class InventoryReminders {
         let center = UNUserNotificationCenter.current()
         let ours = await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix(Self.prefix) }
         center.removePendingNotificationRequests(withIdentifiers: ours)
-        guard Self.isOn else { return }
+        // 0.135: AMS Inventory's Look after reminds about warranty, care and the quarterly check — never both apps.
+        guard Self.isOn, !Self.retired else { return }
         let status = await center.notificationSettings().authorizationStatus
         guard status == .authorized || status == .provisional else { return }
         let now = Date()
