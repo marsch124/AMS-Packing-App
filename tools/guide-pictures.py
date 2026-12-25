@@ -91,7 +91,10 @@ def main():
             if lower:
                 picture = stack(picture, cut(src, name + "~2", lower, scale), scale, look)
             save(picture, os.path.join(folder, f"{look}.png"))
-            entry = {"filename": f"{look}.png", "idiom": "universal", "scale": f"{scale}x"}
+            # Always "2x", whatever the phone's own scale (3): a Mac build leaves out every "3x" picture,
+            # so the Mac's How it works had none (found 25 Dec 2026). The app draws a picture at the
+            # size guide-marks.json gives, so the label changes nothing on the iPhone.
+            entry = {"filename": f"{look}.png", "idiom": "universal", "scale": "2x"}
             if look == "night":
                 entry = {"appearances": [{"appearance": "luminosity", "value": "dark"}], **entry}
             images.append(entry)
