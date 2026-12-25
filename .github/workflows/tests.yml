@@ -252,7 +252,8 @@ jobs:
             -derivedDataPath build \
             -collect-test-diagnostics never \
             -test-timeouts-enabled YES \
-            -maximum-test-execution-time-allowance 300 \
+            -default-test-execution-time-allowance 300 \
+            -maximum-test-execution-time-allowance 600 \
             CODE_SIGN_IDENTITY="-" \
             CODE_SIGN_STYLE=Manual \
             DEVELOPMENT_TEAM="" \

@@ -14160,6 +14160,9 @@ final class AMSPackingUITests: XCTestCase {
     /// chooses and closes it; the field shows the choice; Save keeps it. Lists where
     /// several may be picked stay pills.
     func testThePickOneListsAreDropDownsThatChooseAndKeep() {
+        // Two pages of drop-downs take just over five minutes on GitHub's slow Macs: passed, yet
+        // red for running out of time (305–320 s, 22 Dec 2026). So this one may take ten.
+        executionTimeAllowance = 600
         let app = launch()
         tab(app, "care")
         tap(app, id: "care-things")
