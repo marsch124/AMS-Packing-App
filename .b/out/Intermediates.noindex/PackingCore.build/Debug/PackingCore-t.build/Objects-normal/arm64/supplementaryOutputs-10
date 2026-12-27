@@ -1,0 +1,23 @@
+{
+  "/Users/martinschabbauer/Documents/01 Leisure/30 App Development/AMS Packing App/Core/Sources/PackingCore/TripSharing.swift" : {
+    "const-values" : "/private/tmp/claude-501/s/673657374326/scratchpad/probe/.b/out/Intermediates.noindex/PackingCore.build/Debug/PackingCore-t.build/Objects-normal/arm64/TripSharing.swiftconstvalues",
+    "dependencies" : "/private/tmp/claude-501/s/673657374326/scratchpad/probe/.b/out/Intermediates.noindex/PackingCore.build/Debug/PackingCore-t.build/Objects-normal/arm64/TripSharing.d",
+    "diagnostics" : "/private/tmp/claude-501/s/673657374326/scratchpad/probe/.b/out/Intermediates.noindex/PackingCore.build/Debug/PackingCore-t.build/Objects-normal/arm64/TripSharing.dia",
+    "object" : "/private/tmp/claude-501/s/673657374326/scratchpad/probe/.b/out/Intermediates.noindex/PackingCore.build/Debug/PackingCore-t.build/Objects-normal/arm64/TripSharing.o",
+    "swift-dependencies" : "/private/tmp/claude-501/s/673657374326/scratchpad/probe/.b/out/Intermediates.noindex/PackingCore.build/Debug/PackingCore-t.build/Objects-normal/arm64/TripSharing.swiftdeps"
+  },
+  "/Users/martinschabbauer/Documents/01 Leisure/30 App Development/AMS Packing App/Core/Sources/PackingCore/Vocabulary.swift" : {
+    "const-values" : "/private/tmp/claude-501/s/673657374326/scratchpad/probe/.b/out/Intermediates.noindex/PackingCore.build/Debug/PackingCore-t.build/Objects-normal/arm64/Vocabulary.swiftconstvalues",
+    "dependencies" : "/private/tmp/claude-501/s/673657374326/scratchpad/probe/.b/out/Intermediates.noindex/PackingCore.build/Debug/PackingCore-t.build/Objects-normal/arm64/Vocabulary.d",
+    "diagnostics" : "/private/tmp/claude-501/s/673657374326/scratchpad/probe/.b/out/Intermediates.noindex/PackingCore.build/Debug/PackingCore-t.build/Objects-normal/arm64/Vocabulary.dia",
+    "object" : "/private/tmp/claude-501/s/673657374326/scratchpad/probe/.b/out/Intermediates.noindex/PackingCore.build/Debug/PackingCore-t.build/Objects-normal/arm64/Vocabulary.o",
+    "swift-dependencies" : "/private/tmp/claude-501/s/673657374326/scratchpad/probe/.b/out/Intermediates.noindex/PackingCore.build/Debug/PackingCore-t.build/Objects-normal/arm64/Vocabulary.swiftdeps"
+  },
+  "/Users/martinschabbauer/Documents/01 Leisure/30 App Development/AMS Packing App/Core/Sources/PackingCore/Weather.swift" : {
+    "const-values" : "/private/tmp/claude-501/s/673657374326/scratchpad/probe/.b/out/Intermediates.noindex/PackingCore.build/Debug/PackingCore-t.build/Objects-normal/arm64/Weather.swiftconstvalues",
+    "dependencies" : "/private/tmp/claude-501/s/673657374326/scratchpad/probe/.b/out/Intermediates.noindex/PackingCore.build/Debug/PackingCore-t.build/Objects-normal/arm64/Weather.d",
+    "diagnostics" : "/private/tmp/claude-501/s/673657374326/scratchpad/probe/.b/out/Intermediates.noindex/PackingCore.build/Debug/PackingCore-t.build/Objects-normal/arm64/Weather.dia",
+    "object" : "/private/tmp/claude-501/s/673657374326/scratchpad/probe/.b/out/Intermediates.noindex/PackingCore.build/Debug/PackingCore-t.build/Objects-normal/arm64/Weather.o",
+    "swift-dependencies" : "/private/tmp/claude-501/s/673657374326/scratchpad/probe/.b/out/Intermediates.noindex/PackingCore.build/Debug/PackingCore-t.build/Objects-normal/arm64/Weather.swiftdeps"
+  }
+}

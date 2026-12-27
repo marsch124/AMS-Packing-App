@@ -1,0 +1,4 @@
+module PackingLibrary {
+header "PackingLibrary-Swift.h"
+export *
+}

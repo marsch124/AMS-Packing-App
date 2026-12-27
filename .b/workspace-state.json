@@ -1,0 +1,27 @@
+{
+  "object" : {
+    "artifacts" : [
+
+    ],
+    "dependencies" : [
+      {
+        "basedOn" : null,
+        "packageRef" : {
+          "identity" : "core",
+          "kind" : "fileSystem",
+          "location" : "/Users/martinschabbauer/Documents/01 Leisure/30 App Development/AMS Packing App/Core",
+          "name" : "PackingCore"
+        },
+        "state" : {
+          "name" : "fileSystem",
+          "path" : "/Users/martinschabbauer/Documents/01 Leisure/30 App Development/AMS Packing App/Core"
+        },
+        "subpath" : "core"
+      }
+    ],
+    "prebuilts" : [
+
+    ]
+  },
+  "version" : 7
+}

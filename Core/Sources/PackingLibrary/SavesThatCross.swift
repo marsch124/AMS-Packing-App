@@ -28,6 +28,8 @@ public enum Block: Hashable, Comparable, Sendable {
     case template(String)
     /// What a thing holds as a kit, and which of it is taken out (the thing's id).
     case kit(String)
+    /// An EDC pouch: its list, ticks, charges and look (the pouch's id, 0.136).
+    case pouch(String)
     /// One of his lists in Your choices, by its kind: places, owners, people, conditions, phases.
     case choices(String)
     /// His kinds of thing.
@@ -40,6 +42,7 @@ public enum Block: Hashable, Comparable, Sendable {
         case .kit(let id): return "3|" + id
         case .choices(let kind): return "4|" + kind
         case .kinds: return "5|"
+        case .pouch(let id): return "6|" + id
         }
     }
     public static func < (a: Block, b: Block) -> Bool { a.sortKey < b.sortKey }
@@ -66,6 +69,10 @@ extension Library {
             guard let thing = items.first(where: { $0.id == id }) else { return nil }
             return .object(["contents": JSONValue(Library.listedContents(thing)),
                             "out": JSONValue(Library.kitIds(thing.extra[KIT_OUT_KEY]).sorted())])
+        case .pouch(let id):
+            guard case .object(var o)? = items.first(where: { $0.id == id })?.extra[EDC_KEY] else { return nil }
+            o["checkedAt"] = nil
+            return .object(o)
         case .choices(let kind):
             if kind == "phases" { return .array((phases.isEmpty ? DEFAULT_PHASES : phases).map(\.json)) }
             return .array(Library.shownRows(shared, kind).map(\.json))
@@ -95,6 +102,7 @@ extension Library {
             var before: [String: Item] = [:]
             for x in a.items { before[x.id] = x }
             for x in b.items where before[x.id] != x {
+                if before[x.id]?.extra[EDC_KEY] != x.extra[EDC_KEY] { check(.pouch(x.id)) }
                 if let was = before[x.id], was.extra[KIT_CONTENTS_KEY] == x.extra[KIT_CONTENTS_KEY],
                    was.extra[KIT_OUT_KEY] == x.extra[KIT_OUT_KEY] { continue }
                 check(.kit(x.id))
@@ -168,6 +176,9 @@ extension Library {
             guard let mine = page.items.first(where: { $0.id == id }), items.contains(where: { $0.id == id }) else { return }
             _ = setKit(kitId: id, contents: Library.listedContents(mine),
                        takenOut: Set(Library.kitIds(mine.extra[KIT_OUT_KEY])))
+        case .pouch(let id):
+            guard let mine = page.items.first(where: { $0.id == id })?.extra[EDC_KEY], items.contains(where: { $0.id == id }) else { return }
+            _ = updateThing(id: id) { $0.extra[EDC_KEY] = mine }
         case .choices(let kind):
             if kind == "phases" { phases = page.phases; return }
             shared.removeAll { $0.kind == kind }
@@ -189,6 +200,8 @@ extension Library {
             return "The \(templates.first { $0.id == id }?.name ?? "") template"
         case .kit(let id):
             return "What the \(items.first { $0.id == id }?.name ?? "kit") holds"
+        case .pouch(let id):
+            return "The \(items.first { $0.id == id }?.name ?? "EDC") pouch"
         case .choices(let kind):
             switch kind {
             case "places": return "Your storage places"

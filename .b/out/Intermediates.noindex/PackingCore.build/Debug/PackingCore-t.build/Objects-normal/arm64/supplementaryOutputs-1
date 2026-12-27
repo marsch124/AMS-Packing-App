@@ -1,0 +1,30 @@
+{
+  "/Users/martinschabbauer/Documents/01 Leisure/30 App Development/AMS Packing App/Core/Sources/PackingCore/Actions.swift" : {
+    "const-values" : "/private/tmp/claude-501/s/673657374326/scratchpad/probe/.b/out/Intermediates.noindex/PackingCore.build/Debug/PackingCore-t.build/Objects-normal/arm64/Actions.swiftconstvalues",
+    "dependencies" : "/private/tmp/claude-501/s/673657374326/scratchpad/probe/.b/out/Intermediates.noindex/PackingCore.build/Debug/PackingCore-t.build/Objects-normal/arm64/Actions.d",
+    "diagnostics" : "/private/tmp/claude-501/s/673657374326/scratchpad/probe/.b/out/Intermediates.noindex/PackingCore.build/Debug/PackingCore-t.build/Objects-normal/arm64/Actions.dia",
+    "object" : "/private/tmp/claude-501/s/673657374326/scratchpad/probe/.b/out/Intermediates.noindex/PackingCore.build/Debug/PackingCore-t.build/Objects-normal/arm64/Actions.o",
+    "swift-dependencies" : "/private/tmp/claude-501/s/673657374326/scratchpad/probe/.b/out/Intermediates.noindex/PackingCore.build/Debug/PackingCore-t.build/Objects-normal/arm64/Actions.swiftdeps"
+  },
+  "/Users/martinschabbauer/Documents/01 Leisure/30 App Development/AMS Packing App/Core/Sources/PackingCore/Backup.swift" : {
+    "const-values" : "/private/tmp/claude-501/s/673657374326/scratchpad/probe/.b/out/Intermediates.noindex/PackingCore.build/Debug/PackingCore-t.build/Objects-normal/arm64/Backup.swiftconstvalues",
+    "dependencies" : "/private/tmp/claude-501/s/673657374326/scratchpad/probe/.b/out/Intermediates.noindex/PackingCore.build/Debug/PackingCore-t.build/Objects-normal/arm64/Backup.d",
+    "diagnostics" : "/private/tmp/claude-501/s/673657374326/scratchpad/probe/.b/out/Intermediates.noindex/PackingCore.build/Debug/PackingCore-t.build/Objects-normal/arm64/Backup.dia",
+    "object" : "/private/tmp/claude-501/s/673657374326/scratchpad/probe/.b/out/Intermediates.noindex/PackingCore.build/Debug/PackingCore-t.build/Objects-normal/arm64/Backup.o",
+    "swift-dependencies" : "/private/tmp/claude-501/s/673657374326/scratchpad/probe/.b/out/Intermediates.noindex/PackingCore.build/Debug/PackingCore-t.build/Objects-normal/arm64/Backup.swiftdeps"
+  },
+  "/Users/martinschabbauer/Documents/01 Leisure/30 App Development/AMS Packing App/Core/Sources/PackingCore/BackupState.swift" : {
+    "const-values" : "/private/tmp/claude-501/s/673657374326/scratchpad/probe/.b/out/Intermediates.noindex/PackingCore.build/Debug/PackingCore-t.build/Objects-normal/arm64/BackupState.swiftconstvalues",
+    "dependencies" : "/private/tmp/claude-501/s/673657374326/scratchpad/probe/.b/out/Intermediates.noindex/PackingCore.build/Debug/PackingCore-t.build/Objects-normal/arm64/BackupState.d",
+    "diagnostics" : "/private/tmp/claude-501/s/673657374326/scratchpad/probe/.b/out/Intermediates.noindex/PackingCore.build/Debug/PackingCore-t.build/Objects-normal/arm64/BackupState.dia",
+    "object" : "/private/tmp/claude-501/s/673657374326/scratchpad/probe/.b/out/Intermediates.noindex/PackingCore.build/Debug/PackingCore-t.build/Objects-normal/arm64/BackupState.o",
+    "swift-dependencies" : "/private/tmp/claude-501/s/673657374326/scratchpad/probe/.b/out/Intermediates.noindex/PackingCore.build/Debug/PackingCore-t.build/Objects-normal/arm64/BackupState.swiftdeps"
+  },
+  "/Users/martinschabbauer/Documents/01 Leisure/30 App Development/AMS Packing App/Core/Sources/PackingCore/Care.swift" : {
+    "const-values" : "/private/tmp/claude-501/s/673657374326/scratchpad/probe/.b/out/Intermediates.noindex/PackingCore.build/Debug/PackingCore-t.build/Objects-normal/arm64/Care.swiftconstvalues",
+    "dependencies" : "/private/tmp/claude-501/s/673657374326/scratchpad/probe/.b/out/Intermediates.noindex/PackingCore.build/Debug/PackingCore-t.build/Objects-normal/arm64/Care.d",
+    "diagnostics" : "/private/tmp/claude-501/s/673657374326/scratchpad/probe/.b/out/Intermediates.noindex/PackingCore.build/Debug/PackingCore-t.build/Objects-normal/arm64/Care.dia",
+    "object" : "/private/tmp/claude-501/s/673657374326/scratchpad/probe/.b/out/Intermediates.noindex/PackingCore.build/Debug/PackingCore-t.build/Objects-normal/arm64/Care.o",
+    "swift-dependencies" : "/private/tmp/claude-501/s/673657374326/scratchpad/probe/.b/out/Intermediates.noindex/PackingCore.build/Debug/PackingCore-t.build/Objects-normal/arm64/Care.swiftdeps"
+  }
+}

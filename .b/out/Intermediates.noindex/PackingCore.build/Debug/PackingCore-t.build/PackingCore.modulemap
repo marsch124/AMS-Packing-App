@@ -1,0 +1,4 @@
+module PackingCore {
+header "PackingCore-Swift.h"
+export *
+}

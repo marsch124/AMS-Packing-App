@@ -103,6 +103,11 @@ struct EDCFrame: View {
                 }
                 .buttonStyle(.plain).focusEffectDisabled()
                 .accessibilityIdentifier("edc-setup")
+                // A new device: set up now, he would have every pouch twice once iCloud has brought his.
+                if stillComing {
+                    Text("iCloud is still working. If you made your EDCs on your other device, wait: they appear here by themselves.")
+                        .font(.system(.footnote)).foregroundStyle(EDCLook.care).fixedSize(horizontal: false, vertical: true)
+                }
             }
             VStack(spacing: 6) {
                 ForEach(Array(stride(from: 0, to: pouches.count, by: 2)), id: \.self) { r in
@@ -118,10 +123,16 @@ struct EDCFrame: View {
         .homeCard(id: "home-edc-frame")
     }
 
+    private var stillComing: Bool {
+        guard SyncWatch.on(model), let seen = SyncWatch.last, seen.on else { return false }
+        let light = SyncCheck.light(usesICloud: true, check: seen.check, now: seen.now, awake: SyncWatch.awake)
+        return light == .receiving || light == .stuck || light == .unknown
+    }
+
     private func tile(_ p: EDCPouch, n: Int) -> some View {
         let s = model.library.edcStatus(id: p.id, today: Today.local)
         let tint = EDCLook.tint(p.colour)
-        let go = s.ready && EDCLook.isToday(p.checkedAt)
+        let go = s.ready && (p.checkedAt.isEmpty || EDCLook.isToday(p.checkedAt))
         // Right some days ago is not right now: batteries run down. It says the day instead.
         let words = s.ready && !go ? EDCLook.checked(p.checkedAt) : s.words
         return Button { open(p.id) } label: {

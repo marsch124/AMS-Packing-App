@@ -12,6 +12,9 @@ struct EDCScreen: View {
     @State private var window: Window?
     /// It became right just now, by a tap here: the green panel moves and sounds. Not on opening.
     @State private var celebrate = false
+    /// Each time it moves anew; and whether it was right when a page opened over this one.
+    @State private var run = 0
+    @State private var rightBefore = false
 
     private enum Window: Identifiable {
         case edit, add, photo(EDCPhoto), thing(String)
@@ -57,8 +60,9 @@ struct EDCScreen: View {
             ScrollViewReader { scroll in
                 KeyboardAwayScroll {
                     VStack(alignment: .leading, spacing: 8) {
+                        Color.clear.frame(height: 0).id("top")
                         if s.ready {
-                            GoPanel(line: EDCLook.checked(p.checkedAt), moves: celebrate).id("go")
+                            GoPanel(line: p.checkedAt.isEmpty ? "Everything is in its place" : EDCLook.checked(p.checkedAt), moves: celebrate).id("go-\(run)")
                                 .transition(.opacity)
                         }
                         photos(p, tint)
@@ -81,12 +85,17 @@ struct EDCScreen: View {
                 }
                 .onChange(of: s.ready) { _, now in
                     guard now, celebrate else { return }
-                    withAnimation(.easeInOut(duration: 0.3)) { scroll.scrollTo("go", anchor: .top) }
+                    withAnimation(.easeInOut(duration: 0.3)) { scroll.scrollTo("top", anchor: .top) }
                 }
             }
         }
         .background(Theme.bg.ignoresSafeArea())
-        .sheet(item: $window) { w in
+        .onChange(of: window?.id) { old, now in if old == nil, now != nil { rightBefore = s.ready } }
+        // Made right on a page over this one (its last care done): it moves and sounds on coming back.
+        .sheet(item: $window, onDismiss: {
+            guard !rightBefore, model.library.edcStatus(id: pouchId, today: Today.local).ready else { return }
+            celebrate = true; run += 1; GoSound.play()
+        }) { w in
             switch w {
             case .edit: EDCEditScreen(pouchId: pouchId).environmentObject(model)
             case .add: EDCAddScreen(pouchId: pouchId).environmentObject(model)
@@ -243,7 +252,7 @@ struct EDCScreen: View {
         var next = model.library
         body(&next)
         let after = next.edcStatus(id: pouchId, today: Today.local).ready
-        if !before { celebrate = after }
+        if !before { celebrate = after; run += 1 }
         guard model.change(named: name, body) else { celebrate = false; return }
         if !before, after { GoSound.play() }
     }
@@ -554,6 +563,11 @@ struct EDCAddScreen: View {
                             }
                         }
                     }
+                    if !q.isEmpty, exact, found.isEmpty {
+                        Text(already(q)).font(.system(.callout)).foregroundStyle(Theme.muted)
+                            .frame(maxWidth: .infinity, minHeight: Metrics.row, alignment: .leading)
+                            .accessibilityIdentifier("edc-add-why")
+                    }
                     ForEach(Array(found.enumerated()), id: \.element.id) { n, t in
                         line(t.name, t, tint, "edc-add-\(n)") {
                             model.change(named: "Add \(t.name)") { _ = $0.addToEDC(id: pouchId, thingId: t.id, today: Today.local) }
@@ -570,6 +584,14 @@ struct EDCAddScreen: View {
         #if os(macOS)
         .frame(minWidth: 460, minHeight: 560)
         #endif
+    }
+
+    /// Why a name he types cannot be added.
+    private func already(_ q: String) -> String {
+        guard let t = model.library.items.first(where: { normName($0.name) == normName(q) }) else { return "" }
+        if model.library.edcPouch(id: pouchId)?.contents.contains(t.id) == true { return "\(t.name) is already in this pouch." }
+        if t.extra[EDC_KEY] != nil { return "\(t.name) is a pouch itself." }
+        return "\(t.name) is not in use. Take it back into use on its page in Your things."
     }
 
     private func line(_ words: String, _ item: Item?, _ tint: Color, _ id: String, _ add: @escaping () -> Bool) -> some View {

@@ -43,7 +43,7 @@ struct NotebookScreen: View {
                         Text("Fold only").tag(NotebookFold.plain.rawValue)
                     }
                     .pickerStyle(.segmented).labelsHidden().accessibilityIdentifier("notebook-fold")
-                    sheet
+                    SheetPreview(fold: fold)
                     HStack(spacing: 8) {
                         main("Print on A4", EDCMark.printer, blue, "notebook-print") { print() }
                         main(reading ? "Reading\u{2026}" : "Scan pages", EDCMark.scan, EDCLook.goFill, "notebook-scan") { if !reading { problem = ""; startScan() } }
@@ -57,7 +57,7 @@ struct NotebookScreen: View {
                                               "Fold lengthwise, push the two ends together.", "Fold round, with page 1 in front."]
                                            : ["Fold in half, short side to short side.", "Fold in half the same way again.", "Fold in half once more."], AppSection.templates.color)
                     heading("Send a page", EDCLook.go)
-                    steps(["Circle one or more of the four icons at the foot of the page.", "Scan the page, or the whole sheet.",
+                    steps(["With a pen, circle one or more of the four icons at the foot of the page. Keep the ring close to the icon.", "Scan the page, or the whole sheet.",
                            "It goes there by itself; Mail opens a ready mail you send."], EDCLook.goFill)
                     HStack(spacing: 8) {
                         Text("Mail goes to").font(.system(.callout)).foregroundStyle(Theme.ink)
@@ -98,23 +98,6 @@ struct NotebookScreen: View {
         #endif
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("notebook-page")
-    }
-
-    /// The sheet as it prints: white paper by night too.
-    private var sheet: some View {
-        Canvas { ctx, size in
-            let k = size.width / Notebook.sheet.width
-            ctx.withCGContext { cg in
-                cg.translateBy(x: 0, y: size.height); cg.scaleBy(x: k, y: -k)
-                Notebook.draw(fold, in: cg)
-            }
-        }
-        .aspectRatio(Notebook.sheet.width / Notebook.sheet.height, contentMode: .fit)
-        .background(Color.white)
-        .overlay(Rectangle().stroke(Theme.faint, lineWidth: 1))
-        .accessibilityElement()
-        .accessibilityLabel(fold == .booklet ? "The sheet: 8 pages, one cut in the middle" : "The sheet: 8 parts")
-        .accessibilityIdentifier("notebook-sheet")
     }
 
     private func main(_ words: String, _ mark: String, _ tint: Color, _ id: String, _ press: @escaping () -> Void) -> some View {
@@ -180,11 +163,34 @@ struct NotebookScreen: View {
         reading = true
         Task {
             let found = await Task.detached(priority: .userInitiated) { images.flatMap(Notebook.read) }.value
+            // The camera has closed before the result opens: a page opened meanwhile would be dropped.
+            try? await Task.sleep(for: .milliseconds(600))
             reading = false
             if found.isEmpty {
                 problem = "No notebook page found. The small square at the foot must be in the picture, flat and sharp."
             } else { scan = ScanResult(pages: found) }
         }
+    }
+}
+
+/// The sheet as it prints: white paper by night too. A view of its own, so it is drawn once per fold
+/// and not again at each letter typed under it.
+private struct SheetPreview: View {
+    let fold: NotebookFold
+    var body: some View {
+        Canvas { ctx, size in
+            let k = size.width / Notebook.sheet.width
+            ctx.withCGContext { cg in
+                cg.translateBy(x: 0, y: size.height); cg.scaleBy(x: k, y: -k)
+                Notebook.draw(fold, in: cg)
+            }
+        }
+        .aspectRatio(Notebook.sheet.width / Notebook.sheet.height, contentMode: .fit)
+        .background(Color.white)
+        .overlay(Rectangle().stroke(Theme.faint, lineWidth: 1))
+        .accessibilityElement()
+        .accessibilityLabel(fold == .booklet ? "The sheet: 8 pages, one cut in the middle" : "The sheet: 8 parts")
+        .accessibilityIdentifier("notebook-sheet")
     }
 }
 
@@ -280,7 +286,9 @@ struct ScanSheet: View {
             case .notConnected, .failed:
                 // Never silent: what is wrong, and the way that always works.
                 Text(now == .failed ? "Not sent" : "Not connected").font(.system(.footnote, weight: .semibold)).foregroundStyle(AppSection.actions.color)
-                if let url = PageSender.file(result.pages[n], at: result.at) {
+                Button("Again") { Task { await send(n, door) } }
+                    .buttonStyle(SmallOutlineButtonStyle(tint: tint)).focusEffectDisabled()
+                if let url = PageSender.file(result.pages[n], n, of: result) {
                     ShareLink(item: url) { Text("Share") }.buttonStyle(SmallOutlineButtonStyle(tint: tint))
                 }
             case .waiting, nil:
@@ -297,7 +305,10 @@ struct ScanSheet: View {
     private func sendCircled() async {
         for n in result.pages.indices { for d in result.pages[n].circled where d != .mail { await send(n, d) } }
         let mails = result.pages.indices.filter { result.pages[$0].circled.contains(.mail) }
-        if !mails.isEmpty { openMail(mails) }
+        if !mails.isEmpty {
+            try? await Task.sleep(for: .milliseconds(700))      // this page has come in by then
+            openMail(mails)
+        }
     }
 
     private func send(_ n: Int, _ door: NotebookDoor) async {
@@ -311,7 +322,7 @@ struct ScanSheet: View {
     }
 
     private func openMail(_ ns: [Int]) {
-        let files = ns.compactMap { PageSender.file(result.pages[$0], at: result.at) }
+        let files = ns.compactMap { PageSender.file(result.pages[$0], $0, of: result) }
         let subject = PageSender.title(result.at), keys = ns.map { key($0, .mail) }
         guard files.count == ns.count else { for k in keys { state[k] = .failed }; return }
         if AMSPackingApp.testing { for k in keys { state[k] = .waiting }; return }
@@ -363,8 +374,8 @@ enum PageSender {
     static let group = "group.com.schabbauer.amspara"
     #endif
     static let handOver = "iCloud.com.schabbauer.AMSHandOver"
-    /// Builds that carry the right to those folders say so (project.yml); any other never asks for them.
-    static var connected: Bool { Bundle.main.object(forInfoDictionaryKey: "PackingDoors") as? String == "YES" }
+    /// Only builds with the iCloud entitlements carry the right to those folders; any other never asks for them.
+    static var connected: Bool { Bundle.main.object(forInfoDictionaryKey: "PackingUsesICloud") as? String == "YES" }
 
     static func title(_ at: Date) -> String { "Notebook \(stamp(at))" }
     private static func stamp(_ at: Date) -> String {
@@ -374,8 +385,11 @@ enum PageSender {
     static func name(_ p: Notebook.Read, at: Date) -> String { "\(title(at)) page \(p.page).jpg" }
 
     /// The page as a file, for Mail and Share.
-    static func file(_ p: Notebook.Read, at: Date) -> URL? {
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent(name(p, at: at))
+    static func file(_ p: Notebook.Read, _ n: Int, of scan: ScanResult) -> URL? {
+        // A folder of its own per scan and picture: two scans in one minute share a name.
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("\(scan.id.uuidString)/\(n)")
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let url = folder.appendingPathComponent(name(p, at: scan.at))
         if FileManager.default.fileExists(atPath: url.path) { return url }
         guard let jpeg = JPEG.encode(p.image), (try? jpeg.write(to: url, options: .atomic)) != nil else { return nil }
         return url

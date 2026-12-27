@@ -136,7 +136,7 @@ extension Library {
         let wanted = Set(p.contents)
         var byId: [String: Item] = [:], pouches: [String: String] = [:]
         for it in items {
-            if wanted.contains(it.id), !it.retired { byId[it.id] = it }
+            if wanted.contains(it.id), !it.retired, !Library.isGone(it) { byId[it.id] = it }
             if it.id != id, it.extra[EDC_KEY] != nil, !it.retired { pouches[it.id] = it.name }
         }
         return p.contents.compactMap { tid in
@@ -216,6 +216,9 @@ extension Library {
     /// Done today: every care task that is due now.
     public mutating func edcCareDone(thingId: String, today: String) {
         guard let it = items.first(where: { $0.id == thingId }), !Library.careDueNow(it, today: today).isEmpty else { return }
+        let holding = edcPouches().filter { $0.contents.contains(thingId) }.map(\.id)
+        // Not right until now: the day it was right before is over.
+        for id in holding { settleEDC(id, today: today) }
         if case .array(let rows)? = it.extra[INV_CARE_KEY], let tasks = Library.inventoryCare(it), tasks.count == rows.count {
             var next = rows
             for (n, t) in tasks.enumerated() where t.every > 0 {
@@ -223,10 +226,12 @@ extension Library {
                 if !due.isEmpty, due <= today, case .object(var o) = rows[n] { o["last"] = .string(today); next[n] = .object(o) }
             }
             _ = updateThing(id: thingId) { $0.extra[INV_CARE_KEY] = .array(next) }
+            // Packing's own schedule, when it is due too: the Care tab must not go on asking.
+            if let s = maintenanceStatus(it, today), s.scheduled, (s.days ?? 1) <= 0 { _ = logCare(itemId: thingId, on: today) }
         } else {
             _ = logCare(itemId: thingId, on: today)
         }
-        for p in edcPouches() where p.contents.contains(thingId) { settleEDC(p.id, today: today) }
+        for id in holding { settleEDC(id, today: today) }
     }
 
     // MARK: How to use
@@ -367,6 +372,16 @@ extension Library {
         guard let old = edcPouch(id: id)?.photos[role] else { return }
         change(id) { $0.photos[role] = nil }
         _ = removeThingPhoto(id: id, photoId: old)
+    }
+
+    /// Two look-alikes merged, both of them pouches: one pouch with everything of both.
+    static func mergeEDC(_ kept: inout Item, from old: Item) {
+        guard var a = edcPouch(kept), let b = edcPouch(old) else { return }
+        a.contents += b.contents.filter { !a.contents.contains($0) }
+        a.packed.formUnion(b.packed); a.charged.formUnion(b.charged)
+        a.photos.merge(b.photos) { mine, _ in mine }
+        if a.checkedAt.isEmpty || b.checkedAt.isEmpty { a.checkedAt = "" }
+        writeEDC(a, on: &kept)
     }
 
     // MARK: Helpers

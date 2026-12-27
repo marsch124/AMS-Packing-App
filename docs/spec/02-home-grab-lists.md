@@ -2821,14 +2821,17 @@ AMS Inventory keeps and does not show.
 thing in this pouch, takes it out of the other, and brings its charge along. Care reads the thing's `maintenance` and Inventory's
 `invCare`; Done today writes both. Start a new check clears ticks and charges. Adding is permanent. Removing an EDC takes only the
 `edc` key away: the pouch, photos and things stay. Edit merges with what the other device changed meanwhile.
+Ticks are one value per pouch: when both devices change the same pouch before they have synced, iCloud keeps the later one, and
+the app's note says the pouch was also changed there (`Block.pouch`). Merging two pouches as look-alikes joins lists, ticks and
+photos. A copy of a pouch is a plain thing. A thing gone or not in use is not asked for.
 
 **Screens.** `EDCHome.swift`: the frame (`home-edc-frame`, `edc-0…`, `edc-setup`, `edc-notebook`, `edc-edit-list`) and Your EDCs
 (`edcs-page`). `EDCScreen.swift`: the pouch (`edc-page`, `edc-tick-n`, `edc-charge-n`, `edc-move-n`, `edc-go`, `edc-restart`,
 `edc-add`), Edit (`edc-edit-…`), Add (`edc-add-page`), a photo, the thing (`edc-thing-page`) and its steps (`edc-howto-…`). Photo
 places in the rows show only when at least one thing in the pouch has a photo.
 
-**All Systems Go** (`GoPanel`, `GoSound`). Moves and sounds only when a tap on the pouch's own page makes it ready, not on
-opening: ring 0.55 s, tick, words, the three marks every 0.17 s on the three notes G4 C5 E5, then a C major chord. The sound is
+**All Systems Go** (`GoPanel`, `GoSound`). Moves and sounds when he makes it ready: by a tap on the pouch's page, or on
+coming back from a page over it (the last care done there); not on opening the pouch: ring 0.55 s, tick, words, the three marks every 0.17 s on the three notes G4 C5 E5, then a C major chord. The sound is
 made in memory (no file), `.ambient`: the silent switch silences it, music goes on. Reduce Motion: no movement.
 
 **Notebook** (`Notebook.swift`, `NotebookScreen.swift`). A4 landscape, 8 parts, two layouts: `booklet` (one cut, upper row upside
@@ -2841,7 +2844,7 @@ Mac. `Notebook.read` finds the codes, turns each page upright, and looks for pen
 - **PARAGON**: app group `group.com.schabbauer.amspara`, `capture-files/<id>/0/<name>` and one line in `capture-outbox.jsonl` (Inbox).
 - **Seedboard** has no inbox: `Seedboard/arrivals/` in the same group; one scan makes one new board when Seedboard is next in front.
 - **Mail**: a ready mail with the pictures; he presses Send. The address is kept on the device (`ams.notebook.mail`).
-Only builds with `PackingDoors` = YES (Info.plist) and those entitlements reach the folders; any other says "Not connected" and
+Only builds with the iCloud entitlements (`PackingUsesICloud` = YES) reach the folders; he allowed the access on 27 Dec 2026; any other says "Not connected" and
 offers Share. A page with nothing circled waits for a tap on Send. If one of those apps changes its waiting list, `ScanDoors` follows.
 
 **Tests.** `EDCTests` (5): the ready rule, the edit merge, photos and how-to, the waiting lists' format, a circled icon read from a

@@ -1,0 +1,12 @@
+Target dependency graph (5 targets)
+Target 'probe-product' in project 'probe'
+➜ Explicit dependency on target 'PackingLibrary-product' in project 'PackingCore'
+➜ Explicit dependency on target 'PackingCore-product' in project 'PackingCore'
+Target 'PackingCore-product' in project 'PackingCore'
+➜ Explicit dependency on target 'PackingCore' in project 'PackingCore'
+Target 'PackingLibrary-product' in project 'PackingCore'
+➜ Explicit dependency on target 'PackingLibrary' in project 'PackingCore'
+➜ Explicit dependency on target 'PackingCore' in project 'PackingCore'
+Target 'PackingLibrary' in project 'PackingCore'
+➜ Explicit dependency on target 'PackingCore' in project 'PackingCore'
+Target 'PackingCore' in project 'PackingCore' (no dependencies)

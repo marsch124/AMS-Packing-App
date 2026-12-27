@@ -1,0 +1,19 @@
+{
+  "" : {
+    "diagnostics" : "/private/tmp/claude-501/s/673657374326/scratchpad/probe/.b/out/Intermediates.noindex/probe.build/Debug/probe-p.build/Objects-normal/arm64/probe-primary.dia",
+    "emit-module-dependencies" : "/private/tmp/claude-501/s/673657374326/scratchpad/probe/.b/out/Intermediates.noindex/probe.build/Debug/probe-p.build/Objects-normal/arm64/probe-primary-emit-module.d",
+    "emit-module-diagnostics" : "/private/tmp/claude-501/s/673657374326/scratchpad/probe/.b/out/Intermediates.noindex/probe.build/Debug/probe-p.build/Objects-normal/arm64/probe-primary-emit-module.dia",
+    "pch" : "/private/tmp/claude-501/s/673657374326/scratchpad/probe/.b/out/Intermediates.noindex/probe.build/Debug/probe-p.build/Objects-normal/arm64/probe-primary-Bridging-header.pch",
+    "swift-dependencies" : "/private/tmp/claude-501/s/673657374326/scratchpad/probe/.b/out/Intermediates.noindex/probe.build/Debug/probe-p.build/Objects-normal/arm64/probe-primary.swiftdeps"
+  },
+  "/private/tmp/claude-501/s/673657374326/scratchpad/probe/Sources/probe/main.swift" : {
+    "const-values" : "/private/tmp/claude-501/s/673657374326/scratchpad/probe/.b/out/Intermediates.noindex/probe.build/Debug/probe-p.build/Objects-normal/arm64/main.swiftconstvalues",
+    "dependencies" : "/private/tmp/claude-501/s/673657374326/scratchpad/probe/.b/out/Intermediates.noindex/probe.build/Debug/probe-p.build/Objects-normal/arm64/main.d",
+    "diagnostics" : "/private/tmp/claude-501/s/673657374326/scratchpad/probe/.b/out/Intermediates.noindex/probe.build/Debug/probe-p.build/Objects-normal/arm64/main.dia",
+    "index-unit-output-path" : "/probe.build/Debug/probe-p.build/Objects-normal/arm64/main.o",
+    "llvm-bc" : "/private/tmp/claude-501/s/673657374326/scratchpad/probe/.b/out/Intermediates.noindex/probe.build/Debug/probe-p.build/Objects-normal/arm64/main.bc",
+    "object" : "/private/tmp/claude-501/s/673657374326/scratchpad/probe/.b/out/Intermediates.noindex/probe.build/Debug/probe-p.build/Objects-normal/arm64/main.o",
+    "swift-dependencies" : "/private/tmp/claude-501/s/673657374326/scratchpad/probe/.b/out/Intermediates.noindex/probe.build/Debug/probe-p.build/Objects-normal/arm64/main.swiftdeps",
+    "swiftmodule" : "/private/tmp/claude-501/s/673657374326/scratchpad/probe/.b/out/Intermediates.noindex/probe.build/Debug/probe-p.build/Objects-normal/arm64/main~partial.swiftmodule"
+  }
+}

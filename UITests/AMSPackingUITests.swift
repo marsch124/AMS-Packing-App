@@ -87,7 +87,6 @@ final class AMSPackingUITests: XCTestCase {
         shot("edc-add")
         tap("edc-add-new"); tap("edc-add-done")
         XCTAssertTrue(app.buttons["edc-thing-6"].waitForExistence(timeout: 10), "the new thing is not on the pouch")
-        app.swipeDown()
         tap("edc-edit")
         XCTAssertTrue(app.buttons["edc-edit-save"].waitForExistence(timeout: 10))
         shot("edc-edit")

@@ -78,6 +78,35 @@ final class EDCTests: XCTestCase {
         XCTAssertEqual(Library.howTo(it), ["Hold the button", "Wait for the light"])
     }
 
+    /// The second reviewer's cases: gone in Inventory, two of the same pouch merged, a copy, a crossing.
+    func testAPouchSurvivesGoneMergeCopyAndCrossing() throws {
+        var lib = Library()
+        let today = "2026-12-27"
+        func add(_ n: String) throws -> String { try XCTUnwrap(lib.addThing(name: n)?.id) }
+        let keys = try add("Keys"), pen = try add("Pen"), old = try add("Old lamp")
+        let a = try XCTUnwrap(lib.addEDC(name: "EDC City")), b = try XCTUnwrap(lib.addEDC(name: "EDC Citys"))
+        for t in [keys, old] { lib.addToEDC(id: a, thingId: t, today: today) }
+        lib.setEDCPacked(id: a, thingId: keys, true, today: today)
+        _ = lib.updateThing(id: old) { $0.extra["gone"] = .object(["how": .string("sold"), "on": .string(today)]) }
+        XCTAssertTrue(lib.edcStatus(id: a, today: today).ready, "a thing sold is still asked for")
+
+        lib.addToEDC(id: b, thingId: pen, today: today)
+        for role in EDCPhoto.allCases { XCTAssertTrue(lib.setEDCPhoto(id: b, role, jpeg: Data([1]))) }
+        let copy = try XCTUnwrap(lib.duplicateThing(id: a))
+        XCTAssertNil(lib.edcPouch(id: copy.id), "a copy is a second pouch")
+
+        let before = lib
+        lib.setEDCPacked(id: b, thingId: pen, true, today: today)
+        XCTAssertTrue(Library.blocksChanged(before, lib).contains(.pouch(b)))
+
+        XCTAssertTrue(lib.mergeThing(keep: a, from: b))
+        let p = try XCTUnwrap(lib.edcPouch(id: a))
+        XCTAssertEqual(p.contents, [keys, old, pen])
+        XCTAssertEqual(p.photos.count, 3)
+        XCTAssertEqual(lib.photos.count, 3)
+        XCTAssertTrue(lib.edcRows(id: a, today: today).allSatisfy(\.packed), "where a thing is now did not follow")
+    }
+
     /// What the other apps' own code reads: the same names, kinds and dates.
     func testAPageLandsInTheOtherAppsWaitingLists() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
