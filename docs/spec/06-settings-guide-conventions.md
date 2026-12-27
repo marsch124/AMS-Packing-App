@@ -959,11 +959,12 @@ line border, container id `guide-release-<n>`, n = position, 0 = newest). Each c
   blue), **FIXED** (Care orange), **REMOVED** (muted). The part name is upper-cased, 15 heavy (12 until 0.62), letter-spaced 0.6,
   in its colour; each line is a 6-pt dot in that colour and the text (16 ink, wraps).
 
-**The version history** (140 entries in `Releases.swift` since 0.133; N/C/F/R = number of New/Changed/Fixed/Removed lines — every count checked
+**The version history** (141 entries in `Releases.swift` since 0.133; N/C/F/R = number of New/Changed/Fixed/Removed lines — every count checked
 against `Releases.swift`):
 
 | Version | Date | Title | Lines | Gist |
 |---|---|---|---|---|
+| 0.136.1 | 27 Dec 2026 | The sync dot is back | F3 | The store stays in the app's own folder (`groupContainer: .none`, `StoreHome.bringBack`, spec 01); the EDC iCloud line looks every 30 s |
 | 0.136 | 27 Dec 2026 | EDC pouches, All Systems Go and a folded notebook | N12 C2 | EDC frame on Home, pouch page, thing page, notebook print and scan (spec 02 §18); Edit Grab Lists is the pen icon; `com.apple.security.print` on the Mac |
 | 0.133 | 29 Nov 2026 | Settings' main buttons are blue | C3 | `AppSection.settingsMain` (Home blue) fills Settings' main buttons instead of the slate that read as grey (§20): `backup-save`, `lists-done`, Your choices' Add / Rename `FieldButtonLabel`s, `list-places-labels-share`, `sync-details-done`, `place-code-done` + the place page's main button, `shared-done`, `shared-paste`, `desk-save`; guide picture `settings` re-taken |
 | 0.135 | 25 Dec 2026 (written 9 Dec) | The Inventory tab moved to AMS Inventory | C8 F2 | Inventory tab, reminders and Cmd-7 gone; teal to indigo; two guide topics removed; details in spec 05 "Inventory tab moved". F: the Mac shows the 28 guide pictures (every `guide-*.imageset` is "2x", was "3x", which a Mac build leaves out: §7 "A picture"); the version reached TestFlight only on 25 Dec, the Mac suite had stopped it. |

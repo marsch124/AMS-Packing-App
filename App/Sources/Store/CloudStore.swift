@@ -1,5 +1,8 @@
 import Foundation
 import SwiftData
+#if os(macOS)
+import AppKit
+#endif
 import PackingCore
 import PackingLibrary
 
@@ -86,13 +89,48 @@ final class CloudStore: LibraryStore {
     /// `file`: a store in that file instead of the app's own (the measuring library, `EditTiming`).
     init(cloud: Bool, inMemory: Bool = false, file: URL? = nil) throws {
         let schema = Schema([Record.self])
+        // Its own folder, never the one PARAGON and Seedboard share (0.136.1, `StoreHome`). Could the
+        // move back not be done (a full disk), it goes on where 0.136 kept it, and tries next time.
+        let home = cloud && file == nil && !inMemory ? CloudStore.comeHome() : true
         let config = file.map { ModelConfiguration("Library", schema: schema, url: $0, cloudKitDatabase: .none) }
             ?? ModelConfiguration(
                 "Library", schema: schema, isStoredInMemoryOnly: inMemory,
+                groupContainer: home ? .none : .automatic,
                 cloudKitDatabase: cloud ? .private(CloudStore.containerId) : .none)
         // The iCloud store is never open twice at once (0.104, `StoreConnection`).
         connection = StoreConnection(schema: schema, configuration: config, exclusive: cloud && file == nil && !inMemory)
         try start()
+    }
+
+    /// What 0.136 wrote in the shared folder, back in the app's own. False = it could not be done.
+    /// Only the real app: a test copy without the sandbox would see, and move, his real files.
+    private static func comeHome() -> Bool {
+        guard Bundle.main.bundleIdentifier == "com.schabbauer.AMSPacking" else { return true }
+        #if os(macOS)
+        guard ProcessInfo.processInfo.environment["APP_SANDBOX_CONTAINER_ID"] != nil else { return true }
+        #if DEBUG
+        return true                             // a build made by hand never moves his files
+        #endif
+        #endif
+        guard let group = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: PageSender.group) else { return true }
+        let shared = group.appending(path: "Library/Application Support")
+        // One copy of the app at a time: a second one started meanwhile waits here, then finds it done.
+        let lock = open(group.appending(path: "packing-move.lock").path, O_CREAT | O_RDWR, 0o600)
+        if lock >= 0 { flock(lock, LOCK_EX) }
+        defer { if lock >= 0 { close(lock) } }
+        #if os(macOS) && !DEBUG
+        // A second copy already open goes on writing into the file to be moved: next time. Only while that
+        // file is there: without it, "no" would send this one's library into the shared folder again.
+        if StoreHome.waits(in: shared), !NSRunningApplication.runningApplications(withBundleIdentifier: "com.schabbauer.AMSPacking")
+            .allSatisfy({ $0.processIdentifier == ProcessInfo.processInfo.processIdentifier }) { return false }
+        #endif
+        do {
+            try StoreHome.bringBack(from: shared, to: .applicationSupportDirectory)
+            return true
+        } catch {
+            NSLog("AMS Packing: the library could not come back from the shared folder: %@", String(describing: error))
+            return !StoreHome.waits(in: shared)
+        }
     }
 
     /// Open the store and everything that uses it — at launch, and again after a restart (0.104).

@@ -18,6 +18,10 @@ struct Release: Identifiable {
 
 enum Releases {
     static let all: [Release] = [
+        Release(version: "0.136.1", date: "27 Dec 2026", title: "The sync dot is back",
+                fixed: ["The sync dot at Home\u{2019}s Library heading shows again. In 0.136 it was missing or grey, and Sync details showed old figures. The sync itself worked.",
+                        "The cause: since 0.136 the app\u{2019}s data file lay in the folder PARAGON and Seedboard share, while the dot looked in the app\u{2019}s own folder. At its first start this version brings the file back by itself. Nothing is deleted, and the older files are kept.",
+                        "The orange line \u{201C}iCloud is still working\u{201D} on the EDC frame goes away once iCloud is done. Before, it could stay."]),
         Release(version: "0.136", date: "27 Dec 2026", title: "EDC pouches, All Systems Go and a folded notebook",
                 new: ["Home has a new frame, EDC, under Grab and Go. One tap makes your four pouches: Office, City, Hygiene, and Travel & Hiking. Each tile says how the pouch stands, for example \u{201C}5 of 6 packed\u{201D}.",
                       "A pouch\u{2019}s page has three photos (packed and open, packed and closed, empty), three figures (packed, charged, care) and its things, each with a tick and its photo.",
