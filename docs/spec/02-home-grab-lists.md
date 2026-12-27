@@ -337,6 +337,7 @@ before; the tab bar floats over the bottom, the page leaves room for it):
    still to pack, the from date, what is to buy; a tap opens the trip). While a trip is under way, going home or back home
    and not reviewed, the **On your trip** card (§11a, unchanged) takes its place; with no trip ahead, no card and no heading.
 4. **Grab and Go** (0.128: capital G; was "Grab and go"): its heading with the small Edit Grab Lists button (0.127; small since 0.128) at the right, then the eight grab tiles (§4), exactly as before.
+   Under it since 0.136 the **EDC** frame (§18).
 5. **Library** (0.128, his ask 22 Nov 2026: ONE panel — "Library" and the sync dot are its top line, then the three rows with hairlines, in the same card; no frame inside a frame; before 0.128 the heading stood above the card): a heading and one card of three tight rows — **Trips**, **Things**, **Templates** — each with its drawn mark in
    its part's colour, its name and its count (as the old tiles: `library.trips.count`, the things, the templates; "This device"
    counted the same). A row opens its tab: Trips, Care (where his things live), Templates (`home-library-<section>`; the
@@ -395,6 +396,7 @@ field above." (The fourth is the Create new trip file's, spec 03.)
      - "Grab and Go" (0.128; "Grab and go" before): **Title 3 bold**, `ink`, one line (scales down to 80 %); id `home-grab-heading`.
      - A spacer (at least 8), then, 8 pt apart:
      - **On the iPhone** the magnifier `SearchButton` (`search-open`; section 15).
+     - **0.136 (his ask, 27 Dec 2026): icon only** — `EDCIconButton` with the pen; id `grab-lists`, spoken name "Edit Grab Lists". What follows is its history.
      - "Edit Grab Lists" (0.127, his ask 22 Nov 2026; was the plain words "Grab Lists"): an outlined button,
        `HeaderButtonStyle(tint: Home blue, filled: false)` like the app's other Edit buttons, no focus ring. **0.128 (his ask, 22 Nov 2026): smaller** — `SmallOutlineButtonStyle` (Buttons.swift): Footnote 13 pt words in a thin Home-blue capsule outline; before 0.128 the header button style at body 17 pt, as tall as the header buttons. Before 0.127: a plain button, Footnote semibold, Home blue, no focus ring, `Metrics.tap` tall so the
        whole height takes the tap; id `grab-lists`. It opens the Grab Lists sheet (section 8). The code
@@ -2800,6 +2802,53 @@ nothing on GitHub's slower runner, and would have on the phone too.
 Every per-row identifier is built from the **position**, never from the words.
 
 ---
+
+## 18. EDC pouches and the notebook (0.136, his ask 27 Dec 2026)
+
+**His words.** Pouches Office, Hygiene, City, Travel & Hiking; photos of the pouch and its things; care, how to use, link to
+the inventory; a quick check with charging that ends in "All Systems Go"; a printed notebook folded from one A4.
+
+**Data** (`Core/Sources/PackingLibrary/EDC.swift`). No new record kind: everything syncs as keys on things (`Item.extra`), which
+AMS Inventory keeps and does not show.
+| Key | On | Meaning |
+|---|---|---|
+| `edc` | the pouch, itself a thing | icon, colour, order, contents (thing ids), packed, charged, checkedAt, photos (role → photo id) |
+| `edcNow` | a thing | the id of the pouch it is in now |
+| `howToUse` | a thing | how to use it, one step per line |
+`kitContents` is never written: an EDC is not a kit. A thing may be on several pouches' lists and is in one at a time.
+
+**Rules.** Ready = the pouch holds at least one thing, all are packed, every battery is charged, no care is due. A tick puts the
+thing in this pouch, takes it out of the other, and brings its charge along. Care reads the thing's `maintenance` and Inventory's
+`invCare`; Done today writes both. Start a new check clears ticks and charges. Adding is permanent. Removing an EDC takes only the
+`edc` key away: the pouch, photos and things stay. Edit merges with what the other device changed meanwhile.
+Ticks are one value per pouch: when both devices change the same pouch before they have synced, iCloud keeps the later one, and
+the app's note says the pouch was also changed there (`Block.pouch`). Merging two pouches as look-alikes joins lists, ticks and
+photos. A copy of a pouch is a plain thing. A thing gone or not in use is not asked for.
+
+**Screens.** `EDCHome.swift`: the frame (`home-edc-frame`, `edc-0…`, `edc-setup`, `edc-notebook`, `edc-edit-list`) and Your EDCs
+(`edcs-page`). `EDCScreen.swift`: the pouch (`edc-page`, `edc-tick-n`, `edc-charge-n`, `edc-move-n`, `edc-go`, `edc-restart`,
+`edc-add`), Edit (`edc-edit-…`), Add (`edc-add-page`), a photo, the thing (`edc-thing-page`) and its steps (`edc-howto-…`). Photo
+places in the rows show only when at least one thing in the pouch has a photo.
+
+**All Systems Go** (`GoPanel`, `GoSound`). Moves and sounds when he makes it ready: by a tap on the pouch's page, or on
+coming back from a page over it (the last care done there); not on opening the pouch: ring 0.55 s, tick, words, the three marks every 0.17 s on the three notes G4 C5 E5, then a C major chord. The sound is
+made in memory (no file), `.ambient`: the silent switch silences it, music goes on. Reduce Motion: no movement.
+
+**Notebook** (`Notebook.swift`, `NotebookScreen.swift`). A4 landscape, 8 parts, two layouts: `booklet` (one cut, upper row upside
+down) and `plain`. Each part: number, Heading and Date line, dots, a small code (`page` and layout) and the four icons. Print:
+AirPrint on the iPhone, the print window on the Mac at 100 %. Scan: Apple's document scanner on the iPhone, a picture file on the
+Mac. `Notebook.read` finds the codes, turns each page upright, and looks for pen marks in the ring round each icon.
+
+**Where a circled page goes** (`ScanDoors.swift`, `PageSender`). It writes what those apps' own share pages write:
+- **Hand Over**: `Documents/Inbox/` in `iCloud.com.schabbauer.AMSHandOver`, first `<name>.handover-meta`, then the picture.
+- **PARAGON**: app group `group.com.schabbauer.amspara`, `capture-files/<id>/0/<name>` and one line in `capture-outbox.jsonl` (Inbox).
+- **Seedboard** has no inbox: `Seedboard/arrivals/` in the same group; one scan makes one new board when Seedboard is next in front.
+- **Mail**: a ready mail with the pictures; he presses Send. The address is kept on the device (`ams.notebook.mail`).
+Only builds with the iCloud entitlements (`PackingUsesICloud` = YES) reach the folders; he allowed the access on 27 Dec 2026; any other says "Not connected" and
+offers Share. A page with nothing circled waits for a tap on Send. If one of those apps changes its waiting list, `ScanDoors` follows.
+
+**Tests.** `EDCTests` (5): the ready rule, the edit merge, photos and how-to, the waiting lists' format, a circled icon read from a
+blurred, turned scan. Screen test `testEDCPouchGoesToAllSystemsGo` (`-uiTestingEDC`).
 
 ## Open questions / discrepancies
 

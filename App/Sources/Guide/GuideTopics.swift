@@ -270,9 +270,13 @@ extension HowItWorksScreen {
             L("Dot at the Library heading: the sync \u{2014} green, orange, red or grey."),
             L("Orange \u{201C}Sample\u{201D} tag: one of the sample things, never one of yours."),
             L("Red line above a button: what is still missing."),
+            L("Pen in a circle: edit what is beside it. Printer: the folded notebook."),
+            L("Tick, battery and wrench on an EDC pouch: packed, charged, care; each turns green when it is right."),
+            L("Green panel \u{201C}All Systems Go\u{201D}: everything in the pouch is packed and charged, and no care is due."),
+            L("Four icons on a notebook page \u{2014} tray, plant, diamond, envelope: Hand Over, Seedboard, PARAGON, Mail; circle one to send the page there."),
             L("Numbered circle on a picture in this guide: the line with the same number explains it."),
             L("Part colours: Home blue, Trips green, Templates violet, Care orange, To do red, Settings grey. (Inventory has its own app, AMS Inventory, in indigo.)"),
-            L("The main button is always full colour; a button that is only a symbol has a word beside it, except \u{FF0B} and the gear."),
+            L("The main button is always full colour; a button that is only a symbol has a word beside it, except \u{FF0B}, the pen, the printer and the gear."),
         ]),
     ]
 }

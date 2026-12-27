@@ -43,6 +43,10 @@ struct HomeScreen: View {
     @State private var bagShown: BagPageId?
     @State private var searching = false
     @State private var showingGrabLists = false
+    /// EDC (0.136): a pouch's page, the list of them, the paper notebook.
+    @State private var pouch: Opened?
+    @State private var showingEDCs = false
+    @State private var showingNotebook = false
     /// "Which grab list?" — the Action button's menu, asked for through the model.
     @State private var menuShown = false
     /// Create new trip, its own page since 0.110 (`CreateTripPage`).
@@ -125,6 +129,9 @@ struct HomeScreen: View {
                 }
                 .homeCard(id: "home-grab-frame")
 
+                // EDC pouches (0.136).
+                EDCFrame(open: { pouch = Opened(id: $0) }, edit: { showingEDCs = true }, notebook: { showingNotebook = true })
+
                 library
 
                 // The main button, always in full colour (his rule, 26 Sep 2026). While he is away
@@ -193,6 +200,9 @@ struct HomeScreen: View {
         // "On your trip" turns with the clock (0.108): Home is drawn again each minute.
         .onReceive(Timer.publish(every: 60, on: .main, in: .common).autoconnect()) { minute = $0 }
         .sheet(isPresented: $showingGrabLists) { GrabCollectionScreen().environmentObject(model) }
+        .sheet(item: $pouch) { EDCScreen(pouchId: $0.id).environmentObject(model) }
+        .sheet(isPresented: $showingEDCs) { EDCListScreen().environmentObject(model) }
+        .sheet(isPresented: $showingNotebook) { NotebookScreen() }
         // The Action button's "Choose a grab list" (field test 2.3): the menu of them all.
         .sheet(isPresented: $menuShown) { GrabMenuScreen().environmentObject(model) }
         .onChange(of: model.grabMenuOpen, initial: true) { _, open in
@@ -309,10 +319,8 @@ struct HomeScreen: View {
             // A button that looks like one (0.127, his ask 22 Nov 2026): "Edit Grab Lists", outlined
             // in Home's blue like the app's other Edit buttons — was the plain words "Grab Lists".
             // Smaller since 0.128 (his "too prominent", 22 Nov 2026): footnote words in a thin capsule.
-            Button("Edit Grab Lists") { showingGrabLists = true }
-                .buttonStyle(SmallOutlineButtonStyle(tint: AppSection.home.color))
-                .focusEffectDisabled()
-            .accessibilityIdentifier("grab-lists")
+            // Only the pen since 0.136 (his ask, 27 Dec 2026: "to just an icon").
+            EDCIconButton(path: EDCMark.pen, label: "Edit Grab Lists", id: "grab-lists", tint: AppSection.home.color) { showingGrabLists = true }
         }
     }
 
@@ -385,10 +393,10 @@ struct HomeScreen: View {
     private func whenFree(_ open: @escaping () -> Void) {
         // A page the window opened over its tab with ⌘N or Quick open (0.105, `RootPages`) makes way too.
         let busy = searching || showingGrabLists || opened != nil || grab != nil || menuShown || placeShown != nil
-            || thingShown != nil || bagShown != nil || creating || RootPages.anyOpen
+            || thingShown != nil || bagShown != nil || creating || pouch != nil || showingEDCs || showingNotebook || RootPages.anyOpen
         guard busy else { open(); return }
         searching = false; showingGrabLists = false; opened = nil; grab = nil; menuShown = false; placeShown = nil
-        thingShown = nil; bagShown = nil; creating = false
+        thingShown = nil; bagShown = nil; creating = false; pouch = nil; showingEDCs = false; showingNotebook = false
         RootPages.closeAll()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { open() }
     }

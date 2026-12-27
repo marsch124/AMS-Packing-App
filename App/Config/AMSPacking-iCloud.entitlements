@@ -21,10 +21,23 @@
 	<key>com.apple.developer.icloud-container-identifiers</key>
 	<array>
 		<string>iCloud.com.schabbauer.AMSPacking</string>
+		<string>iCloud.com.schabbauer.AMSHandOver</string>
+	</array>
+	<!-- A scanned notebook page goes to other AMS apps (0.136, he allowed it 27 Dec 2026): Hand
+	     Over's iCloud folder, and the folder PARAGON and Seedboard share. The Mac's group carries
+	     the team in front; the release makes the iPhone's copy without it. -->
+	<key>com.apple.developer.ubiquity-container-identifiers</key>
+	<array>
+		<string>iCloud.com.schabbauer.AMSHandOver</string>
+	</array>
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>D24ENP83QQ.group.com.schabbauer.amspara</string>
 	</array>
 	<key>com.apple.developer.icloud-services</key>
 	<array>
 		<string>CloudKit</string>
+		<string>CloudDocuments</string>
 	</array>
 	<!-- Which CloudKit environment a DEVELOPMENT-signed build talks to. Xcode's own
 	     build puts this in; a command-line build with a hand-written entitlements
@@ -50,6 +63,9 @@
 	<!-- To buy → Apple Reminders (0.50): the Mac's sandbox keeps the app out of
 	     Reminders without it. -->
 	<key>com.apple.security.personal-information.calendars</key>
+	<true/>
+	<!-- The folded notebook (0.136): the Mac's sandbox lets the app print only with this. -->
+	<key>com.apple.security.print</key>
 	<true/>
 </dict>
 </plist>

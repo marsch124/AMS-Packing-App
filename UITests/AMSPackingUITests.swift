@@ -50,6 +50,56 @@ final class AMSPackingUITests: XCTestCase {
         }
     }
 
+    /// EDC pouches (0.136): a pouch is packed to All Systems Go, a thing is added for good, the notebook's
+    /// scan sends the circled page.
+    func testEDCPouchGoesToAllSystemsGo() {
+        let app = launch("-uiTestingEDC")
+        func shot(_ n: String) { let a = XCTAttachment(screenshot: app.screenshot()); a.name = n; a.lifetime = .keepAlways; add(a) }
+        func tap(_ id: String) {
+            let b = app.buttons[id]
+            XCTAssertTrue(b.waitForExistence(timeout: 10), "no \(id)")
+            for _ in 0..<4 where !b.isHittable { app.swipeUp() }
+            b.tap()
+        }
+        XCTAssertTrue(app.buttons["edc-1"].waitForExistence(timeout: 20))
+        shot("edc-home")
+        XCTAssertTrue(app.buttons["edc-0"].label.contains("All Systems Go"), app.buttons["edc-0"].label)
+        XCTAssertTrue(app.buttons["edc-1"].label.contains("5 of 6"), app.buttons["edc-1"].label)
+        tap("edc-1")
+        XCTAssertTrue(app.buttons["edc-move-1"].waitForExistence(timeout: 10))
+        shot("edc-pouch")
+        tap("edc-move-1")                        // the Power bank comes over from Office, its charge with it
+        tap("edc-charge-0")
+        XCTAssertFalse(app.descendants(matching: .any)["edc-go"].exists, "ready with care still due")
+        tap("edc-thing-2")
+        XCTAssertTrue(app.buttons["edc-care-done"].waitForExistence(timeout: 10))
+        shot("edc-thing-care")
+        tap("edc-care-done")
+        tap("edc-thing-done")
+        XCTAssertTrue(app.descendants(matching: .any)["edc-go"].waitForExistence(timeout: 10), "not All Systems Go")
+        sleep(1)
+        shot("edc-go")
+        tap("edc-thing-0"); XCTAssertTrue(app.buttons["edc-howto-edit"].waitForExistence(timeout: 10)); shot("edc-thing"); tap("edc-thing-done")
+        tap("edc-add")
+        let find = app.textFields["edc-add-search"]
+        XCTAssertTrue(find.waitForExistence(timeout: 10))
+        find.tap(); find.typeText("Lip balm")
+        shot("edc-add")
+        tap("edc-add-new"); tap("edc-add-done")
+        XCTAssertTrue(app.buttons["edc-thing-6"].waitForExistence(timeout: 10), "the new thing is not on the pouch")
+        tap("edc-edit")
+        XCTAssertTrue(app.buttons["edc-edit-save"].waitForExistence(timeout: 10))
+        shot("edc-edit")
+        tap("edc-edit-cancel"); tap("edc-done")
+        tap("edc-edit-list"); XCTAssertTrue(app.buttons["edcs-done"].waitForExistence(timeout: 10)); shot("edc-list"); tap("edcs-done")
+        tap("edc-notebook")
+        XCTAssertTrue(app.buttons["notebook-print"].waitForExistence(timeout: 10))
+        shot("edc-notebook")
+        tap("notebook-scan")
+        XCTAssertTrue(app.descendants(matching: .any)["scan-sent-0-paragon"].waitForExistence(timeout: 30), "the circled page was not sent")
+        shot("edc-scan")
+    }
+
     /// A named screen or container. The SAME SwiftUI container is a Group to the Mac,
     /// an Other to the iPhone — and when its content is a scroll view, the iPhone puts
     /// the name on the ScrollView instead (all three found by dumping the tree, not by

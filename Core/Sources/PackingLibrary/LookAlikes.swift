@@ -92,10 +92,12 @@ extension Library {
         // 1. The kept thing takes what it lacks.
         var kept = items[k]
         Library.fillGaps(&kept, from: old)
+        Library.mergeEDC(&kept, from: old)
         // Photos: its own first, then the other's, up to two; the rest are let go below.
         let ownPhotos = photoRefs(kept)
         let theirs = photoRefs(old).filter { !ownPhotos.contains($0) }
-        let room = max(0, THING_PHOTOS_MAX - ownPhotos.count)
+        // A pouch shows more than a thing's two: open, closed, empty (0.136).
+        let room = max(0, (kept.extra[EDC_KEY] == nil ? THING_PHOTOS_MAX : MAX_PHOTOS) - ownPhotos.count)
         let taken = Array(theirs.prefix(room))
         if !taken.isEmpty {
             kept.photos = kept.photos + taken.filter { !kept.photos.contains($0) }

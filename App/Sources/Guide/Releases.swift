@@ -18,6 +18,21 @@ struct Release: Identifiable {
 
 enum Releases {
     static let all: [Release] = [
+        Release(version: "0.136", date: "27 Dec 2026", title: "EDC pouches, All Systems Go and a folded notebook",
+                new: ["Home has a new frame, EDC, under Grab and Go. One tap makes your four pouches: Office, City, Hygiene, and Travel & Hiking. Each tile says how the pouch stands, for example \u{201C}5 of 6 packed\u{201D}.",
+                      "A pouch\u{2019}s page has three photos (packed and open, packed and closed, empty), three figures (packed, charged, care) and its things, each with a tick and its photo.",
+                      "A thing with a battery has a Charge button. Tap it once the battery is full, and it turns to Charged.",
+                      "A thing can belong to more than one pouch. The app knows which one it is in now: \u{201C}Now in EDC Office\u{201D}, with Move here. Its charge comes along.",
+                      "All Systems Go: when everything is packed and charged and no care is due, a green panel draws itself, the marks land one by one and a short rising sound plays. The iPhone\u{2019}s silent switch silences it. With Reduce Motion it appears without moving.",
+                      "Start a new check takes all the ticks and charges off, so you can go through the pouch again.",
+                      "The small \u{FF0B} at the right adds a thing to the pouch for good, so it is there next time too. Pick one of your things, or type a new one.",
+                      "Edit on a pouch: change its name, icon and colour; rename its things, drag them into order, take them out.",
+                      "A thing opened from a pouch shows how to use it (your own steps, and its manual), its care with Done today, which pouches it belongs to, and Open in AMS Inventory.",
+                      "Notebook, the printer icon on the EDC frame: prints one A4 in 8 numbered parts, all in faint grey, each with a heading line, a date line and a dot grid. Fold it as a booklet with one cut, or only fold it.",
+                      "Each part of the notebook has four icons: Hand Over, Seedboard, PARAGON and Mail. Circle one with a pen, scan the page, and it is sent there. Mail opens a ready mail that you send yourself.",
+                      "How it works, Signs in this app: the new signs are added."],
+                changed: ["Edit Grab Lists on Home is now only a pen icon. Before, it was a button with words.",
+                          "The app may use the camera to scan your notebook too, and the Mac app may print."]),
         Release(version: "0.135", date: "25 Dec 2026", title: "The Inventory tab moved to AMS Inventory",
                 changed: ["The Inventory tab is gone from Packing. The tabs are now Home, Trips, Templates, Care and To do: 5, before 6.",
                           "Everything it did lives in the new app AMS Inventory, which since 9 Dec reads and writes the very same things in Packing\u{2019}s iCloud: change a thing in one app and the other shows it.",

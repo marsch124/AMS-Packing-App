@@ -152,6 +152,7 @@ jobs:
           # never got iCloud's "something changed" notice and fetched only when the
           # app was opened again (his test A.4, 2026-09-28).
           sed -e 's|<key>com.apple.developer.aps-environment</key>|<key>aps-environment</key>|' \
+              -e 's|<string>D24ENP83QQ.group.|<string>group.|' \
               App/Config/AMSPacking-Ship.entitlements > App/Config/AMSPacking-Ship-iOS.entitlements
           grep -c "<key>aps-environment</key>" App/Config/AMSPacking-Ship-iOS.entitlements
           # Apple Health fills in the trip review (0.70, docs/spec/07 part 7): READ only,

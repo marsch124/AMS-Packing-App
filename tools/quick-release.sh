@@ -740,7 +740,7 @@ SHIP="$WORK/AMSPacking-Ship.entitlements" SHIP_IOS="$WORK/AMSPacking-Ship-iOS.en
 sed -e 's|<string>Development</string>|<string>Production</string>|' \
     -e 's|<string>development</string>|<string>production</string>|' \
     App/Config/AMSPacking-iCloud.entitlements > "$SHIP"
-sed -e 's|<key>com.apple.developer.aps-environment</key>|<key>aps-environment</key>|' "$SHIP" > "$SHIP_IOS"
+sed -e 's|<key>com.apple.developer.aps-environment</key>|<key>aps-environment</key>|' -e 's|<string>D24ENP83QQ.group.|<string>group.|' "$SHIP" > "$SHIP_IOS"
 /usr/libexec/PlistBuddy -c "Add :com.apple.developer.healthkit bool true" \
     -c "Add :com.apple.developer.healthkit.access array" "$SHIP_IOS"
 
@@ -763,6 +763,10 @@ else:
 missing = [f"{what} ({key})" for key, what in need.items() if not e.get(key)]
 if "iCloud.com.schabbauer.AMSPacking" not in (e.get("com.apple.developer.icloud-container-identifiers") or []):
     missing.append("the iCloud container iCloud.com.schabbauer.AMSPacking")
+if "iCloud.com.schabbauer.AMSHandOver" not in (e.get("com.apple.developer.ubiquity-container-identifiers") or []):
+    missing.append("Hand Over's iCloud folder (the notebook)")
+if not any(g.endswith("group.com.schabbauer.amspara") for g in e.get("com.apple.security.application-groups") or []):
+    missing.append("the folder PARAGON and Seedboard share (the notebook)")
 for m in missing:
     print(f"   MISSING: {m}")
 if missing:
