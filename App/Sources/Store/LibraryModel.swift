@@ -533,6 +533,7 @@ extension LibraryModel {
     ///  -uiTestingOnSite       → memory, the sample with its trip under way (On site)
     ///  -uiTestingLeaving      → memory, the sample with its trip leaving today at 08:00
     ///                           ("I leave at"; with -clockAt, when it sets off, 0.75)
+    ///  -uiTestingEDC          → memory, the sample + four EDC pouches (0.136)
     ///  -uiTestingKits         → memory, the sample + a Camp pouch and a Wash bag with things
     ///                           inside them (kits, 0.70); + -kitsUnderWay: its trip under
     ///                           way, the pouch usually in a Day pack's Front pocket (Where
@@ -739,6 +740,9 @@ extension LibraryModel {
         if args.contains("-uiTestingBattery") {
             let byPlane = args.contains("-batteryByPlane"), toDo = args.contains("-batteryToDo")
             return LibraryModel(store: MemoryStore(SampleLibrary.battery(byPlane: byPlane, toDo: toDo).records()), usesICloud: false, sky: sky)
+        }
+        if args.contains("-uiTestingEDC") {
+            return LibraryModel(store: MemoryStore(SampleLibrary.edc().records()), usesICloud: false, sky: sky)
         }
         if args.contains("-uiTestingKits") {
             let underWay = args.contains("-kitsUnderWay")

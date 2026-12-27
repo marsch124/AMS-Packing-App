@@ -12,7 +12,7 @@ settings:
     DEVELOPMENT_TEAM: D24ENP83QQ
     CODE_SIGN_STYLE: Automatic
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "0.135"
+    MARKETING_VERSION: "0.136"
     CURRENT_PROJECT_VERSION: "2"
 packages:
   # The model — everything the app knows about packing, with no screen in it.
@@ -44,6 +44,8 @@ targets:
         # To buy → Apple Reminders (0.50): the Mac's sandbox keeps the app out of
         # Reminders without it.
         com.apple.security.personal-information.calendars: true
+        # The folded notebook (0.136): the Mac's sandbox lets the app print only with this.
+        com.apple.security.print: true
     settings:
       base:
         # 1 Dec 2026: the app file reads "AMS Packing" (with spaces); inside it keeps its old joined name.
@@ -97,7 +99,7 @@ targets:
             CFBundleTypeRole: Viewer
             CFBundleURLSchemes: [amspacking]
         # A photo of a packed bag (0.52).
-        NSCameraUsageDescription: Photos of a packed bag to repack from, of your things on a room walk, and reading a thing's serial number.
+        NSCameraUsageDescription: Photos of a packed bag to repack from, of your things on a room walk, reading a thing's serial number, and scanning a page of your notebook.
         # Apple Health fills in the trip review (0.70) — his words, chapter 07 part 7. Read
         # only; Apple wants the second text all the same once an app uses HealthKit.
         NSHealthShareUsageDescription: AMS Packing reads your workouts during a trip to suggest what you used. It never writes to Apple Health.

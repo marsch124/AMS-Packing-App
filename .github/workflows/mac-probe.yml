@@ -1,0 +1,22 @@
+name: Mac probe
+on:
+  push:
+    branches: ['probe/edc136']
+jobs:
+  mac:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen && xcodegen generate
+      - name: The EDC test on the Mac
+        run: |
+          xcodebuild test -project AMSPacking.xcodeproj -scheme AMSPacking -destination "platform=macOS" \
+            -derivedDataPath build -resultBundlePath R.xcresult -collect-test-diagnostics never \
+            -only-testing:AMSPackingUITests/AMSPackingUITests/testEDCPouchGoesToAllSystemsGo \
+            CODE_SIGN_IDENTITY="-" CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM="" PROVISIONING_PROFILE_SPECIFIER="" | grep -E "error:|Test Case|\*\*"
+      - if: always()
+        run: xcrun xcresulttool export attachments --path R.xcresult --output-path shots
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: shots, path: shots }

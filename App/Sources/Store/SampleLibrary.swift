@@ -692,6 +692,24 @@ enum SampleLibrary {
         return lib
     }
 
+    /// The sample library with EDC pouches (`-uiTestingEDC`, 0.136): City holds six things, five in it,
+    /// one battery to charge, one care due and the Power bank in Office, which is ready. Invented.
+    static func edc() -> Library {
+        var lib = make()
+        lib.setUpEDCs()
+        let day = Today.local, p = lib.edcPouches()
+        func thing(_ n: String) -> String { lib.items.first { $0.name == n }?.id ?? lib.addThing(name: n)?.id ?? "" }
+        let bank = thing("Power bank"), light = thing("Flashlight"), tool = thing("Multi-tool")
+        for id in [bank, light] { _ = lib.updateThing(id: id) { Library.setBattery(&$0, true) } }
+        _ = lib.updateThing(id: light) { Library.setHowTo(&$0, text: "Press once: on. Press again: off.\nHold while on: brighter, dimmer.\nPress twice: full power.") }
+        _ = lib.updateThing(id: tool) { $0.maintenance = Maintenance(notes: "Oil the hinges", intervalDays: 90, lastDone: addDays(day, -97)) }
+        for n in ["Flashlight", "Power bank", "Multi-tool", "USB-C cable", "Keys", "Pen"] { lib.addToEDC(id: p[1].id, thingId: thing(n), today: day) }
+        for n in ["Power bank", "Notebook"] { lib.addToEDC(id: p[0].id, thingId: thing(n), today: day); lib.setEDCPacked(id: p[0].id, thingId: thing(n), true, today: day) }
+        lib.setEDCCharged(id: p[0].id, thingId: bank, true, today: day)
+        for n in ["Flashlight", "Multi-tool", "USB-C cable", "Keys", "Pen"] { lib.setEDCPacked(id: p[1].id, thingId: thing(n), true, today: day) }
+        return lib
+    }
+
     /// The sample library for batteries and To charge (`-uiTestingBattery`, 0.75 — spec 07 part
     /// 15): the kits sample (`kits()`) with its first trip starting TOMORROW, so its To charge card
     /// shows; a Power bank (180 g, with a battery) in the Camp pouch; the Toothbrush — in the Wash

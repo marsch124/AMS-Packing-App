@@ -51,5 +51,8 @@
 	     Reminders without it. -->
 	<key>com.apple.security.personal-information.calendars</key>
 	<true/>
+	<!-- The folded notebook (0.136): the Mac's sandbox lets the app print only with this. -->
+	<key>com.apple.security.print</key>
+	<true/>
 </dict>
 </plist>

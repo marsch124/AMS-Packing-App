@@ -1,0 +1,872 @@
+import SwiftUI
+import PackingCore
+import PackingLibrary
+
+// One EDC pouch (0.136): its three photos, how it stands (packed, charged, care), its things to
+// tick, and "All Systems Go" by itself once everything is right.
+
+struct EDCScreen: View {
+    let pouchId: String
+    @EnvironmentObject var model: LibraryModel
+    @Environment(\.dismiss) private var dismiss
+    @State private var window: Window?
+    /// It became right just now, by a tap here: the green panel moves and sounds. Not on opening.
+    @State private var celebrate = false
+
+    private enum Window: Identifiable {
+        case edit, add, photo(EDCPhoto), thing(String)
+        var id: String {
+            switch self {
+            case .edit: return "edit"
+            case .add: return "add"
+            case .photo(let r): return "photo-\(r.rawValue)"
+            case .thing(let t): return "thing-\(t)"
+            }
+        }
+    }
+
+    var body: some View {
+        let library = model.library
+        if let p = library.edcPouch(id: pouchId) {
+            page(p, library.edcRows(id: pouchId, today: Today.local))
+        } else {
+            // Removed on the other device while it was open.
+            Theme.bg.ignoresSafeArea().onAppear { dismiss() }
+        }
+    }
+
+    private func page(_ p: EDCPouch, _ rows: [EDCRow]) -> some View {
+        let s = Library.edcStatus(rows)
+        let tint = EDCLook.tint(p.colour)
+        return VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                IconMark(path: EDCLook.icon(p.icon), size: 30).foregroundStyle(tint)
+                Text(p.name).font(.system(.title2, weight: .bold)).foregroundStyle(tint)
+                    .lineLimit(1).minimumScaleFactor(0.6)
+                    .accessibilityIdentifier("edc-title")
+                Spacer(minLength: 4)
+                Button("Edit") { window = .edit }
+                    .buttonStyle(HeaderButtonStyle(tint: tint, filled: false)).focusEffectDisabled()
+                    .accessibilityIdentifier("edc-edit")
+                Button("Done") { dismiss() }
+                    .buttonStyle(HeaderButtonStyle(tint: EDCScreen.fill(p.colour))).focusEffectDisabled()
+                    .keyboardShortcut(.cancelAction).commandS { dismiss() }
+                    .accessibilityIdentifier("edc-done")
+            }
+            .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 10)
+            ScrollViewReader { scroll in
+                KeyboardAwayScroll {
+                    VStack(alignment: .leading, spacing: 8) {
+                        if s.ready {
+                            GoPanel(line: EDCLook.checked(p.checkedAt), moves: celebrate).id("go")
+                                .transition(.opacity)
+                        }
+                        photos(p, tint)
+                        gauges(s)
+                        list(rows, tint)
+                        HStack {
+                            if s.packed > 0 || s.charged > 0 {
+                                Button("Start a new check") {
+                                    celebrate = false
+                                    model.change(named: "Start a new check") { $0.startEDCCheck(id: pouchId) }
+                                }
+                                .buttonStyle(SmallOutlineButtonStyle(tint: tint)).focusEffectDisabled()
+                                .accessibilityIdentifier("edc-restart")
+                            }
+                            Spacer()
+                            EDCIconButton(path: EDCMark.plus, label: "Add a thing to this pouch", id: "edc-add", tint: tint) { window = .add }
+                        }
+                    }
+                    .padding(.horizontal, 16).padding(.bottom, 24)
+                }
+                .onChange(of: s.ready) { _, now in
+                    guard now, celebrate else { return }
+                    withAnimation(.easeInOut(duration: 0.3)) { scroll.scrollTo("go", anchor: .top) }
+                }
+            }
+        }
+        .background(Theme.bg.ignoresSafeArea())
+        .sheet(item: $window) { w in
+            switch w {
+            case .edit: EDCEditScreen(pouchId: pouchId).environmentObject(model)
+            case .add: EDCAddScreen(pouchId: pouchId).environmentObject(model)
+            case .photo(let role): EDCPhotoScreen(pouchId: pouchId, role: role).environmentObject(model)
+            case .thing(let id): EDCThingScreen(thingId: id).environmentObject(model)
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("edc-page")
+        #if os(macOS)
+        .frame(minWidth: 540, idealWidth: 620, minHeight: 640)
+        #endif
+    }
+
+    /// White words are read on it: the deep colour, never the lighter one of the night.
+    static func fill(_ hex: String) -> Color { hex.lowercased() == "#c89600" ? Color(hex: 0x9a7300) : Color(hexString: hex) }
+
+    // MARK: Photos
+
+    private func photos(_ p: EDCPouch, _ tint: Color) -> some View {
+        #if os(macOS)
+        let height: CGFloat = 170
+        #else
+        let height: CGFloat = 118
+        #endif
+        return HStack(spacing: 8) {
+            ForEach(EDCPhoto.allCases, id: \.self) { role in
+                let picture = p.photos[role].flatMap { id in model.library.photos.first { $0.id == id } }.flatMap { PhotoThumbs.image($0, side: 220) }
+                Button { window = .photo(role) } label: {
+                    VStack(spacing: 2) {
+                        ZStack {
+                            if let picture { Image(decorative: picture, scale: 1).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: 6)) }
+                            else { IconMark(path: EDCMark.plus, size: 22).foregroundStyle(tint) }
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        Text(role.title).font(.system(.caption)).foregroundStyle(Theme.muted).lineLimit(1).minimumScaleFactor(0.8)
+                    }
+                    .padding(5)
+                    .frame(maxWidth: .infinity).frame(height: height)
+                    .background(RoundedRectangle(cornerRadius: 10).fill(Theme.card))
+                    .overlay(RoundedRectangle(cornerRadius: 10)
+                        .stroke(picture == nil ? Theme.faint : Theme.line, style: StrokeStyle(lineWidth: 1, dash: picture == nil ? [4, 3] : [])))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).focusEffectDisabled()
+                .accessibilityIdentifier("edc-photo-\(role.rawValue)")
+                .accessibilityLabel(picture == nil ? "Add a photo: \(role.title)" : "Photo: \(role.title)")
+            }
+        }
+    }
+
+    // MARK: How it stands
+
+    private func gauges(_ s: EDCStatus) -> some View {
+        HStack(spacing: 8) {
+            gauge(EDCMark.tick, "\(s.packed) of \(s.total)", "packed", s.allPacked, AppSection.home.color, "edc-gauge-packed")
+            gauge(ToChargeCard.battery, s.batteries == 0 ? "None" : "\(s.charged) of \(s.batteries)", s.batteries == 0 ? "to charge" : "charged",
+                  s.charged == s.batteries, EDCLook.charge, "edc-gauge-charged")
+            gauge(EDCMark.wrench, s.careDue == 0 ? "OK" : "\(s.careDue) due", "care", s.careDue == 0, EDCLook.care, "edc-gauge-care")
+        }
+    }
+
+    private func gauge(_ mark: String, _ figure: String, _ word: String, _ right: Bool, _ colour: Color, _ id: String) -> some View {
+        let tint = right ? EDCLook.go : colour
+        return VStack(spacing: 0) {
+            HStack(spacing: 5) {
+                IconMark(path: mark, size: 18).foregroundStyle(tint)
+                Text(figure).font(.system(.callout, weight: .semibold)).foregroundStyle(Theme.ink).lineLimit(1).minimumScaleFactor(0.8)
+            }
+            Text(word).font(.system(.caption)).foregroundStyle(Theme.muted)
+        }
+        .padding(.vertical, 5).frame(maxWidth: .infinity)
+        .background(RoundedRectangle(cornerRadius: 10).fill(tint.opacity(0.13)))
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier(id)
+    }
+
+    // MARK: The things
+
+    @ViewBuilder private func list(_ rows: [EDCRow], _ tint: Color) -> some View {
+        VStack(spacing: 0) {
+            if rows.isEmpty {
+                HStack(spacing: 4) {
+                    Text("Nothing in it yet. Add things with")
+                    IconMark(path: EDCMark.plus, size: 16).foregroundStyle(tint)
+                    Text("below.")
+                }
+                .font(.system(.callout)).foregroundStyle(Theme.muted)
+                .padding(.vertical, 10).frame(maxWidth: .infinity)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("edc-empty")
+            }
+            // A place for a photo only when one of them has one: never a row of empty boxes.
+            let pictures = rows.contains { model.library.firstThingPhoto(id: $0.id) != nil }
+            ForEach(Array(rows.enumerated()), id: \.element.id) { n, r in
+                row(r, n, tint, pictures)
+                if n < rows.count - 1 { Theme.line.frame(height: 1).padding(.leading, 40) }
+            }
+        }
+        .padding(.horizontal, 10)
+        .background(RoundedRectangle(cornerRadius: 12).fill(Theme.card))
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.line, lineWidth: 1))
+    }
+
+    private func row(_ r: EDCRow, _ n: Int, _ tint: Color, _ pictures: Bool) -> some View {
+        HStack(spacing: 8) {
+            Button { act(r.packed ? "Untick \(r.item.name)" : "Tick \(r.item.name)") { $0.setEDCPacked(id: pouchId, thingId: r.id, !r.packed, today: Today.local) } } label: {
+                TickCircle(on: r.packed, tint: tint).scaleEffect(1.15)
+                    .frame(width: 28).frame(minHeight: Metrics.row + 4).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).focusEffectDisabled()
+            .accessibilityIdentifier("edc-tick-\(n)")
+            .accessibilityLabel(r.packed ? "\(r.item.name), packed" : "\(r.item.name), not packed")
+            .accessibilityAddTraits(r.packed ? .isSelected : [])
+            if pictures { ThingPhotoThumb(item: r.item, id: "edc-thing-\(n)-photo", big: true) { window = .thing(r.id) } }
+            Button { window = .thing(r.id) } label: {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(r.item.name).font(.system(.body, weight: .medium)).foregroundStyle(Theme.ink)
+                        .lineLimit(2).multilineTextAlignment(.leading)
+                    if !r.elsewhere.isEmpty {
+                        Text("Now in \(r.elsewhere)").font(.system(.footnote, weight: .semibold)).foregroundStyle(AppSection.home.color)
+                    }
+                    if !r.careDue.isEmpty {
+                        Text(r.careDue).font(.system(.footnote, weight: .semibold)).foregroundStyle(EDCLook.care)
+                            .multilineTextAlignment(.leading)
+                    }
+                }
+                .frame(maxWidth: .infinity, minHeight: Metrics.row + 4, alignment: .leading).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).focusEffectDisabled()
+            .accessibilityIdentifier("edc-thing-\(n)")
+            if !r.elsewhere.isEmpty {
+                Button("Move here") { act("Move \(r.item.name)") { $0.setEDCPacked(id: pouchId, thingId: r.id, true, today: Today.local) } }
+                    .buttonStyle(SmallOutlineButtonStyle(tint: tint)).focusEffectDisabled()
+                    .accessibilityIdentifier("edc-move-\(n)")
+            } else if let charged = r.charged {
+                Button { act(charged ? "Not charged" : "Charged") { $0.setEDCCharged(id: pouchId, thingId: r.id, !charged, today: Today.local) } } label: {
+                    HStack(spacing: 4) {
+                        IconMark(path: ToChargeCard.battery, size: 18)
+                        Text(charged ? "Charged" : "Charge")
+                    }
+                }
+                .buttonStyle(SmallOutlineButtonStyle(tint: charged ? EDCLook.go : EDCLook.charge)).focusEffectDisabled()
+                .accessibilityIdentifier("edc-charge-\(n)")
+                .accessibilityValue(charged ? "Charged" : "Not charged")
+            }
+        }
+        .padding(.vertical, 2)
+    }
+
+    /// One tap; when it makes the pouch right, the green panel moves and sounds.
+    private func act(_ name: String, _ body: @escaping (inout Library) -> Void) {
+        let before = model.library.edcStatus(id: pouchId, today: Today.local).ready
+        var next = model.library
+        body(&next)
+        let after = next.edcStatus(id: pouchId, today: Today.local).ready
+        if !before { celebrate = after }
+        guard model.change(named: name, body) else { celebrate = false; return }
+        if !before, after { GoSound.play() }
+    }
+}
+
+/// "All Systems Go". When it `moves`: the ring draws itself, the tick follows, the words slide in and
+/// the three marks land one by one on the three notes. With Reduce Motion it stands there at once.
+struct GoPanel: View {
+    let line: String
+    let moves: Bool
+    @Environment(\.accessibilityReduceMotion) private var still
+    @State private var ring: CGFloat = 1
+    @State private var tick: CGFloat = 1
+    @State private var words = true
+    @State private var marks = 3
+    @State private var wave = false
+
+    var body: some View {
+        HStack(spacing: 12) {
+            ZStack {
+                Circle().stroke(Color.white.opacity(0.9), lineWidth: 2).scaleEffect(wave ? 2.4 : 1).opacity(wave ? 0 : (moves ? 0.7 : 0))
+                Circle().trim(from: 0, to: ring).stroke(Color.white, style: StrokeStyle(lineWidth: 3, lineCap: .round)).rotationEffect(.degrees(-90))
+                GridShape(d: "M7 12.6l3.4 3.4L17.2 8.8").trim(from: 0, to: tick)
+                    .stroke(Color.white, style: StrokeStyle(lineWidth: 3.4, lineCap: .round, lineJoin: .round))
+            }
+            .frame(width: 40, height: 40)
+            VStack(alignment: .leading, spacing: 0) {
+                Text("All Systems Go").font(.system(.title2, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7)
+                Text(line).font(.system(.footnote))
+            }
+            .opacity(words ? 1 : 0).offset(x: words ? 0 : 24)
+            Spacer(minLength: 0)
+            HStack(spacing: 6) {
+                ForEach(Array([EDCMark.tick, ToChargeCard.battery, EDCMark.wrench].enumerated()), id: \.offset) { n, d in
+                    IconMark(path: d, size: 20).scaleEffect(marks > n ? 1 : 0.2).opacity(marks > n ? 1 : 0).offset(y: marks > n ? 0 : -14)
+                }
+            }
+        }
+        .foregroundStyle(.white)
+        .padding(.horizontal, 14).padding(.vertical, 10)
+        .background(RoundedRectangle(cornerRadius: 12).fill(EDCLook.goFill))
+        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("All Systems Go. \(line)")
+        .accessibilityIdentifier("edc-go")
+        .onAppear {
+            guard moves, !still else { return }
+            ring = 0; tick = 0; words = false; marks = 0
+            withAnimation(.easeInOut(duration: 0.55)) { ring = 1 }
+            withAnimation(.easeOut(duration: 0.3).delay(0.5)) { tick = 1 }
+            withAnimation(.easeOut(duration: 0.8).delay(0.75)) { wave = true }
+            withAnimation(.spring(duration: 0.45, bounce: 0.3).delay(0.6)) { words = true }
+            for n in 0..<3 { withAnimation(.spring(duration: 0.4, bounce: 0.45).delay(GoSound.beat * Double(n))) { marks = n + 1 } }
+        }
+    }
+}
+
+// MARK: - Edit
+
+/// A pouch's Edit: its name, icon and colour, and its things — renamed, dragged into order, removed.
+struct EDCEditScreen: View {
+    let pouchId: String
+    @EnvironmentObject var model: LibraryModel
+    @Environment(\.dismiss) private var dismiss
+    private struct Row: Equatable, Identifiable { let id: String; var name: String }
+    @State private var name = ""
+    @State private var icon = ""
+    @State private var colour = ""
+    @State private var rows: [Row] = []
+    @State private var opened: [Row] = []
+    @State private var start: [String] = []
+    @State private var loaded = false
+    @State private var problem = ""
+    @State private var choosingIcon = false
+    @State private var asking = false
+    @State private var carried: ReorderDrag?
+    @State private var heights: [String: CGFloat] = [:]
+
+    private var changed: Bool { loaded && ([name, icon, colour] != start || rows != opened) }
+
+    var body: some View {
+        let tint = EDCLook.tint(colour)
+        VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                Button("Cancel") { dismiss() }
+                    .buttonStyle(BarCancelStyle(tint: tint)).focusEffectDisabled()
+                    .keyboardShortcut(.cancelAction)
+                    .accessibilityIdentifier("edc-edit-cancel")
+                Spacer()
+                Text("Edit EDC").font(.system(.headline)).foregroundStyle(Theme.ink)
+                Spacer()
+                Button("Save") { save() }
+                    .buttonStyle(HeaderButtonStyle(tint: EDCScreen.fill(colour))).focusEffectDisabled()
+                    .commandS { save() }
+                    .accessibilityIdentifier("edc-edit-save")
+            }
+            .needsLine($problem, typed: rows.map(\.name) + [name], id: "edc-edit-problem")
+            .padding(16)
+            KeyboardAwayScroll {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 8) {
+                        Button { choosingIcon = true } label: {
+                            IconMark(path: EDCLook.icon(icon), size: 26).foregroundStyle(tint)
+                                .frame(width: 44, height: Metrics.tap)
+                                .background(RoundedRectangle(cornerRadius: 8).fill(tint.opacity(0.12)))
+                                .overlay(RoundedRectangle(cornerRadius: 8).stroke(tint, lineWidth: 1.2))
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain).focusEffectDisabled()
+                        .accessibilityLabel("Change the icon").accessibilityIdentifier("edc-edit-icon")
+                        field("Name", $name, "edc-edit-name")
+                    }
+                    HStack(spacing: 8) {
+                        ForEach(Library.edcColours, id: \.self) { c in
+                            Button { colour = c } label: {
+                                Circle().fill(Color(hexString: c)).frame(width: 24, height: 24)
+                                    .overlay { if c == colour { Tick().stroke(.white, style: StrokeStyle(lineWidth: 2.4, lineCap: .round, lineJoin: .round)).frame(width: 24, height: 24) } }
+                                    .frame(maxWidth: .infinity, minHeight: Metrics.compact).contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain).focusEffectDisabled()
+                            .accessibilityLabel("Colour \((Library.edcColours.firstIndex(of: c) ?? 0) + 1)")
+                            .accessibilityAddTraits(c == colour ? .isSelected : [])
+                        }
+                    }
+                    Text("Things").font(.system(.headline)).foregroundStyle(tint).padding(.top, 6)
+                    Text(ReorderArrows.shown ? "Tap a name to change it \u{2014} it is the same thing everywhere in the app. Drag \u{2261} or use \u{25B2}\u{25BC} to move, \u{2715} takes it out of this pouch."
+                                             : "Tap a name to change it \u{2014} it is the same thing everywhere in the app. Hold \u{2261} and drag to move, \u{2715} takes it out of this pouch.")
+                        .font(.system(.footnote)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
+                    ForEach(Array(rows.enumerated()), id: \.element.id) { n, r in
+                        HStack(spacing: 2) {
+                            if rows.count > 1 {
+                                ReorderGrip(id: "edc-edit-grip-\(n)", label: "Move \(r.name)", key: r.id,
+                                            step: (heights[r.id] ?? Metrics.tap) + 8, drag: $carried,
+                                            canMove: { can(r.id, $0) }, move: { move(r.id, $0) })
+                                    .padding(.leading, -8)
+                            }
+                            field("Name", Binding(get: { rows.first { $0.id == r.id }?.name ?? "" },
+                                                  set: { v in if let k = rows.firstIndex(where: { $0.id == r.id }) { rows[k].name = v } }), "edc-edit-thing-\(n)")
+                            if ReorderArrows.shown {
+                                EDCEditScreen.arrow("M6 14l6-6 6 6", "Move \(r.name) up", on: can(r.id, -1)) { move(r.id, -1) }
+                                EDCEditScreen.arrow("M6 10l6 6 6-6", "Move \(r.name) down", on: can(r.id, 1)) { move(r.id, 1) }
+                            }
+                            EDCEditScreen.arrow("M7 7L17 17M17 7L7 17", "Take \(r.name) out of this pouch", on: true) { rows.removeAll { $0.id == r.id } }
+                                .accessibilityIdentifier("edc-edit-remove-\(n)")
+                        }
+                        .reorderStep(r.id, into: $heights)
+                        .reorderLift(carried, key: r.id, tint: tint)
+                    }
+                    remove.padding(.top, 12)
+                }
+                .padding(.horizontal, 16).padding(.bottom, 24)
+            }
+        }
+        .background(Theme.bg.ignoresSafeArea())
+        .onAppear(perform: load)
+        .asksBeforeDiscarding(changed) { dismiss() }
+        .sheet(isPresented: $choosingIcon) { EDCIconPicker(current: icon, colour: colour) { icon = $0 } }
+        #if os(macOS)
+        .frame(minWidth: 460, minHeight: 560)
+        #endif
+    }
+
+    private func field(_ prompt: String, _ text: Binding<String>, _ id: String) -> some View {
+        TextField(prompt, text: text).textFieldStyle(.plain)
+            .font(.system(.body)).foregroundStyle(Theme.ink)
+            .padding(.horizontal, 10).frame(minHeight: Metrics.tap)
+            .background(RoundedRectangle(cornerRadius: 8).fill(Theme.card))
+            .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.line, lineWidth: 1))
+            .accessibilityIdentifier(id)
+    }
+
+    static func arrow(_ d: String, _ label: String, on: Bool, _ press: @escaping () -> Void) -> some View {
+        Button(action: press) {
+            IconMark(path: d, size: 22, weight: 1.8).foregroundStyle(on ? Theme.ink : Theme.line)
+                .frame(width: 34, height: Metrics.tap).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).focusEffectDisabled().disabled(!on).accessibilityLabel(label)
+    }
+
+    @ViewBuilder private var remove: some View {
+        if asking {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Remove this EDC?").font(.system(.body, weight: .semibold)).foregroundStyle(Theme.ink)
+                Text("It leaves Home. The pouch, its photos and everything in it stay in Your things.")
+                    .font(.system(.subheadline)).foregroundStyle(Theme.ink).fixedSize(horizontal: false, vertical: true)
+                HStack {
+                    Button("Keep it") { asking = false }
+                        .buttonStyle(SmallOutlineButtonStyle(tint: EDCLook.tint(colour))).focusEffectDisabled()
+                    Spacer()
+                    Button("Remove the EDC") {
+                        let id = pouchId
+                        if model.change(named: "Remove \(name)", { $0.removeEDC(id: id) }) { dismiss() }
+                    }
+                    .buttonStyle(HeaderButtonStyle(tint: AppSection.actions.color)).focusEffectDisabled()
+                    .accessibilityIdentifier("edc-remove-yes")
+                }
+            }
+            .padding(12)
+            .background(RoundedRectangle(cornerRadius: 12).fill(Theme.card))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(AppSection.actions.color, lineWidth: 1))
+        } else {
+            SmallDeleteButton(title: "Remove EDC", id: "edc-remove") { asking = true }
+        }
+    }
+
+    private func load() {
+        guard !loaded, let p = model.library.edcPouch(id: pouchId) else { return }
+        name = p.name; icon = p.icon; colour = p.colour; start = [name, icon, colour]
+        // Everything on its list, what is given away or put aside too: Save must not drop it unseen.
+        rows = p.contents.compactMap { id in model.library.items.first { $0.id == id }.map { Row(id: id, name: $0.name) } }
+        opened = rows; loaded = true
+    }
+
+    private func can(_ id: String, _ by: Int) -> Bool { rows.firstIndex { $0.id == id }.map { rows.indices.contains($0 + by) } ?? false }
+    private func move(_ id: String, _ by: Int) {
+        guard can(id, by), let n = rows.firstIndex(where: { $0.id == id }) else { return }
+        rows.swapAt(n, n + by)
+    }
+
+    private func save() {
+        guard changed else { dismiss(); return }
+        var said = ""
+        let kept = model.change(named: "Edit \(name)") {
+            said = $0.saveEDC(id: pouchId, name: name, icon: icon, colour: colour, rows: rows.map { ($0.id, $0.name) },
+                              opened: opened.map { ($0.id, $0.name) }, today: Today.local)
+        }
+        if said.isEmpty, kept { dismiss() } else { problem = said.isEmpty ? "Not saved. Try again." : said }
+    }
+}
+
+/// The app's drawn icons, for a pouch.
+struct EDCIconPicker: View {
+    let current: String
+    let colour: String
+    let pick: (String) -> Void
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text("Icon").font(.system(.title3, weight: .bold)).foregroundStyle(Theme.ink)
+                Spacer()
+                Button("Cancel") { dismiss() }
+                    .buttonStyle(BarCancelStyle(tint: EDCLook.tint(colour))).focusEffectDisabled()
+                    .keyboardShortcut(.cancelAction).accessibilityIdentifier("edc-icon-cancel")
+            }
+            .padding(16)
+            KeyboardAwayScroll {
+                IconChoices(isOn: { $0.key == current }, tint: EDCScreen.fill(colour), ink: .white,
+                            pick: { pick($0); dismiss() }, close: { dismiss() }) { EmptyView() }
+                    .padding(.horizontal, 16).padding(.bottom, 24)
+            }
+        }
+        .background(Theme.bg.ignoresSafeArea())
+        #if os(macOS)
+        .frame(minWidth: 460, minHeight: 560)
+        #endif
+    }
+}
+
+// MARK: - Add
+
+/// Things into a pouch, for good — next time too. One he has, or a new one by its name.
+struct EDCAddScreen: View {
+    let pouchId: String
+    @EnvironmentObject var model: LibraryModel
+    @Environment(\.dismiss) private var dismiss
+    @State private var query = ""
+    @State private var added: [String] = []
+    @State private var problem = ""
+
+    var body: some View {
+        let library = model.library
+        let p = library.edcPouch(id: pouchId)
+        let tint = EDCLook.tint(p?.colour ?? "")
+        let found = library.edcCandidates(id: pouchId, matching: query)
+        let q = jsTrim(query)
+        let exact = library.items.contains { normName($0.name) == normName(q) }
+        VStack(spacing: 0) {
+            HStack {
+                Text("Add to \(p?.name ?? "")").font(.system(.title3, weight: .bold)).foregroundStyle(tint).lineLimit(1).minimumScaleFactor(0.7)
+                Spacer()
+                Button("Done") { dismiss() }
+                    .buttonStyle(HeaderButtonStyle(tint: EDCScreen.fill(p?.colour ?? ""))).focusEffectDisabled()
+                    .keyboardShortcut(.cancelAction).commandS { dismiss() }
+                    .accessibilityIdentifier("edc-add-done")
+            }
+            .padding(16)
+            TextField("Find a thing, or type a new one", text: $query).textFieldStyle(.plain)
+                .font(.system(.body)).foregroundStyle(Theme.ink)
+                .clearButton($query, id: "edc-add-search")
+                .padding(.horizontal, 10).frame(minHeight: Metrics.tap)
+                .background(RoundedRectangle(cornerRadius: 10).fill(Theme.card))
+                .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.line, lineWidth: 1))
+                .needsLine($problem, typed: query, id: "edc-add-problem")
+                .padding(.horizontal, 16).padding(.bottom, 6)
+            Text(added.isEmpty ? "It stays on this pouch\u{2019}s list, next time too." : "Added: \(added.joined(separator: ", "))")
+                .font(.system(.footnote)).foregroundStyle(Theme.muted)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 16).padding(.bottom, 6)
+                .accessibilityIdentifier("edc-added")
+            ScrollView {
+                // The one lazy list here: he may own a thousand things.
+                LazyVStack(spacing: 0) {
+                    if !q.isEmpty, !exact {
+                        line("New thing \u{201C}\(q)\u{201D}", nil, tint, "edc-add-new") {
+                            model.change(named: "Add \(q)") { lib in
+                                if let t = lib.addThing(name: q) { _ = lib.addToEDC(id: pouchId, thingId: t.id, today: Today.local) }
+                            }
+                        }
+                    }
+                    ForEach(Array(found.enumerated()), id: \.element.id) { n, t in
+                        line(t.name, t, tint, "edc-add-\(n)") {
+                            model.change(named: "Add \(t.name)") { _ = $0.addToEDC(id: pouchId, thingId: t.id, today: Today.local) }
+                        }
+                    }
+                }
+                .padding(.horizontal, 16).padding(.bottom, 24)
+            }
+            .scrollDismissesKeyboard(.immediately)
+        }
+        .background(Theme.bg.ignoresSafeArea())
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("edc-add-page")
+        #if os(macOS)
+        .frame(minWidth: 460, minHeight: 560)
+        #endif
+    }
+
+    private func line(_ words: String, _ item: Item?, _ tint: Color, _ id: String, _ add: @escaping () -> Bool) -> some View {
+        Button {
+            if add() { added.append(item?.name ?? jsTrim(query)); query = "" } else { problem = "Not added. Try again." }
+        } label: {
+            HStack(spacing: 8) {
+                IconMark(path: EDCMark.plus, size: 20).foregroundStyle(tint)
+                Text(words).font(.system(.body)).foregroundStyle(Theme.ink).lineLimit(1)
+                Spacer(minLength: 0)
+            }
+            .frame(minHeight: Metrics.row).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).focusEffectDisabled()
+        .overlay(alignment: .bottom) { Theme.line.frame(height: 1) }
+        .accessibilityIdentifier(id)
+    }
+}
+
+// MARK: - A photo of the pouch
+
+struct EDCPhotoScreen: View {
+    let pouchId: String
+    let role: EDCPhoto
+    @EnvironmentObject var model: LibraryModel
+    @Environment(\.dismiss) private var dismiss
+    @State private var problem = ""
+
+    var body: some View {
+        let p = model.library.edcPouch(id: pouchId)
+        let tint = EDCLook.tint(p?.colour ?? "")
+        let photo = p?.photos[role].flatMap { id in model.library.photos.first { $0.id == id } }
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text(role.title).font(.system(.title3, weight: .bold)).foregroundStyle(tint)
+                Spacer()
+                if photo != nil {
+                    Button("Remove") { model.change(named: "Remove the photo") { $0.removeEDCPhoto(id: pouchId, role) } }
+                        .buttonStyle(HeaderButtonStyle(tint: AppSection.actions.color, filled: false)).focusEffectDisabled()
+                        .accessibilityIdentifier("edc-photo-remove")
+                }
+                Button("Done") { dismiss() }
+                    .buttonStyle(HeaderButtonStyle(tint: EDCScreen.fill(p?.colour ?? ""))).focusEffectDisabled()
+                    .keyboardShortcut(.cancelAction).commandS { dismiss() }
+                    .accessibilityIdentifier("edc-photo-done")
+            }
+            if let photo, let image = PhotoThumbs.image(photo, side: 530) {
+                Image(decorative: image, scale: 1).resizable().scaledToFit()
+                    .clipShape(RoundedRectangle(cornerRadius: 10)).frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else { Spacer(minLength: 0) }
+            PhotoTakers(id: "edc-photo-take", testTitle: "Photo of the pouch", tint: tint) { keep($0) }
+                .needsLine($problem, typed: photo?.id, id: "edc-photo-problem")
+            if photo == nil { Spacer(minLength: 0) }
+        }
+        .padding(16)
+        .takesDroppedPhoto(room: true, tint: tint) { keep($0) }
+        .background(Theme.bg.ignoresSafeArea())
+        #if os(macOS)
+        .frame(minWidth: 480, minHeight: 480)
+        #endif
+    }
+
+    private func keep(_ jpeg: Data?) {
+        guard let jpeg else { return }
+        var room = true
+        let kept = model.change(named: "Photo of the pouch") { room = $0.setEDCPhoto(id: pouchId, role, jpeg: jpeg) }
+        problem = !room ? "This pouch has \(MAX_PHOTOS) photos already. Remove one on its page in Your things." : kept ? "" : "Not saved. Try again."
+    }
+}
+
+// MARK: - A thing, opened from its pouch
+
+struct EDCThingScreen: View {
+    let thingId: String
+    @EnvironmentObject var model: LibraryModel
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
+    @State private var editing = false
+    @State private var steps = false
+    @State private var noInventory = false
+
+    var body: some View {
+        if let it = model.library.items.first(where: { $0.id == thingId }) { page(it) }
+        else { Theme.bg.ignoresSafeArea().onAppear { dismiss() } }
+    }
+
+    private func page(_ it: Item) -> some View {
+        let tint = AppSection.care.color
+        return VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                Text(it.name).font(.system(.title2, weight: .bold)).foregroundStyle(tint).lineLimit(1).minimumScaleFactor(0.6)
+                    .accessibilityIdentifier("edc-thing-title")
+                Spacer(minLength: 4)
+                Button("Edit") { editing = true }
+                    .buttonStyle(HeaderButtonStyle(tint: tint, filled: false)).focusEffectDisabled()
+                    .accessibilityIdentifier("edc-thing-edit")
+                Button("Done") { dismiss() }
+                    .buttonStyle(HeaderButtonStyle(tint: tint)).focusEffectDisabled()
+                    .keyboardShortcut(.cancelAction).commandS { dismiss() }
+                    .accessibilityIdentifier("edc-thing-done")
+            }
+            .padding(16)
+            KeyboardAwayScroll {
+                VStack(alignment: .leading, spacing: 8) {
+                    if let photo = model.library.firstThingPhoto(id: thingId), let image = PhotoThumbs.image(photo, side: 400) {
+                        Image(decorative: image, scale: 1).resizable().scaledToFit()
+                            .clipShape(RoundedRectangle(cornerRadius: 8))
+                            .frame(maxWidth: .infinity, maxHeight: 190).padding(6)
+                            .background(RoundedRectangle(cornerRadius: 12).fill(Theme.card))
+                            .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.line, lineWidth: 1))
+                    }
+                    howTo(it)
+                    care(it)
+                    place(it)
+                }
+                .padding(.horizontal, 16).padding(.bottom, 24)
+            }
+        }
+        .background(Theme.bg.ignoresSafeArea())
+        .sheet(isPresented: $editing) { ThingEditor(itemId: thingId).environmentObject(model) }
+        .sheet(isPresented: $steps) { HowToEditScreen(thingId: thingId).environmentObject(model) }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("edc-thing-page")
+        #if os(macOS)
+        .frame(minWidth: 480, minHeight: 560)
+        #endif
+    }
+
+    private func heading(_ words: String, _ tint: Color) -> some View {
+        Text(words).font(.system(.headline)).foregroundStyle(tint).padding(.top, 4)
+    }
+
+    private func box<C: View>(@ViewBuilder _ c: () -> C) -> some View {
+        VStack(alignment: .leading, spacing: 0) { c() }
+            .padding(.horizontal, 12).padding(.vertical, 2).frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 12).fill(Theme.card))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.line, lineWidth: 1))
+    }
+
+    @ViewBuilder private func howTo(_ it: Item) -> some View {
+        let blue = AppSection.home.color, list = Library.howTo(it)
+        HStack {
+            heading("How to use", blue)
+            Spacer()
+            EDCIconButton(path: EDCMark.pen, label: "Write how to use it", id: "edc-howto-edit", tint: blue) { steps = true }
+        }
+        box {
+            if list.isEmpty, Library.manualURL(it) == nil {
+                Text("Nothing written yet.").font(.system(.callout)).foregroundStyle(Theme.muted).frame(minHeight: Metrics.row)
+            }
+            ForEach(Array(list.enumerated()), id: \.offset) { n, s in
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Text("\(n + 1)").font(.system(.footnote, weight: .bold)).foregroundStyle(.white)
+                        .frame(width: 20, height: 20).background(Circle().fill(blue))
+                    Text(s).font(.system(.callout)).foregroundStyle(Theme.ink).fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.vertical, 4)
+                .accessibilityElement(children: .combine).accessibilityIdentifier("edc-howto-\(n)")
+            }
+            if let url = Library.manualURL(it) {
+                door("Manual", EDCMark.book, blue, "edc-manual") { openURL(url) }
+            }
+        }
+    }
+
+    @ViewBuilder private func care(_ it: Item) -> some View {
+        let lines = Library.careLines(it, today: Today.local)
+        HStack {
+            heading("Care", EDCLook.care)
+            Spacer()
+            if lines.contains(where: \.due) {
+                Button("Done today") { model.change(named: "Care of \(it.name)") { $0.edcCareDone(thingId: thingId, today: Today.local) } }
+                    .buttonStyle(HeaderButtonStyle(tint: AppSection.care.color)).focusEffectDisabled()
+                    .accessibilityIdentifier("edc-care-done")
+            }
+        }
+        box {
+            if lines.isEmpty {
+                Text("No care set.").font(.system(.callout)).foregroundStyle(Theme.muted).frame(minHeight: Metrics.row)
+            }
+            ForEach(Array(lines.enumerated()), id: \.offset) { n, l in
+                HStack(spacing: 8) {
+                    IconMark(path: EDCMark.wrench, size: 20).foregroundStyle(EDCLook.care)
+                    Text(l.what).font(.system(.callout)).foregroundStyle(Theme.ink).fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 8)
+                    Text(when(l)).font(.system(.footnote, weight: l.due ? .semibold : .regular)).foregroundStyle(l.due ? EDCLook.care : Theme.muted)
+                        .multilineTextAlignment(.trailing)
+                }
+                .frame(minHeight: Metrics.row)
+                .accessibilityElement(children: .combine).accessibilityIdentifier("edc-care-\(n)")
+            }
+        }
+    }
+
+    private func when(_ l: Library.CareLine) -> String {
+        guard l.every > 0 else { return "no schedule" }
+        let often = MAINTENANCE_INTERVALS.first { $0.days == l.every }?.label.lowercased() ?? "every \(l.every) days"
+        guard !l.next.isEmpty else { return often }
+        return "\(often)\n\(l.due ? "due" : "next") \(Library.dayWords(l.next))"
+    }
+
+    @ViewBuilder private func place(_ it: Item) -> some View {
+        let at = model.library.edcsOf(thingId: thingId), green = EDCLook.go
+        heading("Where it is", green)
+        box {
+            ForEach(Array(at.belongs.enumerated()), id: \.element.id) { n, p in
+                HStack(spacing: 8) {
+                    IconMark(path: EDCLook.icon(p.icon), size: 22).foregroundStyle(EDCLook.tint(p.colour))
+                    Text(p.name).font(.system(.callout)).foregroundStyle(Theme.ink)
+                    Spacer(minLength: 8)
+                    if p.id == at.now {
+                        Text("now").font(.system(.footnote, weight: .semibold)).foregroundStyle(green)
+                    } else {
+                        Button("Move here") { model.change(named: "Move \(it.name)") { $0.setEDCPacked(id: p.id, thingId: thingId, true, today: Today.local) } }
+                            .buttonStyle(SmallOutlineButtonStyle(tint: EDCLook.tint(p.colour))).focusEffectDisabled()
+                            .accessibilityIdentifier("edc-thing-move-\(n)")
+                    }
+                }
+                .frame(minHeight: Metrics.row)
+            }
+            if !jsTrim(it.storage).isEmpty {
+                HStack {
+                    Text("Kept at home").font(.system(.callout)).foregroundStyle(Theme.ink); Spacer()
+                    Text(it.storage).font(.system(.footnote)).foregroundStyle(Theme.muted)
+                }
+                .frame(minHeight: Metrics.row)
+            }
+            // Inventory opens on the thing itself when it has a label code there, else on its list.
+            door("Open in AMS Inventory", EDCMark.house, Color(light: 0x3c3489, dark: 0xa9a2ee), "edc-inventory") {
+                let code = it.extra["labelCode"]?.stringValue ?? ""
+                guard let url = URL(string: code.isEmpty ? "amsinventory://open" : "amsinventory://t/\(code)") else { return }
+                openURL(url) { ok in noInventory = !ok }
+            }
+            if noInventory {
+                Text("AMS Inventory is not on this device.").font(.system(.footnote, weight: .semibold)).foregroundStyle(EDCLook.care).padding(.bottom, 6)
+            }
+        }
+    }
+
+    private func door(_ words: String, _ mark: String, _ tint: Color, _ id: String, _ press: @escaping () -> Void) -> some View {
+        Button(action: press) {
+            HStack(spacing: 8) {
+                IconMark(path: mark, size: 22)
+                Text(words).font(.system(.callout, weight: .semibold))
+                Spacer()
+                IconMark(path: EDCMark.chevron, size: 16).foregroundStyle(Theme.faint)
+            }
+            .foregroundStyle(tint).frame(minHeight: Metrics.row).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).focusEffectDisabled().accessibilityIdentifier(id)
+    }
+}
+
+/// How to use a thing: one step a line.
+struct HowToEditScreen: View {
+    let thingId: String
+    @EnvironmentObject var model: LibraryModel
+    @Environment(\.dismiss) private var dismiss
+    @State private var text = ""
+    @State private var start: String?
+    @State private var problem = ""
+
+    var body: some View {
+        let blue = AppSection.home.color
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Button("Cancel") { dismiss() }
+                    .buttonStyle(BarCancelStyle(tint: blue)).focusEffectDisabled()
+                    .keyboardShortcut(.cancelAction).accessibilityIdentifier("edc-howto-cancel")
+                Spacer()
+                Text("How to use").font(.system(.headline)).foregroundStyle(Theme.ink)
+                Spacer()
+                Button("Save") { save() }
+                    .buttonStyle(HeaderButtonStyle(tint: blue)).focusEffectDisabled()
+                    .commandS { save() }.accessibilityIdentifier("edc-howto-save")
+            }
+            .needsLine($problem, typed: text, id: "edc-howto-problem")
+            Text("One step on each line.").font(.system(.footnote)).foregroundStyle(Theme.muted)
+            TextEditor(text: $text).font(.system(.body)).scrollContentBackground(.hidden)
+                .padding(8).background(RoundedRectangle(cornerRadius: 10).fill(Theme.card))
+                .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.line, lineWidth: 1))
+                .accessibilityIdentifier("edc-howto-text")
+        }
+        .padding(16)
+        .background(Theme.bg.ignoresSafeArea())
+        .onAppear {
+            guard start == nil, let it = model.library.items.first(where: { $0.id == thingId }) else { return }
+            text = Library.howTo(it).joined(separator: "\n"); start = text
+        }
+        .asksBeforeDiscarding(start != nil && text != start) { dismiss() }
+        #if os(macOS)
+        .frame(minWidth: 440, minHeight: 380)
+        #endif
+    }
+
+    private func save() {
+        if model.change(named: "How to use", { _ = $0.updateThing(id: thingId) { Library.setHowTo(&$0, text: text) } }) { dismiss() }
+        else { problem = "Not saved. Try again." }
+    }
+}
