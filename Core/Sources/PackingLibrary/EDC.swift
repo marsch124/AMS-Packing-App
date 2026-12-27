@@ -124,7 +124,7 @@ extension Library {
 
     /// His pouches, in his order.
     public func edcPouches() -> [EDCPouch] {
-        items.filter { !$0.retired }.compactMap(Library.edcPouch)
+        items.filter { !$0.retired && !Library.isGone($0) }.compactMap(Library.edcPouch)
             .sorted { ($0.order, $0.name.lowercased(), $0.id) < ($1.order, $1.name.lowercased(), $1.id) }
     }
 
@@ -137,7 +137,7 @@ extension Library {
         var byId: [String: Item] = [:], pouches: [String: String] = [:]
         for it in items {
             if wanted.contains(it.id), !it.retired, !Library.isGone(it) { byId[it.id] = it }
-            if it.id != id, it.extra[EDC_KEY] != nil, !it.retired { pouches[it.id] = it.name }
+            if it.id != id, it.extra[EDC_KEY] != nil, !it.retired, !Library.isGone(it) { pouches[it.id] = it.name }
         }
         return p.contents.compactMap { tid in
             guard let it = byId[tid] else { return nil }
@@ -266,7 +266,7 @@ extension Library {
         let p = EDCPouch(id: id, name: clean, icon: icon.isEmpty ? "box" : icon,
                          colour: colour.isEmpty ? Library.edcColours[all.count % Library.edcColours.count] : colour,
                          order: (all.map(\.order).max() ?? -1) + 1, contents: [], packed: [], charged: [], checkedAt: "", photos: [:])
-        _ = updateThing(id: id) { it in it.retired = false; Library.writeEDC(p, on: &it) }
+        _ = updateThing(id: id) { it in it.retired = false; it.extra[GONE_KEY] = nil; Library.writeEDC(p, on: &it) }
         return id
     }
 

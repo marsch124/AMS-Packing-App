@@ -78,6 +78,7 @@ struct EDCFrame: View {
     let open: (String) -> Void
     let edit: () -> Void
     let notebook: () -> Void
+    @State private var seen: SyncWatch.Seen? = SyncWatch.last
 
     var body: some View {
         let tint = AppSection.home.color
@@ -120,21 +121,27 @@ struct EDCFrame: View {
                 }
             }
         }
+        .task { if pouches.isEmpty, SyncWatch.on(model) { seen = await SyncWatch.look(model) } }
+        .onReceive(SyncWatch.storeChanged) { _ in
+            if model.library.edcPouches().isEmpty { Task { seen = await SyncWatch.look(model) } }
+        }
         .homeCard(id: "home-edc-frame")
     }
 
     private var stillComing: Bool {
-        guard SyncWatch.on(model), let seen = SyncWatch.last, seen.on else { return false }
+        guard SyncWatch.on(model) else { return false }
+        guard let seen else { return true }                     // not looked yet
+        guard seen.on else { return false }
         let light = SyncCheck.light(usesICloud: true, check: seen.check, now: seen.now, awake: SyncWatch.awake)
-        return light == .receiving || light == .stuck || light == .unknown
+        return light != .inSync && light != .off
     }
 
     private func tile(_ p: EDCPouch, n: Int) -> some View {
         let s = model.library.edcStatus(id: p.id, today: Today.local)
         let tint = EDCLook.tint(p.colour)
-        let go = s.ready && (p.checkedAt.isEmpty || EDCLook.isToday(p.checkedAt))
+        let go = s.ready && EDCLook.isToday(p.checkedAt)
         // Right some days ago is not right now: batteries run down. It says the day instead.
-        let words = s.ready && !go ? EDCLook.checked(p.checkedAt) : s.words
+        let words = s.ready && !go ? (p.checkedAt.isEmpty ? "All in its place" : EDCLook.checked(p.checkedAt)) : s.words
         return Button { open(p.id) } label: {
             HStack(spacing: 8) {
                 IconMark(path: EDCLook.icon(p.icon), size: 26).foregroundStyle(tint)

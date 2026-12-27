@@ -62,7 +62,7 @@ struct EDCScreen: View {
                     VStack(alignment: .leading, spacing: 8) {
                         Color.clear.frame(height: 0).id("top")
                         if s.ready {
-                            GoPanel(line: p.checkedAt.isEmpty ? "Everything is in its place" : EDCLook.checked(p.checkedAt), moves: celebrate).id("go-\(run)")
+                            GoPanel(line: p.checkedAt.isEmpty ? "All in its place" : EDCLook.checked(p.checkedAt), moves: celebrate).id("go-\(run)")
                                 .transition(.opacity)
                         }
                         photos(p, tint)
