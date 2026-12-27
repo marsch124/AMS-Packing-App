@@ -18,6 +18,15 @@ struct Release: Identifiable {
 
 enum Releases {
     static let all: [Release] = [
+        Release(version: "0.137", date: "27 Dec 2026", title: "Your four EDC pouches, filled",
+                new: ["Set up on Home\u{2019}s EDC frame now makes all four pouches filled with example things: Office 8, City 8, Hygiene 8, Travel & Hiking 10. Before, they came empty.",
+                      "Every example has a drawn picture and a few words on how to use it; where it makes sense also its battery and its care. Each pouch has its three pictures: open, closed and empty.",
+                      "All of them are in AMS Inventory at once: Open in AMS Inventory goes straight to the thing.",
+                      "A thing you already have with the same name is used itself, never doubled. It gets a picture and how to use it only where it had none.",
+                      "In its pouch an invented thing says Example. Give it your own name or photo, or press I have it, and it is yours. A photo you add here takes the drawing\u{2019}s place. Put on To buy puts it on your list; ticked there as bought, it is yours too.",
+                      "Remove on an example\u{2019}s page takes it away altogether, in AMS Inventory too. Taken out of a pouch with \u{2715} it stays in Your things.",
+                      "An empty pouch with one of the four names has the button Fill with examples.",
+                      "While iCloud is still bringing things in, Set up asks first, so nothing comes twice."]),
         Release(version: "0.136.1", date: "27 Dec 2026", title: "The sync dot is back",
                 fixed: ["The sync dot at Home\u{2019}s Library heading shows again. In 0.136 it was missing or grey, and Sync details showed old figures. The sync itself worked.",
                         "The cause: since 0.136 the app\u{2019}s data file lay in the folder PARAGON and Seedboard share, while the dot looked in the app\u{2019}s own folder. At its first start this version brings the file back by itself. Nothing is deleted, and the older files are kept.",

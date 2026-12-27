@@ -58,6 +58,7 @@ extension Library {
                                 createdAt: nowISO())
         photos.append(photo)
         _ = updateThing(id: id) { $0.photos.append(photo.id) }
+        dropEDCDrawing(of: id)               // an example's drawing makes room for his photo (0.137)
         return photo
     }
 

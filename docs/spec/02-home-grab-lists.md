@@ -2847,6 +2847,16 @@ Mac. `Notebook.read` finds the codes, turns each page upright, and looks for pen
 Only builds with the iCloud entitlements (`PackingUsesICloud` = YES) reach the folders; he allowed the access on 27 Dec 2026; any other says "Not connected" and
 offers Share. A page with nothing circled waits for a tap on Send. If one of those apps changes its waiting list, `ScanDoors` follows.
 
+**Examples (0.137, his ask 27 Dec 2026).** `EDCExamples.swift`: `edc-setup` makes the four pouches and fills them (Office 8, City 8,
+Hygiene 8, Travel & Hiking 10; the Power bank is in Office and City, so 33 things). `edc-fill` does the same for one empty pouch with
+one of the four names. Each thing gets a drawing (`App/Resources/EDCExamples`, made by `tools/edc_pictures.py` + `.swift`), a label
+code (so `amsinventory://t/<code>` opens it), how to use, and battery and care where it makes sense, care counted from that day. A thing
+he has with the name is used: picture, code and how-to only where it has none, nothing else, no mark; one put aside or gone is left
+out. A new one carries `edcExample` {name, photo} and says "Example" on `edc-thing-n` while name and photos
+are those. His for good: `edc-example-mine`, a new name, his own photo (added in Packing it takes the drawing's place, key `edcDrawing`; in a merge real photos win), its To buy line
+(`edc-example-buy`) ticked, or merged with a thing of his. Nothing is deleted by itself; `edc-example-remove` asks, then takes it out of
+every pouch, off To buy and out of the library. While iCloud is still coming in, `edc-setup` asks first. Test: `EDCExamplesTests`.
+
 **Tests.** `EDCTests` (5): the ready rule, the edit merge, photos and how-to, the waiting lists' format, a circled icon read from a
 blurred, turned scan. Screen test `testEDCPouchGoesToAllSystemsGo` (`-uiTestingEDC`).
 

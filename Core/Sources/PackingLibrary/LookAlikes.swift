@@ -94,8 +94,17 @@ extension Library {
         Library.fillGaps(&kept, from: old)
         Library.mergeEDC(&kept, from: old)
         // Photos: its own first, then the other's, up to two; the rest are let go below.
+        // An example's drawing never takes the place of a real photo (0.137).
+        let drawings = [kept, old].compactMap { $0.extra[EDC_DRAWING_KEY]?.stringValue }
+        let real = !(photoRefs(kept) + photoRefs(old)).allSatisfy(drawings.contains)
+        if real, !drawings.isEmpty {
+            kept.photos.removeAll(where: drawings.contains)
+            if drawings.contains(kept.thumb) { kept.thumb = "" }
+            kept.extra[EDC_DRAWING_KEY] = nil; kept.extra[EDC_EXAMPLE_KEY] = nil
+        }
+        defer { if real { dropPhotos(of: drawings) } }
         let ownPhotos = photoRefs(kept)
-        let theirs = photoRefs(old).filter { !ownPhotos.contains($0) }
+        let theirs = photoRefs(old).filter { !(drawings.contains($0) && (real || !photoRefs(kept).isEmpty)) }.filter { !ownPhotos.contains($0) }
         // A pouch shows more than a thing's two: open, closed, empty (0.136).
         let room = max(0, (kept.extra[EDC_KEY] == nil ? THING_PHOTOS_MAX : MAX_PHOTOS) - ownPhotos.count)
         let taken = Array(theirs.prefix(room))
@@ -163,6 +172,7 @@ extension Library {
 
     /// Fill the kept thing's empty details from the other one. Never overwrites what it has.
     static func fillGaps(_ it: inout Item, from o: Item) {
+        let wasExample = isEDCExample(it)
         func text(_ kp: WritableKeyPath<Item, String>) {
             if jsTrim(it[keyPath: kp]).isEmpty && !jsTrim(o[keyPath: kp]).isEmpty { it[keyPath: kp] = o[keyPath: kp] }
         }
@@ -183,9 +193,11 @@ extension Library {
         it.stats.skipped += o.stats.skipped
         if o.stats.lastReviewed > it.stats.lastReviewed { it.stats.lastReviewed = o.stats.lastReviewed }
         // Its marks (lent, parts, label code, shop, value today…): the kept thing's own win.
-        for (key, value) in o.extra where it.extra[key] == nil && key != PAPERS_KEY && key != NOT_SAME_KEY {
+        for (key, value) in o.extra where it.extra[key] == nil && key != PAPERS_KEY && key != NOT_SAME_KEY && key != EDC_EXAMPLE_KEY {
             it.extra[key] = value
         }
+        // One of the two is his: so is what they become (0.137).
+        if !isEDCExample(o) || !wasExample { it.extra[EDC_EXAMPLE_KEY] = nil }
     }
 
     // MARK: JSON helpers

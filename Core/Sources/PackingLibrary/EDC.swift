@@ -386,7 +386,7 @@ extension Library {
 
     // MARK: Helpers
 
-    private mutating func change(_ id: String, _ body: (inout EDCPouch) -> Void) {
+    mutating func change(_ id: String, _ body: (inout EDCPouch) -> Void) {
         guard var p = edcPouch(id: id) else { return }
         let was = p
         body(&p)
@@ -394,7 +394,7 @@ extension Library {
     }
 
     /// The moment it became right is kept; anything out of place takes it away.
-    private mutating func settleEDC(_ id: String, today: String) {
+    mutating func settleEDC(_ id: String, today: String) {
         let ready = edcStatus(id: id, today: today).ready
         change(id) { p in
             if !ready { p.checkedAt = "" } else if p.checkedAt.isEmpty { p.checkedAt = nowISO() }

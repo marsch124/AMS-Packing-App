@@ -364,6 +364,8 @@ extension Library {
         actions[n].done = done
         actions[n].doneAt = done ? nowISO() : ""
         actions[n].updatedAt = nowISO()
+        // An EDC example bought is his (0.137).
+        if done, actions[n].kind == "shopping", !actions[n].itemId.isEmpty { ownEDCExample(thingId: actions[n].itemId) }
         return true
     }
 

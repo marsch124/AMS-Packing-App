@@ -18,6 +18,13 @@ enum EDCMark {
 }
 
 enum EDCLook {
+    /// An example's drawing (0.137, our own: tools/edc_pictures.py).
+    static func example(_ name: String) -> Data? {
+        let main = Bundle.main
+        return (main.url(forResource: name, withExtension: "jpg") ?? main.url(forResource: name, withExtension: "jpg", subdirectory: "EDCExamples"))
+            .flatMap { try? Data(contentsOf: $0) }
+    }
+
     /// A pouch's colour, a little lighter by night so words in it can be read.
     static func tint(_ hex: String) -> Color {
         var s = hex; if s.hasPrefix("#") { s.removeFirst() }
@@ -79,6 +86,8 @@ struct EDCFrame: View {
     let edit: () -> Void
     let notebook: () -> Void
     @State private var seen: SyncWatch.Seen? = SyncWatch.last
+    /// Set up pressed while iCloud is still bringing things in.
+    @State private var asking = false
 
     var body: some View {
         let tint = AppSection.home.color
@@ -92,8 +101,8 @@ struct EDCFrame: View {
                 EDCIconButton(path: EDCMark.pen, label: "Edit EDCs", id: "edc-edit-list", tint: tint, press: edit)
             }
             if pouches.isEmpty {
-                Button { model.change(named: "Set up EDCs") { $0.setUpEDCs() } } label: {
-                    Text("Set up Office, City, Hygiene and Travel & Hiking")
+                Button { if stillComing { asking = true } else { setUp() } } label: {
+                    Text("Set up Office, City, Hygiene and Travel & Hiking, filled with examples")
                         .font(.system(.callout, weight: .semibold)).foregroundStyle(tint)
                         .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                         .padding(.horizontal, 12).padding(.vertical, 8)
@@ -106,8 +115,16 @@ struct EDCFrame: View {
                 .accessibilityIdentifier("edc-setup")
                 // A new device: set up now, he would have every pouch twice once iCloud has brought his.
                 if stillComing {
-                    Text("iCloud is still working. If you made your EDCs on your other device, wait: they appear here by themselves.")
+                    Text("iCloud is still working. Wait until your things and EDCs from your other device are here, or you get them twice.")
                         .font(.system(.footnote)).foregroundStyle(EDCLook.care).fixedSize(horizontal: false, vertical: true)
+                    if asking {
+                        HStack {
+                            Button("Wait") { asking = false }
+                                .buttonStyle(HeaderButtonStyle(tint: tint)).focusEffectDisabled().accessibilityIdentifier("edc-setup-wait")
+                            Button("Set up anyway") { asking = false; setUp() }
+                                .buttonStyle(HeaderButtonStyle(tint: tint, filled: false)).focusEffectDisabled().accessibilityIdentifier("edc-setup-anyway")
+                        }
+                    }
                 }
             }
             VStack(spacing: 6) {
@@ -130,6 +147,10 @@ struct EDCFrame: View {
             if model.library.edcPouches().isEmpty { Task { seen = await SyncWatch.look(model) } }
         }
         .homeCard(id: "home-edc-frame")
+    }
+
+    private func setUp() {
+        model.change(named: "Set up EDCs") { $0.setUpEDCsWithExamples(today: Today.local, picture: EDCLook.example) }
     }
 
     private var stillComing: Bool {

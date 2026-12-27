@@ -271,6 +271,7 @@ extension HowItWorksScreen {
             L("Orange \u{201C}Sample\u{201D} tag: one of the sample things, never one of yours."),
             L("Red line above a button: what is still missing."),
             L("Pen in a circle: edit what is beside it. Printer: the folded notebook."),
+            L("The word Example on a thing in an EDC pouch: invented, not yours yet."),
             L("Tick, battery and wrench on an EDC pouch: packed, charged, care; each turns green when it is right."),
             L("Green panel \u{201C}All Systems Go\u{201D}: everything in the pouch is packed and charged, and no care is due."),
             L("Four icons on a notebook page \u{2014} tray, plant, diamond, envelope: Hand Over, Seedboard, PARAGON, Mail; circle one to send the page there."),

@@ -50,6 +50,30 @@ final class AMSPackingUITests: XCTestCase {
         }
     }
 
+    /// The four EDC pouches come filled with examples (0.137); one becomes his, one goes on To buy.
+    func testEDCSetUpFillsThePouchesWithExamples() {
+        let app = launch("-uiTesting")
+        func shot(_ n: String) { let a = XCTAttachment(screenshot: app.screenshot()); a.name = n; a.lifetime = .keepAlways; add(a) }
+        func tap(_ id: String) {
+            let b = app.buttons[id]
+            XCTAssertTrue(b.waitForExistence(timeout: 10), "no \(id)")
+            for _ in 0..<4 where !b.isHittable { app.swipeUp() }
+            b.tap()
+        }
+        XCTAssertTrue(app.buttons["edc-setup"].waitForExistence(timeout: 20))
+        tap("edc-setup")
+        XCTAssertTrue(app.buttons["edc-3"].waitForExistence(timeout: 10)); shot("ex-home")
+        for n in 0..<4 { tap("edc-\(n)"); XCTAssertTrue(app.buttons["edc-thing-7"].waitForExistence(timeout: 10)); shot("ex-pouch-\(n)"); tap("edc-done") }
+        tap("edc-0"); tap("edc-thing-0")
+        XCTAssertTrue(app.buttons["edc-example-buy"].waitForExistence(timeout: 10)); shot("ex-thing")
+        tap("edc-example-buy")
+        XCTAssertTrue(app.staticTexts["edc-example-on-list"].waitForExistence(timeout: 5)); shot("ex-buy")
+        tap("edc-example-mine")
+        XCTAssertTrue(app.buttons["edc-example-mine"].waitForNonExistence(timeout: 5))
+        tap("edc-thing-done"); tap("edc-thing-1"); tap("edc-example-remove"); shot("ex-remove"); tap("edc-example-remove-yes")
+        XCTAssertTrue(app.buttons["edc-thing-7"].waitForNonExistence(timeout: 10), "the example is still in the pouch")
+    }
+
     /// EDC pouches (0.136): a pouch is packed to All Systems Go, a thing is added for good, the notebook's
     /// scan sends the circled page.
     func testEDCPouchGoesToAllSystemsGo() {

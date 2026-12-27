@@ -188,6 +188,13 @@ struct EDCScreen: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("edc-empty")
             }
+            if rows.isEmpty, model.library.canFillEDC(id: pouchId) {
+                Button("Fill with examples") {
+                    model.change(named: "Fill with examples") { $0.fillEDC(id: pouchId, today: Today.local, picture: EDCLook.example) }
+                }
+                .buttonStyle(SmallOutlineButtonStyle(tint: tint)).focusEffectDisabled()
+                .accessibilityIdentifier("edc-fill").padding(.bottom, 10)
+            }
             // A place for a photo only when one of them has one: never a row of empty boxes.
             let pictures = rows.contains { model.library.firstThingPhoto(id: $0.id) != nil }
             ForEach(Array(rows.enumerated()), id: \.element.id) { n, r in
@@ -215,6 +222,9 @@ struct EDCScreen: View {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(r.item.name).font(.system(.body, weight: .medium)).foregroundStyle(Theme.ink)
                         .lineLimit(2).multilineTextAlignment(.leading)
+                    if Library.isEDCExample(r.item) {
+                        Text("Example").font(.system(.footnote)).foregroundStyle(Theme.muted)
+                    }
                     if !r.elsewhere.isEmpty {
                         Text("Now in \(r.elsewhere)").font(.system(.footnote, weight: .semibold)).foregroundStyle(AppSection.home.color)
                     }
@@ -672,6 +682,8 @@ struct EDCThingScreen: View {
     @State private var editing = false
     @State private var steps = false
     @State private var noInventory = false
+    @State private var removing = false
+    @State private var removeProblem = ""
 
     var body: some View {
         if let it = model.library.items.first(where: { $0.id == thingId }) { page(it) }
@@ -703,6 +715,7 @@ struct EDCThingScreen: View {
                             .background(RoundedRectangle(cornerRadius: 12).fill(Theme.card))
                             .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.line, lineWidth: 1))
                     }
+                    if Library.isEDCExample(it) { example(it) }
                     howTo(it)
                     care(it)
                     place(it)
@@ -718,6 +731,56 @@ struct EDCThingScreen: View {
         #if os(macOS)
         .frame(minWidth: 480, minHeight: 560)
         #endif
+    }
+
+    /// An example (0.137): his with one tap, or onto To buy.
+    private func example(_ it: Item) -> some View {
+        let toBuy = model.library.actions.contains { $0.itemId == it.id && $0.kind == "shopping" && !$0.done }
+        return box {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("This is an example. Give it your own name or photo, or press I have it, and it is yours.")
+                    .font(.system(.callout)).foregroundStyle(Theme.ink).fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 8) {
+                    Button("I have it") { model.change(named: "I have it") { $0.ownEDCExample(thingId: it.id) } }
+                        .buttonStyle(HeaderButtonStyle(tint: AppSection.care.color)).focusEffectDisabled()
+                        .accessibilityIdentifier("edc-example-mine")
+                    if toBuy {
+                        Text("On To buy").font(.system(.callout, weight: .semibold)).foregroundStyle(AppSection.actions.color)
+                            .accessibilityIdentifier("edc-example-on-list")
+                    } else {
+                        Button("Put on To buy") { model.change(named: "Put on To buy") { _ = $0.addToBuyList(thing: it) } }
+                            .buttonStyle(HeaderButtonStyle(tint: AppSection.actions.color, filled: false)).focusEffectDisabled()
+                            .accessibilityIdentifier("edc-example-buy")
+                    }
+                    Spacer(minLength: 0)
+                    if !removing {
+                        Button("Remove") { removing = true }
+                            .buttonStyle(SmallOutlineButtonStyle(tint: Theme.muted)).focusEffectDisabled()
+                            .accessibilityIdentifier("edc-example-remove")
+                    }
+                }
+                if removing {
+                    Text("Remove this example everywhere, in AMS Inventory too, with all you wrote on it?")
+                        .font(.system(.callout, weight: .semibold)).foregroundStyle(Theme.ink).fixedSize(horizontal: false, vertical: true)
+                    HStack {
+                        Button("Keep it") { removing = false }
+                            .buttonStyle(SmallOutlineButtonStyle(tint: AppSection.care.color)).focusEffectDisabled()
+                        Spacer()
+                        Button("Remove the example") {
+                            var gone = false
+                            let kept = model.change(named: "Remove \(it.name)") { gone = $0.removeEDCExample(thingId: it.id, today: Today.local) }
+                            if kept, gone { dismiss() } else { removeProblem = gone ? "Not removed. Try again." : "It is one of your bags now. Remove it there." }
+                        }
+                        .buttonStyle(HeaderButtonStyle(tint: AppSection.actions.color)).focusEffectDisabled()
+                        .accessibilityIdentifier("edc-example-remove-yes")
+                    }
+                    if !removeProblem.isEmpty {
+                        Text(removeProblem).font(.system(.footnote, weight: .semibold)).foregroundStyle(EDCLook.care)
+                    }
+                }
+            }
+            .padding(.vertical, 8)
+        }
     }
 
     private func heading(_ words: String, _ tint: Color) -> some View {
