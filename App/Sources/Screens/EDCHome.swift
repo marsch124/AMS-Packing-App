@@ -121,7 +121,11 @@ struct EDCFrame: View {
                 }
             }
         }
-        .task { if pouches.isEmpty, SyncWatch.on(model) { seen = await SyncWatch.look(model) } }
+        // Again every 30 seconds, as the sync dot does: one look at the start left the warning standing
+        // long after iCloud was done (his report, 27 Dec 2026).
+        .task(id: pouches.isEmpty) {
+            if pouches.isEmpty, SyncWatch.on(model) { await SyncWatch.keepLooking(model) { seen = $0 } }
+        }
         .onReceive(SyncWatch.storeChanged) { _ in
             if model.library.edcPouches().isEmpty { Task { seen = await SyncWatch.look(model) } }
         }
