@@ -258,8 +258,7 @@ final class EDCCardsTests: XCTestCase {
         // The same after a change made here, with no read between.
         held = lib.records()
         lib.meta["emergency.medical"] = "Asthma\nBlood thinner"
-        let puts = try StoreSession.saveReturningChanges(lib, held: held, to: store)!.changes.puts
-        twins = Library.edcTwinsSaved(twins, puts)
+        twins = Library.edcTwinsSaved(twins, try StoreSession.saveReturningChanges(lib, held: held, to: store)!.changes)
         store.rows[0].record = row("Blood thinner", Date().timeIntervalSince1970 + 9)
         XCTAssertEqual(try StoreSession.load(store, twins: &twins).library.emergency().medical, "Blood thinner")
         // A pouch's line, ticked in both rows, unticked in the one that came first.
@@ -281,5 +280,42 @@ final class EDCCardsTests: XCTestCase {
         var typed = opened; typed.contacts.reverse()
         XCTAssertEqual(lib.saveEmergency(typed, opened: opened), "")
         XCTAssertEqual(lib.emergency().contacts.map(\.id), ["c", "a"])
+    }
+
+    func testAThirdRowIsMergedAndAPairTakenAwayIsForgotten() throws {
+        func row(_ words: String, _ at: Double) -> StoredRecord {
+            StoredRecord(table: .meta, key: "emergency.medical", json: .string(words), updatedAt: Date(timeIntervalSince1970: at))
+        }
+        let pair = [row("Asthma", 1), row("Asthma", 1)]
+        let known = Library.edcTwinsKnown(pair, settled: [pair[0]])
+        XCTAssertEqual(settleDuplicates(pair + [row("Allergic to nuts", 2)], known: known).kept.map(\.json), ["Allergic to nuts\nAsthma"])
+
+        // Emptied, then written anew: one row again, and a second one that turns up is a second opinion.
+        let store = StoreTests.TwinStore(pair)
+        var twins: EDCTwinsKnown = [:]
+        store.rows = [("phone", pair[0]), ("mac", pair[1])]
+        var (lib, held) = try StoreSession.load(store, twins: &twins)
+        XCTAssertEqual(twins.count, 1)
+        lib.meta["emergency.medical"] = nil
+        let gone = try StoreSession.saveReturningChanges(lib, held: held, to: store)!
+        twins = Library.edcTwinsSaved(twins, gone.changes); held = gone.records
+        XCTAssertTrue(twins.isEmpty)
+        lib.meta["emergency.medical"] = "Asthma"
+        twins = Library.edcTwinsSaved(twins, try StoreSession.saveReturningChanges(lib, held: held, to: store)!.changes)
+        store.rows.append(("mac-2", row("Allergic to nuts", 2)))
+        XCTAssertEqual(try StoreSession.load(store, twins: &twins).library.emergency().medical, "Asthma\nAllergic to nuts")
+    }
+
+    func testAThingInAKitInAnotherPouchCountsOnce() {
+        var (lib, city, passport, trip) = made()
+        let office = lib.edcPouches()[0].id, case1 = lib.addThing(name: "Case")!.id
+        _ = lib.updateThing(id: passport) { $0.expiry = "2027-01-09" }
+        XCTAssertTrue(lib.addToKit(kitId: case1, thingId: passport))
+        lib.addToEDC(id: office, thingId: case1, today: today)
+        lib.addEDCToTrip(id: city, tripId: trip); lib.addEDCToTrip(id: office, tripId: trip)
+        XCTAssertEqual(lib.dateCheck(tripId: trip, todayISO: today).count, 1)
+        // The case left behind: the passport is in the other pouch by itself.
+        lib.setEDCAside(id: office, thingId: case1, true, today: today)
+        XCTAssertEqual(lib.dateCheck(tripId: trip, todayISO: today).map(\.line.name), ["Passport, in EDC City"])
     }
 }

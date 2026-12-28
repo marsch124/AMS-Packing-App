@@ -127,7 +127,7 @@ extension Library {
             let holding = on.packed.filter { $0.contents.contains(id) && !$0.aside.contains(id) }.map(\.id)
             let now = t.extra[EDC_NOW_KEY]?.stringValue ?? ""
             guard (holding.contains(now) ? now : holding.first) == mine.id else { return [] }
-            if let kit = index.holder[id], let k = on.things[kit], on.own(k) || (mine.contents.contains(kit) && !mine.aside.contains(kit)),
+            if let kit = index.holder[id], let k = on.things[kit], on.own(k) || on.packed.contains(where: { $0.contents.contains(kit) && !$0.aside.contains(kit) && !$0.aside.contains(id) }),
                index.contents[kit]?.contains(where: { $0.thing.id == id && !$0.takenOut }) == true { return [] }
             var c = l
             c.id = "\(l.id)|\(id)"; c.name = "\(t.name), in \(mine.name)"; c.sourceItemId = id
@@ -209,7 +209,9 @@ extension Library {
     /// removed there would come back.
     static func mergeEDCTwins(_ twins: [StoredRecord], known: EDCTwinsKnown = [:]) -> StoredRecord? {
         let ordered = twins.sorted { $0.beats($1) }
-        if let old = known[edcTwinName(ordered.first)], twins.contains(where: { edcTwinPrint($0) == old }) { return ordered.first }
+        // One row more than it knew is a real second opinion: merged.
+        if let old = known[edcTwinName(ordered.first)], twins.count <= edcTwinRows(old),
+           twins.contains(where: { edcTwinPrint($0, rows: edcTwinRows(old)) == old }) { return ordered.first }
         guard var out = ordered.first, isEDCTwin(out.id) else { return nil }
         if out.table == .meta {
             out.json = .string(ordered.dropFirst().reduce(out.json.stringValue ?? "") { bothTexts($0, $1.json.stringValue ?? "") })
@@ -223,10 +225,12 @@ extension Library {
 
     private static func edcTwinName(_ r: StoredRecord?) -> String { r.map { "\($0.table.rawValue)/\($0.key)" } ?? "" }
     /// What a row says, as a number: his words are not kept anywhere else.
-    private static func edcTwinPrint(_ r: StoredRecord) -> String {
+    private static func edcTwinPrint(_ r: StoredRecord, rows: Int) -> String {
         let text = r.json.text()
-        return "\(fnv1a(text))-\(fnv1a(String(text.reversed())))-\(text.utf8.count)"
+        return "\(rows)-\(fnv1a(text))-\(fnv1a(String(text.reversed())))-\(text.utf8.count)"
     }
+
+    private static func edcTwinRows(_ print: String) -> Int { Int(print.prefix { $0 != "-" }) ?? 0 }
 
     /// After a read: the pairs in the store, each with what it was settled to. A single row is not one: a twin of it that
     /// turns up later is a real second opinion.
@@ -234,15 +238,20 @@ extension Library {
         var count: [RecordID: Int] = [:]
         for r in rows where isEDCTwin(r.id) { count[r.id, default: 0] += 1 }
         var out: EDCTwinsKnown = [:]
-        for r in settled where (count[r.id] ?? 0) > 1 { out[edcTwinName(r)] = edcTwinPrint(r) }
+        for r in settled {
+            if let n = count[r.id], n > 1 { out[edcTwinName(r)] = edcTwinPrint(r, rows: n) }
+        }
         return out
     }
 
-    /// After a save here, which writes both rows of a pair.
-    public static func edcTwinsSaved(_ known: EDCTwinsKnown, _ puts: [StoredRecord]) -> EDCTwinsKnown {
+    /// After a save here, which writes both rows of a pair, or takes both away.
+    public static func edcTwinsSaved(_ known: EDCTwinsKnown, _ changes: RecordChanges) -> EDCTwinsKnown {
         guard !known.isEmpty else { return known }
         var out = known
-        for r in puts where isEDCTwin(r.id) && known[edcTwinName(r)] != nil { out[edcTwinName(r)] = edcTwinPrint(r) }
+        for id in changes.deletes { out["\(id.table.rawValue)/\(id.key)"] = nil }
+        for r in changes.puts where isEDCTwin(r.id) {
+            if let old = out[edcTwinName(r)] { out[edcTwinName(r)] = edcTwinPrint(r, rows: edcTwinRows(old)) }
+        }
         return out
     }
 

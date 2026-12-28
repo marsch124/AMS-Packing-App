@@ -209,7 +209,7 @@ final class LibraryModel: ObservableObject {
             let old = held
             guard let saved = try StoreSession.saveReturningChanges(next, held: held, to: store) else { return true }
             held = saved.records
-            twins = Library.edcTwinsSaved(twins, saved.changes.puts)
+            twins = Library.edcTwinsSaved(twins, saved.changes)
             recent.note(before: library, after: next)
             library = next
             state = next.isEmpty ? .empty : .ready
