@@ -28,7 +28,7 @@ public struct EDCComingHome: Equatable, Sendable {
 extension Library {
     public func edcComingHome(id: String, today: String) -> EDCComingHome {
         guard let p = edcPouch(id: id) else { return EDCComingHome(rows: [], missing: [], left: [], running: false) }
-        let all = edcRows(id: id, today: today)
+        let all = edcRows(id: id, today: today).filter(\.broken.isEmpty)
         // Now in another pouch: not looked for here. Left behind on the last round: it never went out.
         let asked = all.filter { p.missing.contains($0.id) || p.back.contains($0.id) || ($0.elsewhere.isEmpty && !p.leftLast.contains($0.id)) }
         return EDCComingHome(rows: asked.map { .init(item: $0.item, back: p.back.contains($0.id)) },

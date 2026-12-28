@@ -94,6 +94,7 @@ extension Library {
         Library.fillGaps(&kept, from: old)
         Library.mergeCharge(&kept, from: old)
         Library.mergeEDC(&kept, from: old)
+        Library.mergeEDCThings(&kept, from: old)
         // Photos: its own first, then the other's, up to two; the rest are let go below.
         // An example's drawing never takes the place of a real photo (0.137).
         let drawings = [kept, old].compactMap { $0.extra[EDC_DRAWING_KEY]?.stringValue }
