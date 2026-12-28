@@ -147,7 +147,7 @@ struct EDCGroupedRows<Line: View>: View {
                 Spacer(minLength: 0)
                 if settled { IconMark(path: shut ? "M6 9l6 6 6-6" : "M6 15l6-6 6 6", size: 16).foregroundStyle(Theme.muted) }
             }
-            .padding(.top, n == 0 ? 6 : 10).padding(.bottom, 3).contentShape(Rectangle())
+            .padding(.top, n == 0 || shut ? 7 : 10).padding(.bottom, shut ? 7 : 3).contentShape(Rectangle())
         }
         .buttonStyle(.plain).focusEffectDisabled()
         .overlay(alignment: .top) { if n > 0 { Theme.line.frame(height: 1) } }
@@ -189,7 +189,7 @@ struct EDCThingNotes: View {
     @EnvironmentObject var model: LibraryModel
     var body: some View {
         if !broken.isEmpty { Text(broken).font(.system(.footnote, weight: .semibold)).foregroundStyle(Theme.ink).multilineTextAlignment(.leading) }
-        if model.library.isOnToBuy(thing) { Text("On To buy").font(.system(.footnote, weight: .semibold)).foregroundStyle(AppSection.actions.color) }
+        if model.library.isOnToBuy(thing) { Text("On To buy").font(.system(.footnote, weight: .semibold)).foregroundStyle(Theme.ink) }
         let soon = Library.dateSoon(thing, today: Today.local)
         if !soon.isEmpty, broken.isEmpty, !quiet { Text(soon).font(.system(.footnote, weight: .semibold)).foregroundStyle(EDCLook.care) }
     }
@@ -219,8 +219,8 @@ struct EDCThingState: View {
     @EnvironmentObject var model: LibraryModel
     @State private var breaking = false
     var body: some View {
-        let broken = Library.brokenWords(thing), listed = model.library.isOnToBuy(thing), tint = AppSection.actions.color
-        Text(broken.isEmpty ? "Used up or broken" : "Broken").font(.system(.headline)).foregroundStyle(tint).padding(.top, 4)
+        let broken = Library.brokenWords(thing), listed = model.library.isOnToBuy(thing), tint = AppSection.home.color
+        Text("Used up or broken").font(.system(.headline)).foregroundStyle(tint).padding(.top, 4)
         VStack(alignment: .leading, spacing: 6) {
             if !broken.isEmpty {
                 Text("\(broken)\(since). No pouch asks for it until it is fixed.").font(.system(.callout)).foregroundStyle(Theme.ink)
@@ -241,8 +241,10 @@ struct EDCThingState: View {
                         .buttonStyle(EDCEven(tint: EDCLook.goFill, filled: true)).focusEffectDisabled().accessibilityIdentifier("edc-fixed")
                 }
             }
-            Text(broken.isEmpty ? "Used up puts it on To buy. Broken takes it out of the check." : "Buy a new one puts it on To buy.")
-                .font(.system(.footnote)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
+            if broken.isEmpty || !listed {
+                Text(broken.isEmpty ? (listed ? "" : "Used up puts it on To buy. ") + "Broken takes it out of the check." : "Buy a new one puts it on To buy.")
+                    .font(.system(.footnote)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
+            }
         }
         .padding(.vertical, 8).edcCard()
         .sheet(isPresented: $breaking) { EDCBrokenScreen(thingId: thing.id).environmentObject(model) }
@@ -260,7 +262,7 @@ struct EDCBrokenScreen: View {
     var body: some View {
         let name = model.library.items.first { $0.id == thingId }?.name ?? ""
         VStack(alignment: .leading, spacing: 10) {
-            EDCEditBar(title: "Broken: \(name)", id: "edc-broken", tint: AppSection.actions.color, cancel: { dismiss() }, save: save)
+            EDCEditBar(title: "Broken: \(name)", id: "edc-broken", tint: AppSection.home.color, cancel: { dismiss() }, save: save)
                 .needsLine($problem, typed: words, id: "edc-broken-problem")
             EDCField(prompt: "What is broken? For example: the zip", text: $words, id: "edc-broken-what").onSubmit(save)
             Text("It stays on the list of its pouches. The check leaves it out until you say it is fixed.")

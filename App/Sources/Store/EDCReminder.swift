@@ -14,7 +14,8 @@ import PackingLibrary
 final class EDCReminder: ObservableObject {
     static let shared = EDCReminder()
     static let onKey = "ams.edc.reminder", timeKey = "ams.edc.reminderTime", daysKey = "ams.edc.reminderDays"
-    static let defaultTime = "20:00", defaultDays = 7
+    /// Not the minute of a trip's own messages (19:00 and 20:00).
+    static let defaultTime = "19:30", defaultDays = 7
     static let dayChoices = [1, 2, 3, 5, 7, 14, 30]
     private static let evenings = 14
 
@@ -38,7 +39,7 @@ final class EDCReminder: ObservableObject {
             let day = addDays(Today.local, n)
             guard let start = Today.date(day), let at = Calendar.current.date(bySettingHour: parts[0], minute: parts[1], second: 0, of: start),
                   at > now else { return nil }
-            let words = library.edcChargeNotice(day: day, at: at, after: days)
+            let words = library.edcChargeNotice(day: day, at: at, after: days, trips: TripMessages.movesOn)
             return words.isEmpty ? nil : Evening(day: day, at: at, words: words)
         }
     }

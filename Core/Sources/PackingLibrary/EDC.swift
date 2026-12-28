@@ -56,7 +56,10 @@ public struct EDCPouch: Equatable, Sendable, Identifiable {
     var back: Set<String> = []
     var backAt: String = ""
     var missing: Set<String> = []
-    /// Left behind on the last round, also once its six hours are over. Read only.
+    /// Not back before the check under way began: put back when that check is taken back.
+    var missingWas: Set<String> = []
+    /// Left behind when he last packed. Only a pack or \u{2298} tap changes it: a later charge tick or Start a new
+    /// check clears `aside`, not this.
     var leftLast: Set<String> = []
 
     /// The name without "EDC " in front, for the small button on Home.
@@ -117,7 +120,7 @@ extension Library {
         return now.timeIntervalSince(last) <= GrabState.resetHours * 3600
     }
 
-    private static func edcMoment(_ iso: String) -> Date? {
+    static func edcMoment(_ iso: String) -> Date? {
         let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         return f.date(from: iso)
     }
@@ -143,13 +146,24 @@ extension Library {
         guard var r = before, r.table == .items, case .object(let b)? = r.json[EDC_KEY], case .object(let a)? = after?.json[EDC_KEY] else { return before }
         func began(_ was: String, _ now: String) -> Bool { was != now && edcMoment(now).map { !edcFresh(was, at: $0) } == true }
         var o = b
-        if began(edcLastTap(b), edcLastTap(a)) { o = edcCleared(o) }
+        if began(edcLastTap(b), edcLastTap(a)) {
+            if o["left"] == nil { o["left"] = .array(leftIds(o).map { .string($0) }) }
+            o = edcCleared(o)
+        }
         if began(b["backAt"]?.stringValue ?? "", a["backAt"]?.stringValue ?? "") { o = backCleared(o) }
         r.json[EDC_KEY] = .object(o)
         return r
     }
 
     // MARK: Reading
+
+    /// Left behind on the last round. A pouch last packed on 0.138 has no such list: there the ticks as they lie.
+    private static func leftIds(_ o: [String: JSONValue]) -> [String] {
+        func ids(_ k: String) -> [String]? { o[k]?.arrayValue?.compactMap(\.stringValue) }
+        if let left = ids("left") { return left }
+        let packed = Set(ids("packed") ?? [])
+        return (ids("aside") ?? []).filter { !packed.contains($0) }
+    }
 
     static func edcPouch(_ it: Item) -> EDCPouch? {
         guard case .object(let o)? = it.extra[EDC_KEY] else { return nil }
@@ -173,9 +187,9 @@ extension Library {
         return EDCPouch(id: it.id, name: it.name, icon: o["icon"]?.stringValue ?? "", colour: o["colour"]?.stringValue ?? "",
                         order: order, contents: ids("contents"), packed: packed, charged: fresh ? Set(ids("charged")) : [],
                         aside: fresh ? Set(ids("aside")).subtracting(packed) : [], tickedAt: ticked, checkedAt: fresh ? checked : "", photos: photos,
-                        // One that was right on 0.138 is known by its `checkedAt`, which lies there still.
-                        lastGo: lastGo.isEmpty ? checked : lastGo, back: edcFresh(backAt) ? Set(ids("back")) : [], backAt: backAt,
-                        missing: Set(ids("missing")), leftLast: Set(ids("aside")).subtracting(ids("packed")))
+                        // One that was right on 0.138 is known by its `checkedAt`, which lies there still: the later one.
+                        lastGo: max(lastGo, checked), back: edcFresh(backAt) ? Set(ids("back")) : [], backAt: backAt,
+                        missing: Set(ids("missing")), missingWas: Set(ids("missingWas")), leftLast: Set(leftIds(o)))
     }
 
     private static func writeEDC(_ p: EDCPouch, on it: inout Item) {
@@ -192,7 +206,12 @@ extension Library {
             o["aside"] = list(p.contents.filter(p.aside.contains)); o["tickedAt"] = .string(p.tickedAt)
             o["checkedAt"] = .string(p.checkedAt)
         }
-        if edcFresh(p.backAt) { o["back"] = list(p.contents.filter(p.back.contains)); o["backAt"] = .string(p.backAt) }
+        // "" = the check was ended by hand: written too, or the other device would go on with it.
+        if edcFresh(p.backAt) || (p.backAt.isEmpty && !(o["backAt"]?.stringValue ?? "").isEmpty) {
+            o["back"] = list(p.contents.filter(p.back.contains)); o["backAt"] = .string(p.backAt)
+        }
+        if !p.missingWas.isEmpty || o["missingWas"] != nil { o["missingWas"] = list(p.contents.filter(p.missingWas.contains)) }
+        if !p.leftLast.isEmpty || o["left"] != nil { o["left"] = list(p.contents.filter(p.leftLast.contains)) }
         if !p.missing.isEmpty || o["missing"] != nil { o["missing"] = list(p.contents.filter(p.missing.contains)) }
         if !p.lastGo.isEmpty { o["lastGo"] = .string(p.lastGo) }
         o["photos"] = .object(Dictionary(uniqueKeysWithValues: p.photos.map { ($0.key.rawValue, .string($0.value)) }))
@@ -404,10 +423,15 @@ extension Library {
             }
             _ = updateThing(id: thingId) { $0.extra[EDC_NOW_KEY] = .string(id) }
             foundAgain(thingId)
-            change(id) { $0.packed.insert(thingId); $0.aside.remove(thingId); if full { $0.charged.insert(thingId) }; $0.tickedAt = nowISO() }
+            change(id) {
+                $0.packed.insert(thingId); $0.aside.remove(thingId); if full { $0.charged.insert(thingId) }; $0.tickedAt = nowISO()
+                $0.leftLast = $0.aside
+                // He packs again: the coming home check before it is over. What is not back stays named.
+                $0.back = []; $0.backAt = ""; $0.missingWas = []
+            }
             countDays(id, [thingId], today: today)      // the last day it was needed here (0.140)
         } else {
-            change(id) { $0.packed.remove(thingId); $0.tickedAt = nowISO() }
+            change(id) { $0.packed.remove(thingId); $0.tickedAt = nowISO(); $0.leftLast = $0.aside }
             leaveNow(thingId, pouch: id)
         }
         settleEDC(id, today: today)
@@ -420,7 +444,7 @@ extension Library {
     /// \u{2298}: left behind, this time only (0.138, his ask). It is not in the pouch then; its charge stays known.
     public mutating func setEDCAside(id: String, thingId: String, _ on: Bool, today: String) {
         guard edcPouch(id: id)?.contents.contains(thingId) == true else { return }
-        change(id) { if on { $0.aside.insert(thingId); $0.packed.remove(thingId) } else { $0.aside.remove(thingId) }; $0.tickedAt = nowISO() }
+        change(id) { if on { $0.aside.insert(thingId); $0.packed.remove(thingId) } else { $0.aside.remove(thingId) }; $0.tickedAt = nowISO(); $0.leftLast = $0.aside }
         if on { leaveNow(thingId, pouch: id) }
         settleEDC(id, today: today)
     }
@@ -460,7 +484,7 @@ extension Library {
         a.aside = a.aside.union(b.aside).subtracting(a.packed)
         a.tickedAt = max(a.tickedAt, b.tickedAt)
         a.photos.merge(b.photos) { mine, _ in mine }
-        a.missing.formUnion(b.missing); a.lastGo = max(a.lastGo, b.lastGo)
+        a.missing.formUnion(b.missing); a.leftLast.formUnion(b.leftLast); a.lastGo = max(a.lastGo, b.lastGo)
         if a.checkedAt.isEmpty || b.checkedAt.isEmpty { a.checkedAt = "" }
         writeEDC(a, on: &kept)
     }

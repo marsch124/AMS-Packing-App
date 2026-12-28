@@ -11,6 +11,8 @@ struct ParagonTaskScreen: View {
     @Environment(\.dismiss) private var dismiss
     @State private var text: String
     @State private var problem = ""
+    /// Written, or being written: a second press of Save sends no second task.
+    @State private var sent = false
     @FocusState private var typing: Bool
 
     init(words: String, saved: @escaping () -> Void) {
@@ -22,13 +24,13 @@ struct ParagonTaskScreen: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Button("Cancel") { dismiss() }
-                    .buttonStyle(BarCancelStyle(tint: EDCLook.charge)).focusEffectDisabled()
+                    .buttonStyle(BarCancelStyle(tint: EDCLook.paragon)).focusEffectDisabled()
                     .keyboardShortcut(.cancelAction).accessibilityIdentifier("paragon-task-cancel")
                 Spacer()
                 Text("Task in PARAGON").font(.system(.headline)).foregroundStyle(Theme.ink)
                 Spacer()
                 Button("Save") { save() }
-                    .buttonStyle(HeaderButtonStyle(tint: EDCLook.chargeFill)).focusEffectDisabled()
+                    .buttonStyle(HeaderButtonStyle(tint: EDCLook.paragonFill)).focusEffectDisabled()
                     .commandS { save() }.accessibilityIdentifier("paragon-task-save")
             }
             .needsLine($problem, typed: text, id: "paragon-task-problem")
@@ -55,6 +57,7 @@ struct ParagonTaskScreen: View {
     }
 
     private func save() {
+        guard !sent else { return }
         guard text.contains(where: { !$0.isWhitespace }) else { problem = "Type the task first."; return }
         let fm = FileManager.default
         let root: URL?
@@ -65,9 +68,10 @@ struct ParagonTaskScreen: View {
             root = PageSender.connected ? fm.containerURL(forSecurityApplicationGroupIdentifier: PageSender.group) : nil
         }
         guard let root else { problem = "Not saved: PARAGON\u{2019}s folder cannot be reached from this app."; return }
+        sent = true
         do {
             try ParagonTask.add(root: root, words: text, now: Date())
             saved(); dismiss()
-        } catch { problem = "Not saved: PARAGON\u{2019}s waiting list could not be written. Try again." }
+        } catch { sent = false; problem = "Not saved: PARAGON\u{2019}s waiting list could not be written. Try again." }
     }
 }

@@ -33,7 +33,7 @@ public struct Library: Equatable, Sendable {
     public var isEmpty: Bool {
         items.isEmpty && memberships.isEmpty && templates.isEmpty && trips.isEmpty
             && actions.isEmpty && kits.isEmpty && phases.isEmpty && shared.isEmpty
-            && photos.isEmpty && meta.keys.allSatisfy(Library.isDeviceNote)
+            && photos.isEmpty && meta.keys.allSatisfy { Library.isDeviceNote($0) || Library.isNotebookNote($0) }
     }
 
     // MARK: - Resolved views

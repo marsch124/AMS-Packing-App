@@ -53,14 +53,42 @@ public enum NotebookFold: String, CaseIterable, Sendable {
     case plain
 }
 
+/// One notebook to print: how it folds, what is on it, and the number it carries.
+public struct NotebookSheet: @unchecked Sendable {
+    /// His own icon with its drawing on the 24-point grid (the app draws its icons, not this package).
+    public struct Icon {
+        public var id: String, name: String, mark: CGPath
+        public init(id: String, name: String, mark: CGPath) { self.id = id; self.name = name; self.mark = mark }
+    }
+    public var fold: NotebookFold
+    /// nil = as printed until 0.138: A4, dots, no number.
+    public var ref: NotebookRef?
+    public var icons: [Icon] = []
+    /// A pouch's things to tick, on part 8.
+    public var list: (title: String, names: [String])?
+    /// Seven small days, on part 1.
+    public var week: NotebookWeek?
+    public init(fold: NotebookFold, ref: NotebookRef? = nil, icons: [Icon] = [], list: (title: String, names: [String])? = nil, week: NotebookWeek? = nil) {
+        self.fold = fold; self.ref = ref; self.list = list; self.week = week
+        self.ref?.week = week != nil; self.ref?.list = list != nil
+        // Only what its code says is on it.
+        self.icons = (ref?.icons ?? []).compactMap { id in icons.first { $0.id == id } }
+    }
+    var size: NotebookSize { ref?.size ?? .a4 }
+}
+
 public enum Notebook {
     public static let sheet = CGSize(width: 841.89, height: 595.28)          // A4 lying
+    /// A part's own measures. A smaller notebook is the same part made smaller; only its words shrink less.
     public static let part = CGSize(width: sheet.width / 4, height: sheet.height / 2)
     static let margin: CGFloat = 16
     // The foot of a part, measured from its middle and its bottom edge.
     static let code: CGFloat = 28
     static let footY: CGFloat = part.height - 46
     static let doorX: [NotebookDoor: CGFloat] = [.handOver: -76, .seedboard: -39, .paragon: 39, .mail: 76]
+    /// His own icons, a row of their own above the four: where each stands, its name to the right of it.
+    static let ownX: [CGFloat] = [-76, 18]
+    static let ownY: CGFloat = footY - 42
     static let modules = 21
     static let codeStart = "AMSPACKING-P"
 
@@ -75,40 +103,75 @@ public enum Notebook {
         }
     }
 
+    // MARK: Paper
+
+    static func scale(_ size: NotebookSize) -> CGFloat { size == .a4 ? 1 : size == .a5 ? 0.5.squareRoot() : 0.5 }
+    /// How many of them one A4 holds.
+    public static func onA4(_ size: NotebookSize) -> Int { size == .a4 ? 1 : size == .a5 ? 2 : 4 }
+
+    /// The paper, and where on it each notebook's top left corner is. `cutA4`: an A4 to cut into 2 or 4;
+    /// else paper of the notebook's own size.
+    public static func paper(_ size: NotebookSize, cutA4: Bool) -> (size: CGSize, places: [CGPoint]) {
+        let k = scale(size), own = CGSize(width: sheet.width * k, height: sheet.height * k)
+        guard cutA4, size != .a4 else { return (own, [.zero]) }
+        if size == .a5 { return (CGSize(width: own.width, height: own.height * 2), [.zero, CGPoint(x: 0, y: own.height)]) }
+        return (sheet, [.zero, CGPoint(x: own.width, y: 0), CGPoint(x: 0, y: own.height), CGPoint(x: own.width, y: own.height)])
+    }
+
     // MARK: Drawing
 
-    /// The sheet as a PDF, ready to print.
-    public static func pdf(_ fold: NotebookFold) -> Data {
+    /// The paper as a PDF, ready to print. `sheets`: as many as `paper` has places, all of one size.
+    public static func pdf(_ sheets: [NotebookSheet], cutA4: Bool = false) -> Data {
         let data = NSMutableData()
-        var box = CGRect(origin: .zero, size: sheet)
+        var box = CGRect(origin: .zero, size: paper(sheets.first?.size ?? .a4, cutA4: cutA4).size)
         guard let consumer = CGDataConsumer(data: data), let ctx = CGContext(consumer: consumer, mediaBox: &box, nil) else { return Data() }
         ctx.beginPDFPage(nil)
-        draw(fold, in: ctx)
+        draw(sheets, cutA4: cutA4, in: ctx)
         ctx.endPDFPage()
         ctx.closePDF()
         return data as Data
     }
 
-    /// Draws the sheet into a context of its size, y up.
-    public static func draw(_ fold: NotebookFold, in ctx: CGContext) {
+    /// Draws the whole paper into a context of its size, y up.
+    public static func draw(_ sheets: [NotebookSheet], cutA4: Bool, in ctx: CGContext) {
+        guard let size = sheets.first?.size else { return }
+        let page = paper(size, cutA4: cutA4), k = scale(size)
+        for (s, at) in zip(sheets, page.places) {
+            ctx.saveGState()
+            ctx.translateBy(x: at.x, y: page.size.height - at.y - sheet.height * k); ctx.scaleBy(x: k, y: k)
+            draw(s, in: ctx)
+            ctx.restoreGState()
+        }
+        guard page.places.count > 1 else { return }
+        // Where to cut the notebooks apart.
+        ctx.setStrokeColor(gray: 0.55, alpha: 1); ctx.setLineWidth(0.5)
+        stroke(ctx, 0, page.size.height / 2, page.size.width, page.size.height / 2)
+        if page.places.count > 2 { stroke(ctx, page.size.width / 2, 0, page.size.width / 2, page.size.height) }
+    }
+
+    /// The sheet as it was until 0.138: A4, dots, no number.
+    public static func draw(_ fold: NotebookFold, in ctx: CGContext) { draw(NotebookSheet(fold: fold), in: ctx) }
+
+    /// One notebook, in the measures of `sheet`, y up.
+    static func draw(_ s: NotebookSheet, in ctx: CGContext) {
         ctx.saveGState()
         ctx.translateBy(x: 0, y: sheet.height); ctx.scaleBy(x: 1, y: -1)          // y down from here
         let w = part.width, h = part.height
         ctx.setStrokeColor(gray: 0.82, alpha: 1); ctx.setLineWidth(0.5)
         ctx.setLineDash(phase: 0, lengths: [2, 4])
         for c in 1..<4 { stroke(ctx, CGFloat(c) * w, 0, CGFloat(c) * w, sheet.height) }
-        if fold == .booklet {
+        if s.fold == .booklet {
             stroke(ctx, 0, h, w, h); stroke(ctx, 3 * w, h, 4 * w, h)
             ctx.setLineDash(phase: 0, lengths: []); ctx.setStrokeColor(gray: 0.55, alpha: 1)       // the one cut
             stroke(ctx, w, h, 3 * w, h)
         } else { stroke(ctx, 0, h, sheet.width, h) }
         ctx.setLineDash(phase: 0, lengths: [])
         for page in 1...8 {
-            let at = place(page, fold)
+            let at = place(page, s.fold)
             ctx.saveGState()
             ctx.translateBy(x: CGFloat(at.col) * w, y: CGFloat(at.row) * h)
             if at.turned { ctx.translateBy(x: w, y: h); ctx.rotate(by: .pi) }
-            drawPart(page, ctx)
+            drawPart(page, s, ctx)
             ctx.restoreGState()
         }
         ctx.restoreGState()
@@ -118,26 +181,98 @@ public enum Notebook {
         ctx.move(to: CGPoint(x: x1, y: y1)); ctx.addLine(to: CGPoint(x: x2, y: y2)); ctx.strokePath()
     }
 
-    private static func drawPart(_ page: Int, _ ctx: CGContext) {
-        let w = part.width, h = part.height, right = w - margin
-        // One line at the top: the number, the heading, the date.
+    /// Words shrink less than the paper, or an A6 could not be read.
+    private static func words(_ size: NotebookSize) -> CGFloat { size == .a4 ? 1 : size == .a5 ? 1.15 : 1.3 }
+    /// Where the part to write on begins and ends.
+    static let top: CGFloat = 56
+    private static func bottom(_ s: NotebookSheet) -> CGFloat { s.icons.isEmpty ? part.height - 74 : ownY - 23 }
+
+    private static func drawPart(_ page: Int, _ s: NotebookSheet, _ ctx: CGContext) {
+        let w = part.width, right = w - margin, f = words(s.size)
+        // One line at the top: the number, the heading, the date. A list or a week has its name there.
+        let named = page == 8 ? s.list?.title : page == 1 ? s.week.map { "Week \($0.number)" } : nil
         ctx.setStrokeColor(gray: 0.68, alpha: 1); ctx.setLineWidth(0.6)
-        text("\(page)", x: margin, y: 37, size: 11, align: 0, ctx)
-        text("Heading", x: margin + 12, y: 37, size: 6, align: 0, ctx)
-        stroke(ctx, margin + 37, 38, right - 58, 38)
-        text("Date", x: right - 54, y: 37, size: 6, align: 0, ctx)
-        stroke(ctx, right - 39, 38, right, 38)
-        // A dot every 5 mm.
-        ctx.setFillColor(gray: 0.7, alpha: 1)
-        let step: CGFloat = 14.17
-        let cols = Int((w - 2 * margin) / step), left = (w - CGFloat(cols) * step) / 2
-        var y: CGFloat = 56
-        while y < h - 74 {
-            for c in 0...cols { ctx.fillEllipse(in: CGRect(x: left + CGFloat(c) * step - 0.45, y: y - 0.45, width: 0.9, height: 0.9)) }
-            y += step
+        text("\(page)", x: margin, y: 37, size: 11 * f, align: 0, ctx)
+        let start = margin + 12 * f, dateLine = right - 39, dateWord = dateLine - 15 * f
+        if let named {
+            text(named, x: start, y: 37, size: 8 * f, align: 0, fit: (page == 1 ? right : dateWord - 4) - start, ctx)
+        } else {
+            text("Heading", x: start, y: 37, size: 6 * f, align: 0, ctx)
+            stroke(ctx, start + 25 * f, 38, dateWord - 4, 38)
         }
-        // The foot: the small square code between the four icons.
-        if let m = matrix("\(codeStart)\(page)") {
+        if page != 1 || s.week == nil {
+            text("Date", x: dateWord, y: 37, size: 6 * f, align: 0, ctx)
+            stroke(ctx, dateLine, 38, right, 38)
+        }
+        if let r = s.ref { text("Notebook \(r.number) \u{00B7} \(day(r.start))", x: margin, y: 48, size: 5 * f, align: 0, ctx) }
+        let end = bottom(s)
+        if page == 1, let week = s.week { drawWeek(week, to: end, f, ctx) }
+        else {
+            var from = top
+            if page == 8, let list = s.list { from = drawList(list.names, to: end, f, ctx) }
+            drawPattern(s.ref?.pattern ?? .dots, from: from, to: end, step: 14.17 / scale(s.size), ctx)
+        }
+        drawFoot(page, s, f, ctx)
+    }
+
+    /// Dots and squares every 5 mm on every size of paper, lines every 6 mm (5 on A6).
+    private static func drawPattern(_ p: NotebookPattern, from: CGFloat, to end: CGFloat, step: CGFloat, _ ctx: CGContext) {
+        let w = part.width, cols = Int((w - 2 * margin) / step), left = (w - CGFloat(cols) * step) / 2, wide = CGFloat(cols) * step
+        let k = 14.17 / step                                       // a dot and a line as fine on small paper
+        ctx.setFillColor(gray: 0.7, alpha: 1); ctx.setStrokeColor(gray: 0.82, alpha: 1); ctx.setLineWidth(0.5 / k)
+        var ys: [CGFloat] = []
+        let gap = p == .lines && step < 28 ? step * 1.2 : step
+        var y = p == .lines ? from + gap : from
+        while y <= end { ys.append(y); y += gap }
+        switch p {
+        case .dots:
+            let r = 0.45 / k
+            for y in ys { for c in 0...cols { ctx.fillEllipse(in: CGRect(x: left + CGFloat(c) * step - r, y: y - r, width: 2 * r, height: 2 * r)) } }
+        case .lines: for y in ys { stroke(ctx, left, y, left + wide, y) }
+        case .squares:
+            guard let last = ys.last, ys.count > 1 else { return }
+            for y in ys { stroke(ctx, left, y, left + wide, y) }
+            for c in 0...cols { stroke(ctx, left + CGFloat(c) * step, from, left + CGFloat(c) * step, last) }
+        }
+    }
+
+    private static func drawWeek(_ week: NotebookWeek, to end: CGFloat, _ f: CGFloat, _ ctx: CGContext) {
+        let h = (end - top + 4) / 7
+        ctx.setStrokeColor(gray: 0.75, alpha: 1); ctx.setLineWidth(0.6)
+        for (n, d) in week.days.enumerated() {
+            let y = top - 4 + CGFloat(n) * h
+            text(d, x: margin, y: y + 7 * f, size: 6 * f, align: 0, ctx)
+            stroke(ctx, margin, y + h, part.width - margin, y + h)
+        }
+    }
+
+    // A list's rows: how high, and how many fit in two columns.
+    private static func listRow(_ f: CGFloat) -> CGFloat { 11.5 * f }
+    /// How many of a pouch's things fit on part 8. The app says so when some do not.
+    public static func listHolds(_ size: NotebookSize, icons: Int) -> Int {
+        let end = icons == 0 ? part.height - 74 : ownY - 23
+        return Int((end - top + 4) / listRow(words(size))) * 2
+    }
+
+    /// Returns where the free part below begins.
+    private static func drawList(_ names: [String], to end: CGFloat, _ f: CGFloat, _ ctx: CGContext) -> CGFloat {
+        let row = listRow(f), rows = Int((end - top + 4) / row), two = names.count > rows
+        let shown = names.count > rows * 2 ? Array(names.prefix(rows * 2 - 1)) + ["and \(names.count - rows * 2 + 1) more"] : names
+        let each = two ? (shown.count + 1) / 2 : shown.count, width = (part.width - 2 * margin) / (two ? 2 : 1), box = 5.5 * f
+        ctx.setStrokeColor(gray: 0.6, alpha: 1); ctx.setLineWidth(0.6)
+        for (n, name) in shown.enumerated() {
+            let x = margin + CGFloat(n / each) * width, y = top - 4 + CGFloat(n % each) * row
+            let more = names.count > rows * 2 && n == shown.count - 1
+            if !more { ctx.stroke(CGRect(x: x, y: y + 2.5 * f, width: box, height: box)) }
+            text(name, x: x + box + 4 * f, y: y + 7.5 * f, size: 6.5 * f, align: 0, fit: width - box - 8 * f, ctx)
+        }
+        return top + CGFloat(each) * row + 6
+    }
+
+    private static func drawFoot(_ page: Int, _ s: NotebookSheet, _ f: CGFloat, _ ctx: CGContext) {
+        let w = part.width
+        // The small square code between the four icons.
+        if let m = matrix(s.ref?.code(page: page) ?? "\(codeStart)\(page)") {
             let k = code / CGFloat(modules), x0 = w / 2 - code / 2, y0 = footY - code / 2
             ctx.setFillColor(gray: 0.3, alpha: 1); ctx.setShouldAntialias(false)
             for r in 0..<modules { for c in 0..<modules where m[r][c] {
@@ -146,21 +281,46 @@ public enum Notebook {
             ctx.fillPath(); ctx.setShouldAntialias(true)
         }
         ctx.setStrokeColor(gray: 0.5, alpha: 1)
-        for door in NotebookDoor.allCases {
-            let x = w / 2 + doorX[door]!, s: CGFloat = 17.0 / 24
+        func mark(_ path: CGPath, _ x: CGFloat, _ y: CGFloat) {
+            let s: CGFloat = 17.0 / 24
             ctx.saveGState()
-            ctx.translateBy(x: x - 12 * s, y: footY - 12 * s); ctx.scaleBy(x: s, y: s)
+            ctx.translateBy(x: x - 12 * s, y: y - 12 * s); ctx.scaleBy(x: s, y: s)
             ctx.setLineWidth(1.5); ctx.setLineCap(.round); ctx.setLineJoin(.round)
-            ctx.addPath(door.mark); ctx.strokePath()
+            ctx.addPath(path); ctx.strokePath()
             ctx.restoreGState()
-            text(door.title, x: x, y: footY + 27, size: 5.5, align: 0.5, ctx)
+        }
+        for door in NotebookDoor.allCases {
+            mark(door.mark, w / 2 + doorX[door]!, footY)
+            text(door.title, x: w / 2 + doorX[door]!, y: footY + 27, size: 5.5 * min(f, 1.08), align: 0.5, ctx)
+        }
+        for (n, own) in s.icons.enumerated() {
+            mark(own.mark, w / 2 + ownX[n], ownY)
+            text(own.name, x: w / 2 + ownX[n] + 23, y: ownY + 2 * f, size: 5.5 * f, align: 0, fit: 46, ctx)
         }
     }
 
+    /// "28 Dec 2026"
+    public static func day(_ ymd: String) -> String {
+        let p = ymd.split(separator: "-").compactMap { Int($0) }
+        guard p.count == 3, (1...12).contains(p[1]) else { return ymd }
+        return "\(p[2]) \(["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][p[1] - 1]) \(p[0])"
+    }
+
     /// `align`: 0 = starts at x, 0.5 = middle, 1 = ends there. `y` is the baseline.
-    private static func text(_ s: String, x: CGFloat, y: CGFloat, size: CGFloat, align: CGFloat, _ ctx: CGContext) {
-        let font = CTFontCreateWithName("Helvetica" as CFString, size, nil)
-        let attrs = [kCTFontAttributeName: font, kCTForegroundColorAttributeName: CGColor(gray: 0.55, alpha: 1)] as CFDictionary
+    /// `fit`: no wider than this — smaller first, down to 70 %, then cut with "…".
+    private static func text(_ s: String, x: CGFloat, y: CGFloat, size: CGFloat, align: CGFloat, fit: CGFloat? = nil,
+                             font name: String = "Helvetica", ink: CGFloat = 0.55, _ ctx: CGContext) {
+        if let fit, fit > 0 {
+            let wide = measure(s, size)
+            if wide > fit {
+                let small = max(size * 0.7, size * fit / wide)
+                var short = s
+                while short.count > 1, measure(short == s ? s : short + "\u{2026}", small) > fit * 1.001 { short.removeLast() }
+                return text(short == s ? s : short + "\u{2026}", x: x, y: y, size: small, align: align, ctx)
+            }
+        }
+        let font = CTFontCreateWithName(name as CFString, size, nil)
+        let attrs = [kCTFontAttributeName: font, kCTForegroundColorAttributeName: CGColor(gray: ink, alpha: 1)] as CFDictionary
         guard let a = CFAttributedStringCreate(nil, s as CFString, attrs) else { return }
         let line = CTLineCreateWithAttributedString(a)
         let width = CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil))
@@ -171,27 +331,55 @@ public enum Notebook {
         ctx.restoreGState()
     }
 
+    private static func measure(_ s: String, _ size: CGFloat) -> CGFloat {
+        let attrs = [kCTFontAttributeName: CTFontCreateWithName("Helvetica" as CFString, size, nil)] as CFDictionary
+        guard let a = CFAttributedStringCreate(nil, s as CFString, attrs) else { return 0 }
+        return CGFloat(CTLineGetTypographicBounds(CTLineCreateWithAttributedString(a), nil, nil, nil))
+    }
+
+    private final class Matrix: NSObject { let m: [[Bool]]; init(_ m: [[Bool]]) { self.m = m } }
+    /// The page is drawn again at each change; its codes are the same.
+    private static let made: NSCache<NSString, Matrix> = { let c = NSCache<NSString, Matrix>(); c.countLimit = 200; return c }()
+    private static let maker = CIContext(options: [.useSoftwareRenderer: true])
+
     /// The square code as dark and light modules (21 × 21), without its white edge.
     static func matrix(_ says: String) -> [[Bool]]? {
+        if let have = made.object(forKey: says as NSString) { return have.m }
+        let m = make(says)
+        if let m { made.setObject(Matrix(m), forKey: says as NSString) }
+        return m
+    }
+
+    private static func make(_ says: String) -> [[Bool]]? {
         guard let f = CIFilter(name: "CIQRCodeGenerator") else { return nil }
         f.setValue(Data(says.utf8), forKey: "inputMessage"); f.setValue("M", forKey: "inputCorrectionLevel")
-        guard let out = f.outputImage, let cg = CIContext(options: [.useSoftwareRenderer: true]).createCGImage(out, from: out.extent),
+        guard let out = f.outputImage, let cg = maker.createCGImage(out, from: out.extent),
               let g = Grey(cg), g.w == g.h, g.w >= modules, (g.w - modules) % 2 == 0 else { return nil }
         let e = (g.w - modules) / 2
         guard g.at(e, e) < 0.5, g.at(e + modules - 1, e) < 0.5 else { return nil }
         return (0..<modules).map { r in (0..<modules).map { c in g.at(e + c, e + r) < 0.5 } }
     }
 
-    /// A sheet as if scanned, page 1 circled for PARAGON — for the app's own screen tests.
-    public static func sampleScan() -> CGImage? {
+    /// A sheet as if scanned, page 1 written on and circled for PARAGON, page 2 for his first own icon — for the app's own screen tests.
+    public static func sampleScan(_ s: NotebookSheet = NotebookSheet(fold: .plain)) -> CGImage? {
         let k: CGFloat = 3.6
         guard let ctx = CGContext(data: nil, width: Int(sheet.width * k), height: Int(sheet.height * k), bitsPerComponent: 8, bytesPerRow: 0,
                                   space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
         ctx.setFillColor(gray: 1, alpha: 1); ctx.fill(CGRect(x: 0, y: 0, width: ctx.width, height: ctx.height))
         ctx.scaleBy(x: k, y: k)
-        draw(.plain, in: ctx)
+        draw(s, in: ctx)
+        ctx.translateBy(x: 0, y: sheet.height); ctx.scaleBy(x: 1, y: -1)
         ctx.setStrokeColor(red: 0.1, green: 0.2, blue: 0.6, alpha: 1); ctx.setLineWidth(1.3)
-        ctx.strokeEllipse(in: CGRect(x: part.width / 2 + doorX[.paragon]! - 16, y: sheet.height - footY - 16, width: 32, height: 32))
+        func ring(_ page: Int, _ x: CGFloat, _ y: CGFloat) {
+            let at = place(page, s.fold)
+            var p = CGPoint(x: part.width / 2 + x, y: y)
+            if at.turned { p = CGPoint(x: part.width - p.x, y: part.height - p.y) }
+            ctx.strokeEllipse(in: CGRect(x: CGFloat(at.col) * part.width + p.x - 16, y: CGFloat(at.row) * part.height + p.y - 16, width: 32, height: 32))
+        }
+        ring(1, doorX[.paragon]!, footY)
+        if !s.icons.isEmpty { ring(2, ownX[0], ownY) }
+        let at = place(1, s.fold)
+        text("Buy lamp oil", x: CGFloat(at.col) * part.width + 40, y: CGFloat(at.row) * part.height + 110, size: 17, align: 0, font: "Noteworthy-Light", ink: 0.2, ctx)
         return ctx.makeImage()
     }
 
@@ -200,22 +388,32 @@ public enum Notebook {
     public struct Read: Sendable {
         public var page: Int
         public var circled: [NotebookDoor]
+        /// The notebook it is from; nil on a sheet printed until 0.138.
+        public var ref: NotebookRef?
+        /// The ids of his own icons circled on it.
+        public var own: [String]
         /// The part alone, upright.
         public var image: CGImage
+        /// How many parts of this size the whole picture has room for.
+        public var room: Double
     }
 
     /// Every part of the notebook in a scan — one part or the whole sheet, any way up — by its square
     /// code, with the icons circled on it. Slow: off the main thread.
     public static func read(_ scan: CGImage) -> [Read] {
         guard let grey = Grey(scan) else { return [] }
-        var out: [Read] = [], seen = Set<Int>()
+        var out: [Read] = [], seen = Set<String>()
         for code in codes(scan) {
-            guard code.says.hasPrefix(codeStart), let page = Int(code.says.dropFirst(codeStart.count)), (1...8).contains(page),
-                  !seen.contains(page), let t = upright(code.corners, grey), let picture = crop(scan, t) else { continue }
-            seen.insert(page)
-            out.append(Read(page: page, circled: NotebookDoor.allCases.filter { circled($0, t, grey) }, image: picture))
+            let new = NotebookRef.read(code.says)
+            let old = code.says.hasPrefix(codeStart) ? Int(code.says.dropFirst(codeStart.count)) : nil
+            guard let page = new?.page ?? old, (1...8).contains(page), !seen.contains("\(new?.ref.id ?? "") \(page)"),
+                  let t = upright(code.corners, grey), let picture = crop(scan, t) else { continue }
+            seen.insert("\(new?.ref.id ?? "") \(page)")
+            let own = (new?.ref.icons ?? []).enumerated().filter { n, _ in circled(ownX[n], ownY, t, grey) }.map(\.element)
+            out.append(Read(page: page, circled: NotebookDoor.allCases.filter { circled(doorX[$0]!, footY, t, grey) }, ref: new?.ref, own: own, image: picture,
+                            room: Double(scan.width * scan.height) / Double(part.width * part.height * abs(t.a * t.d - t.b * t.c))))
         }
-        return out.sorted { $0.page < $1.page }
+        return out.sorted { ($0.ref?.number ?? 0, $0.ref?.id ?? "", $0.page) < ($1.ref?.number ?? 0, $1.ref?.id ?? "", $1.page) }
     }
 
     /// Every square code in the picture with its corners in pixels, y down. Two readers, for they miss
@@ -280,8 +478,8 @@ public enum Notebook {
 
     /// Is there a pen line most of the way round the icon? The band looked at is empty paper on a
     /// clean print; its middle brightness is the paper's own.
-    private static func circled(_ door: NotebookDoor, _ t: CGAffineTransform, _ g: Grey) -> Bool {
-        let c = CGPoint(x: part.width / 2 + doorX[door]!, y: footY)
+    private static func circled(_ x: CGFloat, _ y: CGFloat, _ t: CGAffineTransform, _ g: Grey) -> Bool {
+        let c = CGPoint(x: part.width / 2 + x, y: y)
         let sectors = 24, inner: CGFloat = 12, outer: CGFloat = 21
         var all: [CGFloat] = [], by: [[CGFloat]] = []
         for s in 0..<sectors {
@@ -311,6 +509,43 @@ public enum Notebook {
         ctx.translateBy(x: 0, y: CGFloat(scan.height)); ctx.scaleBy(x: 1, y: -1)
         ctx.draw(scan, in: CGRect(x: 0, y: 0, width: scan.width, height: scan.height))
         return ctx.makeImage()
+    }
+}
+
+extension Notebook {
+    /// The languages this device reads, of the two he writes: English and Swedish.
+    public static func languages() -> [String] {
+        let can = (try? VNRecognizeTextRequest().supportedRecognitionLanguages()) ?? []
+        return ["en-US", "sv-SE"].filter(can.contains)
+    }
+
+    /// What is written on a page (`page`: the part alone, upright), read on this device only. nil = it could
+    /// not be read now; "" = nothing found. `number`: which part it is. Slow: off the main thread.
+    public static func handwriting(_ page: CGImage, number: Int, ref: NotebookRef?) -> String? {
+        let f = words(ref?.size ?? .a4)
+        // The printed words are covered first, or "Heading" and "Mail" would be found on every page.
+        let w = page.width, h = page.height, k = CGFloat(w) / part.width
+        guard w > 0, h > 0, let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                                                bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
+        ctx.draw(page, in: CGRect(x: 0, y: 0, width: w, height: h))
+        ctx.translateBy(x: 0, y: CGFloat(h)); ctx.scaleBy(x: k, y: -k)
+        ctx.setFillColor(gray: 0.96, alpha: 1)
+        let foot = ref?.icons.isEmpty == false ? ownY - 14 : footY - 20
+        ctx.fill(CGRect(x: 0, y: foot, width: part.width, height: part.height - foot))
+        let named = (number == 1 && ref?.week == true) || (number == 8 && ref?.list == true)       // a printed name in place of the heading
+        ctx.fill(CGRect(x: margin - 1, y: 37 - 8.5 * f, width: named ? part.width - 2 * margin - 40 - 17 * f : 37 * f, height: 10.5 * f))
+        if number == 1, ref?.week == true {
+            let end = ref?.icons.isEmpty == false ? ownY - 23 : part.height - 74, h = (end - top + 4) / 7
+            for n in 0..<7 { ctx.fill(CGRect(x: margin - 1, y: top - 3.5 + CGFloat(n) * h, width: 35 * f, height: 8.5 * f)) }
+        }
+        ctx.fill(CGRect(x: part.width - margin - 40 - 15 * f, y: 37 - 5 * f, width: 15 * f, height: 7 * f))
+        if ref != nil { ctx.fill(CGRect(x: margin - 1, y: 48 - 4.2 * f, width: 72 * f, height: 5.6 * f)) }
+        guard let clean = ctx.makeImage() else { return nil }
+        let ask = VNRecognizeTextRequest()
+        ask.recognitionLevel = .accurate; ask.usesLanguageCorrection = true
+        ask.recognitionLanguages = languages()
+        do { try VNImageRequestHandler(cgImage: clean, options: [:]).perform([ask]) } catch { return nil }
+        return (ask.results ?? []).compactMap { $0.topCandidates(1).first?.string }.filter { $0.count > 1 }.joined(separator: "\n")
     }
 }
 

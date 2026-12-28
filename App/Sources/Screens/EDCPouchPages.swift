@@ -112,6 +112,9 @@ struct EDCPouchCard: View {
         HStack(spacing: 8) {
             Text(what).font(.system(.callout)).foregroundStyle(Theme.ink).frame(width: 58, alignment: .leading)
             EDCField(prompt: prompt, text: $facts[n], id: id)
+                #if os(iOS)
+                .keyboardType(n == 2 || n == 3 ? .decimalPad : .default)
+                #endif
         }
     }
 

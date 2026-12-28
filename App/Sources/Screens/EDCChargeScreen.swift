@@ -348,7 +348,7 @@ struct EDCReminderPart: View {
                     .font(.system(.footnote, weight: .semibold)).foregroundStyle(EDCLook.charge).fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("edc-reminder-next")
             }
-            Text("On this iPhone, every evening on which a battery was not ticked charged for that long, or never was. It stops once you tick it.")
+            Text("On this iPhone, every evening on which a battery was not ticked charged for that long, or never was. It stops once you tick it. Open the app at least every two weeks, or the reminders stop.")
                 .font(.system(.footnote)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
             if blocked || evening.failed {
                 Text(blocked ? "This iPhone does not allow the app to remind you. Allow it in the iPhone\u{2019}s Settings, under Notifications."
@@ -364,8 +364,14 @@ struct EDCReminderPart: View {
 
     private static func words(_ n: Int) -> String { n == 1 ? "1 day" : "\(n) days" }
     private func lookUp() async {
-        let now = await PackingReminders.shared.permission()
-        blocked = on && now != .allowed
+        var now = await PackingReminders.shared.permission()
+        // On, yet never asked: an iPhone set up from a backup.
+        if on, now == .notAskedYet {
+            _ = await PackingReminders.shared.askToShow()
+            now = await PackingReminders.shared.permission()
+            evening.reschedule(model.library)
+        }
+        blocked = on && now == .refused
     }
 }
 #endif

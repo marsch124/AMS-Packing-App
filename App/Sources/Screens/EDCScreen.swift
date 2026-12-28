@@ -265,7 +265,7 @@ struct EDCScreen: View {
             .accessibilityIdentifier("edc-more")
         }
         if !said.isEmpty {
-            Text(said).font(.system(.footnote, weight: .semibold)).foregroundStyle(EDCLook.go).accessibilityIdentifier("edc-task-sent")
+            Text(said).font(.system(.footnote, weight: .semibold)).foregroundStyle(EDCLook.paragon).accessibilityIdentifier("edc-task-sent")
         }
     }
 
@@ -976,9 +976,9 @@ struct EDCThingScreen: View {
             if noInventory {
                 Text("AMS Inventory is not on this device.").font(.system(.footnote, weight: .semibold)).foregroundStyle(EDCLook.care).padding(.bottom, 6)
             }
-            door("New task in PARAGON", EDCMark.paragon, EDCLook.charge, "edc-thing-task") { said = ""; task = true }
+            door("New task in PARAGON", EDCMark.paragon, EDCLook.paragon, "edc-thing-task") { said = ""; task = true }
             if !said.isEmpty {
-                Text(said).font(.system(.footnote, weight: .semibold)).foregroundStyle(EDCLook.go).padding(.bottom, 6)
+                Text(said).font(.system(.footnote, weight: .semibold)).foregroundStyle(EDCLook.paragon).padding(.bottom, 6)
                     .accessibilityIdentifier("edc-task-sent")
             }
         }
