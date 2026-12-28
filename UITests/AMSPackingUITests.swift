@@ -127,7 +127,7 @@ final class AMSPackingUITests: XCTestCase {
         shot("edc-scan")
     }
 
-    /// The notebook's shelf (0.141): an own icon is made, a notebook printed (no printer in a test), a scanned
+    /// The notebook's shelf (0.139): an own icon is made, a notebook printed (no printer in a test), a scanned
     /// page kept, found by its handwriting, looked at and removed.
     func testNotebookShelf() {
         let app = launch("-uiTestingEDC")
@@ -156,6 +156,9 @@ final class AMSPackingUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["notebook-said"].waitForExistence(timeout: 5)); shot("nb-printed")
         tap("notebook-scan")
         XCTAssertTrue(app.descendants(matching: .any)["scan-shelf-0-kept"].waitForExistence(timeout: 40), "the page is not on the shelf"); shot("nb-scan")
+        // Held until everything circled is on its way.
+        XCTAssertTrue(app.descendants(matching: .any)["scan-busy"].waitForNonExistence(timeout: 20), "still sending")
+        XCTAssertFalse(app.descendants(matching: .any)["scan-missed"].exists, "all 8 pages were read")
         tap("scan-done"); tap("notebook-shelf")
         XCTAssertTrue(app.buttons["shelf-page-7"].waitForExistence(timeout: 10), "not all 8 pages are on the shelf"); shot("nb-shelf")
         let find = app.textFields["shelf-search"]

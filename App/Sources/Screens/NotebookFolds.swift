@@ -1,7 +1,7 @@
 import SwiftUI
 import PackingLibrary
 
-/// How to fold the notebook (0.141), one drawn picture a step.
+/// How to fold the notebook (0.139), one drawn picture a step.
 enum NotebookFolds {
     /// A sheet with its corner folding over.
     static let mark = "M5 4.5h14v10l-5 5H5Z M14 19.5v-5h5 M9.7 4.5v15 M14.3 4.5v6"

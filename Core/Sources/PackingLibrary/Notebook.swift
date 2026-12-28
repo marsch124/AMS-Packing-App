@@ -61,7 +61,7 @@ public struct NotebookSheet: @unchecked Sendable {
         public init(id: String, name: String, mark: CGPath) { self.id = id; self.name = name; self.mark = mark }
     }
     public var fold: NotebookFold
-    /// nil = as printed until 0.140: A4, dots, no number.
+    /// nil = as printed until 0.138: A4, dots, no number.
     public var ref: NotebookRef?
     public var icons: [Icon] = []
     /// A pouch's things to tick, on part 8.
@@ -149,7 +149,7 @@ public enum Notebook {
         if page.places.count > 2 { stroke(ctx, page.size.width / 2, 0, page.size.width / 2, page.size.height) }
     }
 
-    /// The sheet as it was until 0.140: A4, dots, no number.
+    /// The sheet as it was until 0.138: A4, dots, no number.
     public static func draw(_ fold: NotebookFold, in ctx: CGContext) { draw(NotebookSheet(fold: fold), in: ctx) }
 
     /// One notebook, in the measures of `sheet`, y up.
@@ -388,12 +388,14 @@ public enum Notebook {
     public struct Read: Sendable {
         public var page: Int
         public var circled: [NotebookDoor]
-        /// The notebook it is from; nil on a sheet printed until 0.140.
+        /// The notebook it is from; nil on a sheet printed until 0.138.
         public var ref: NotebookRef?
         /// The ids of his own icons circled on it.
         public var own: [String]
         /// The part alone, upright.
         public var image: CGImage
+        /// How many parts of this size the whole picture has room for.
+        public var room: Double
     }
 
     /// Every part of the notebook in a scan — one part or the whole sheet, any way up — by its square
@@ -408,7 +410,8 @@ public enum Notebook {
                   let t = upright(code.corners, grey), let picture = crop(scan, t) else { continue }
             seen.insert("\(new?.ref.id ?? "") \(page)")
             let own = (new?.ref.icons ?? []).enumerated().filter { n, _ in circled(ownX[n], ownY, t, grey) }.map(\.element)
-            out.append(Read(page: page, circled: NotebookDoor.allCases.filter { circled(doorX[$0]!, footY, t, grey) }, ref: new?.ref, own: own, image: picture))
+            out.append(Read(page: page, circled: NotebookDoor.allCases.filter { circled(doorX[$0]!, footY, t, grey) }, ref: new?.ref, own: own, image: picture,
+                            room: Double(scan.width * scan.height) / Double(part.width * part.height * abs(t.a * t.d - t.b * t.c))))
         }
         return out.sorted { ($0.ref?.number ?? 0, $0.ref?.id ?? "", $0.page) < ($1.ref?.number ?? 0, $1.ref?.id ?? "", $1.page) }
     }

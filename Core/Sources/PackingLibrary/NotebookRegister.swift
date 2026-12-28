@@ -1,7 +1,7 @@
 import Foundation
 import PackingCore
 
-// The printed notebooks (0.141): each has its running number and start date, and his own icons to circle.
+// The printed notebooks (0.139): each has its running number and start date, and his own icons to circle.
 // Both live in the library's notes (`meta`), so they sync and an older version keeps them unread. ONE note
 // per notebook: two devices that print at once never write over each other.
 

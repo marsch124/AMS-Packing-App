@@ -1,7 +1,7 @@
 import SwiftUI
 import PackingLibrary
 
-/// His own icons at the foot of a page (0.141): a name and a drawing, two at most. Circled, one keeps the
+/// His own icons at the foot of a page (0.139): a name and a drawing, two at most. Circled, one keeps the
 /// page on the shelf in a folder of its name.
 struct NotebookIconsScreen: View {
     @EnvironmentObject var model: LibraryModel

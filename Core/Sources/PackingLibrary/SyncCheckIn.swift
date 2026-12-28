@@ -67,7 +67,7 @@ extension Library {
     public func keepingDeviceNotes(of other: Library) -> Library {
         var lib = self
         for (key, value) in other.meta where Library.isDeviceNote(key) { lib.meta[key] = value }
-        // The notebooks printed so far (0.141): an older file must not take a number back that is on paper.
+        // The notebooks printed so far (0.139): an older file must not take a number back that is on paper.
         for (key, value) in other.meta where Library.isNotebookNote(key) && lib.meta[key] == nil { lib.meta[key] = value }
         return lib
     }

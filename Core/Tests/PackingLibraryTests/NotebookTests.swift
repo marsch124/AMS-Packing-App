@@ -5,7 +5,7 @@ import ImageIO
 @testable import PackingCore
 @testable import PackingLibrary
 
-/// The notebook of 0.141: numbers, sizes, patterns, own icons, the shelf. Invented data only — this repository is public.
+/// The notebook of 0.139: numbers, sizes, patterns, own icons, the shelf. Invented data only — this repository is public.
 final class NotebookTests: XCTestCase {
     let today = "2026-12-28"
     private var star: CGPath { let p = CGMutablePath(); p.addLines(between: [(12, 4), (17, 20), (4, 10), (20, 10), (7, 20)].map { CGPoint(x: $0.0, y: $0.1) }); p.closeSubpath(); return p }
@@ -37,7 +37,7 @@ final class NotebookTests: XCTestCase {
         } }
     }
 
-    /// A sheet from before 0.141 still reads as it did: no number, no own icons, its circle found.
+    /// A sheet from before 0.139 still reads as it did: no number, no own icons, its circle found.
     func testAnOldSheetStillReads() throws {
         let scan = try XCTUnwrap(photo([NotebookSheet(fold: .booklet)], cutA4: false, k: 3.6, turn: 0.03) { $0(6, Notebook.doorX[.handOver]!, Notebook.footY) })
         let read = Notebook.read(scan)
@@ -119,12 +119,57 @@ final class NotebookTests: XCTestCase {
         XCTAssertEqual(try shelf.pages().map(\.id), [b.id, old.id])
         try Data([9]).write(to: shelf.picture("LONELY"))
         XCTAssertEqual(try shelf.pages().count, 3)
+        // Renamed: found by the name it has now, and by the one it was kept under.
+        XCTAssertEqual(NotebookShelf.find("cooking", in: all, names: ["A1": "Cooking"]).count, 2)
+        XCTAssertEqual(NotebookShelf.find("recipes", in: all, names: ["A1": "Cooking"]).count, 2)
+    }
+
+    /// A damaged note: the page has its own title, and the note is put aside, not written over.
+    func testADamagedNoteIsPutAside() throws {
+        let shelf = NotebookShelf(folder: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString))
+        defer { try? FileManager.default.removeItem(at: shelf.folder) }
+        let p = try shelf.add(jpeg: Data([1]), page: 3, ref: nil, at: Date(timeIntervalSince1970: 1_798_000_000))
+        XCTAssertFalse(try shelf.pages()[0].lost)
+        try Data("half a no".utf8).write(to: shelf.folder.appendingPathComponent("\(p.id).json"))
+        try shelf.setWords(p.id, "lamp")
+        let now = try shelf.pages()[0]
+        XCTAssertTrue(now.lost, "it reads as an old page"); XCTAssertEqual(now.words, "lamp"); XCTAssertTrue(NotebookShelf.byNotebook([now])[0].lost)
+        func files() throws -> [URL] { try FileManager.default.contentsOfDirectory(at: shelf.folder, includingPropertiesForKeys: nil) }
+        let old = try XCTUnwrap(files().first { $0.lastPathComponent.contains("damaged") })
+        XCTAssertEqual(try String(contentsOf: old, encoding: .utf8), "half a no")
+        try shelf.remove(p.id); XCTAssertEqual(try files(), [])
+    }
+
+    func testPagesNotReadAreSaid() {
+        func page(_ id: String, _ words: String?) -> ShelfPage { ShelfPage(id: id, page: 1, at: .distantPast, ref: nil, folders: [:], words: words) }
+        XCTAssertNil(NotebookShelf.notRead([page("a", "")], failed: ["a"]))
+        XCTAssertEqual(NotebookShelf.notRead([page("a", nil), page("b", nil), page("c", "x")], failed: []), "2 pages are not read yet.")
+        XCTAssertEqual(NotebookShelf.notRead([page("a", nil), page("b", nil)], failed: ["b"]),
+                       "1 page is not read yet. 1 page could not be read; it is tried again when the shelf opens.")
+    }
+
+    /// Pictures without a page, files that do not open, and the pages missing from a whole sheet.
+    func testAScanSaysWhatIsMissing() {
+        let ref = NotebookRef(id: "K7QX", number: 12, start: today, size: .a4, pattern: .dots, icons: [])
+        var r = ScanReport()
+        r.add([(ref, 1)]); r.add([(ref, 2), (ref, 3)]); XCTAssertEqual(r.words, [], "an open booklet is no whole sheet")
+        r.add([1, 2, 4, 5, 8].map { (ref, $0) }); XCTAssertEqual(r.words, ["Notebook 12: pages 6 and 7 could not be read."])
+        r.add([(ref, 6), (ref, 7)]); XCTAssertEqual(r.words, [], "scanned again in the same scan")
+        r.add([]); r.couldNotOpen("beach.heic")
+        XCTAssertEqual(r.words, ["1 picture could not be opened: beach.heic.", "1 of 5 pictures had no page that could be read."])
+        var one = ScanReport(); one.add([(nil, 4)], room: 8)
+        XCTAssertEqual(one.words, ["The whole sheet: pages 1, 2, 3, 5, 6, 7 and 8 could not be read."])
+    }
+
+    func testAPageIsCalledByItsNotebook() {
+        XCTAssertEqual(Notebook.pageName(number: 12, page: 3, stamp: "28 Dec 2026 18.20"), "Notebook 12 page 3, 28 Dec 2026 18.20")
+        XCTAssertEqual(Notebook.pageName(number: nil, page: 3, stamp: "28 Dec 2026 18.20"), "Notebook page 3, 28 Dec 2026 18.20")
     }
 
     func testHandwritingIsRead() throws {
         let s = sheet(.plain, .a4, .lines)
         let page = try XCTUnwrap(Notebook.read(try XCTUnwrap(Notebook.sampleScan(NotebookSheet(fold: .plain, ref: s.ref, icons: s.icons, week: s.week)))).first)
-        XCTAssertEqual(page.page, 1)
+        XCTAssertEqual(page.page, 1); XCTAssertEqual(page.room, 8, accuracy: 1, "a whole sheet has room for 8 parts")
         let words = try XCTUnwrap(Notebook.handwriting(page.image, number: 1, ref: page.ref))
         XCTAssertTrue(words.lowercased().contains("lamp"), words)
         for printed in ["Week", "Thu", "Dec", "Heading", "Mail", "PARAGON", "Notebook"] { XCTAssertFalse(words.contains(printed), words) }
