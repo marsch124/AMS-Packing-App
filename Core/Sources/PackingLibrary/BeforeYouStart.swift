@@ -146,7 +146,7 @@ extension Library {
     /// used up the last time it went and not bought since. Whatever the trip's step.
     public func toBuyBeforeStart(tripId: String, today: String) -> [BeforeYouStart.Buy] {
         guard let trip = trips.first(where: { $0.id == tripId }) else { return [] }
-        let kits = kitIndex()
+        let kits = kitIndex(), pouches = edcOnTrip(trip)
         // Before you go's date flags, by the line they are about (inside a kit: "<line>|<thing>").
         var dated: [String: DateFlag] = [:]
         for f in dateCheck(tripId: tripId, todayISO: today) where dated[f.line.id] == nil { dated[f.line.id] = f }
@@ -160,7 +160,7 @@ extension Library {
             let src = line.sourceItemId.flatMap { $0.isEmpty ? nil : $0 }
             let own = src.flatMap { s in items.first { $0.id == s } }
             rows.append((line.id, own.map { jsTrim($0.name).isEmpty ? line.name : $0.name } ?? line.name, own))
-            for c in insideLines(line, index: kits) + insideEDC(line, trip: trip, index: kits) {
+            for c in insideLines(line, index: kits) + insideEDC(line, on: pouches, index: kits) {
                 rows.append((c.id, c.name, c.sourceItemId.flatMap { s in items.first { $0.id == s } }))
             }
             for row in rows {

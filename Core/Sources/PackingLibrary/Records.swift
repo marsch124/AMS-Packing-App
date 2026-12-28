@@ -90,7 +90,7 @@ public struct StoredRecord: Equatable, Sendable {
 /// (`Library.mergeGrabTwins`). The survivor then holds what neither twin held; `planTwins` puts
 /// it into every twin and deletes none, the same on both devices. So are twins of the emergency page's words and of a
 /// pouch's line on a trip (0.140, `Library.mergeEDCTwins`).
-public func settleDuplicates(_ records: [StoredRecord]) -> (kept: [StoredRecord], dropped: [StoredRecord]) {
+public func settleDuplicates(_ records: [StoredRecord], known: EDCTwinsKnown = [:]) -> (kept: [StoredRecord], dropped: [StoredRecord]) {
     var best: [RecordID: StoredRecord] = [:]
     var order: [RecordID] = []
     var dropped: [StoredRecord] = []
@@ -101,7 +101,7 @@ public func settleDuplicates(_ records: [StoredRecord]) -> (kept: [StoredRecord]
         if r.beats(have) { dropped.append(have); best[r.id] = r } else { dropped.append(r) }
     }
     for (id, all) in twins where all.contains(where: { !$0.sameContent(as: all[0]) }) {
-        best[id] = Library.mergeEDCTwins(all) ?? Library.mergeGrabTwins(all) ?? best[id]
+        best[id] = Library.mergeEDCTwins(all, known: known) ?? Library.mergeGrabTwins(all) ?? best[id]
     }
     return (order.compactMap { best[$0] }, dropped)
 }
@@ -120,6 +120,8 @@ public func settleDuplicates(_ records: [StoredRecord]) -> (kept: [StoredRecord]
 ///   Rows identical to each other are never told apart, so neither is deleted.
 /// - No row holds it (a change made here): every row takes it and none is deleted — the other
 ///   device may be settling the same twins at that very moment.
+/// - The emergency page's words and a pouch's line (0.140): never deleted, whatever a row holds. Two devices that edit such a
+///   pair at the same moment could otherwise each delete the other's row, and his words with them.
 public struct TwinPlan: Equatable, Sendable {
     /// The rows (positions in what was handed over) that take `put`'s content.
     public var write: [Int] = []
@@ -132,6 +134,7 @@ public struct TwinPlan: Equatable, Sendable {
 public func planTwins(_ rows: [StoredRecord?], storing put: StoredRecord) -> TwinPlan {
     let holding = rows.indices.filter { rows[$0]?.identical(to: put) == true }
     if holding.isEmpty { return TwinPlan(write: Array(rows.indices)) }
+    if Library.isEDCTwin(put.id) { return TwinPlan(write: rows.indices.filter { !holding.contains($0) }) }
     return TwinPlan(delete: rows.indices.filter { !holding.contains($0) })
 }
 

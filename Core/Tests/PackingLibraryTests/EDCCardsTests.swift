@@ -122,10 +122,11 @@ final class EDCCardsTests: XCTestCase {
                      "0046 (0)70 000 00 00": "0046700000000", "(070) 000 00 00": "0700000000", "(0)70 000 00 00": "0700000000",
                      "070 000 00 00, 070 000 00 01": "0700000000", "070 000 00 00; work": "0700000000", "070 000 00 00 / 070 000 00 01": "0700000000",
                      "070 000 00 00 ext 5": "0700000000", "Tel. +46 70 000 00 00": "+46700000000", "\u{202A}+46 70 000 00 00\u{202C}": "+46700000000",
-                     "0600/123 45 67": "06001234567", "112/911": "112", "112": "112", "ask Robin": ""]
+                     "0600/123 45 67": "06001234567", "112/911": "112", "112 / 070 000 00 00": "112", "070/+46 70 000 00 00": "070", "112": "112", "ask Robin": ""]
         for (typed, dial) in cases { XCTAssertEqual(EmergencyContact(phone: typed).dial, dial, typed) }
         XCTAssertEqual(EmergencyContact(phone: "+46 (0)70 000 00 00").dialWords, "Calls +46700000000")
-        for plain in ["+46 70-000 00 00", "(+46) 70 000 00 00", "0600/123 45 67", ""] { XCTAssertEqual(EmergencyContact(phone: plain).dialWords, "", plain) }
+        XCTAssertEqual(EmergencyContact(phone: "0600/123 45 67").dialWords, "Calls 06001234567", "a / is always answered")
+        for plain in ["+46 70-000 00 00", "(+46) 70 000 00 00", ""] { XCTAssertEqual(EmergencyContact(phone: plain).dialWords, "", plain) }
     }
 
     func testAFirstAidKitThatIsGoneIsSaid() {
@@ -202,7 +203,73 @@ final class EDCCardsTests: XCTestCase {
         XCTAssertEqual(lib.thingWithLabel(gone)?.id, city)
         XCTAssertEqual(lib.thingWithLabel(own)?.id, city)
         XCTAssertNil(lib.thingWithLabel("ZZZZ"))
-        XCTAssertNotEqual(Library.labelGoneWords(stillComing: true), Library.labelGoneWords(stillComing: false))
+        XCTAssertTrue(Library.labelGoneWords(stillComing: false, device: "Mac").contains("not on this Mac"))
+    }
+
+    func testALabelPrintedOnTheOtherDeviceOpensBeforeItsCodeArrives() {
+        let (here, city, _, _) = made()
+        var mac = here
+        let code = mac.giveThingLabelCode(id: city)!
+        XCTAssertEqual(here.thingWithLabel(code.lowercased())?.id, city)
+        XCTAssertTrue(here.items.allSatisfy { Library.labelCode($0).isEmpty }, "reading gave it a code")
+    }
+
+    func testAMergedPouchRenamesTheOthersOpenLine() {
+        var (lib, city, _, trip) = made()
+        let office = lib.edcPouches()[0].id
+        lib.addEDCToTrip(id: office, tripId: trip)
+        XCTAssertTrue(lib.mergeThing(keep: city, from: office))
+        XCTAssertEqual(lib.trips[0].entries.map(\.name), ["EDC City"])
+    }
+
+    func testWhatIsLeftBehindDoesNotCount() {
+        var (lib, city, passport, trip) = made()
+        let bag = lib.addBag(name: "Suitcase")!
+        _ = lib.updateThing(id: passport) { $0.expiry = "2027-01-09"; $0.weight = 50; Library.setBattery(&$0, true) }
+        lib.trips[0].transport = "Plane"
+        lib.addEDCToTrip(id: city, tripId: trip)
+        lib.trips[0].entries[0].container = bag.name
+        XCTAssertEqual(lib.weighedBags(tripId: trip).first?.load.grams, 50)
+        XCTAssertEqual(lib.toBuyBeforeStart(tripId: trip, today: today).count, 1)
+        lib.setEDCAside(id: city, thingId: passport, true, today: today)
+        XCTAssertTrue(lib.cabinCheck(tripId: trip).isEmpty)
+        XCTAssertTrue(lib.dateCheck(tripId: trip, todayISO: today).isEmpty)
+        XCTAssertTrue(lib.toBuyBeforeStart(tripId: trip, today: today).isEmpty)
+        XCTAssertEqual(lib.weighedBags(tripId: trip).first?.load.grams ?? 0, 0)
+        lib.saveReview(tripId: trip, unused: [], missed: [], when: "2027-01-11T09:00:00.000Z")
+        XCTAssertEqual(lib.trips[0].entries[0].extra[EDC_GRAMS_KEY], 0)
+    }
+
+    /// iCloud brings the two rows of a pair one after the other: what he removed or unticked there stays so.
+    func testTheOldRowOfAPairDoesNotBringBackWhatWasTakenAway() throws {
+        func row(_ words: String, _ at: Double) -> StoredRecord {
+            StoredRecord(table: .meta, key: "emergency.medical", json: .string(words), updatedAt: Date(timeIntervalSince1970: at))
+        }
+        let store = StoreTests.TwinStore(named: [("phone", row("Asthma", 1)), ("mac", row("Allergic to nuts", 2))])
+        var twins: EDCTwinsKnown = [:]
+        var (lib, held) = try StoreSession.load(store, twins: &twins)
+        XCTAssertEqual(lib.emergency().medical, "Allergic to nuts\nAsthma", "a real second opinion is kept")
+        XCTAssertEqual(store.deleted, [], "neither row goes")
+        // Removed on the Mac: its first row is here, the second still as it was. Also after a new start of the app.
+        store.rows[1].record = row("Asthma", 3)
+        lib = try StoreSession.load(store, twins: &twins).library
+        XCTAssertEqual(lib.emergency().medical, "Asthma")
+        XCTAssertEqual(store.records.map(\.json), ["Asthma", "Asthma"], "the pair does not say the same")
+        // The same after a change made here, with no read between.
+        held = lib.records()
+        lib.meta["emergency.medical"] = "Asthma\nBlood thinner"
+        let puts = try StoreSession.saveReturningChanges(lib, held: held, to: store)!.changes.puts
+        twins = Library.edcTwinsSaved(twins, puts)
+        store.rows[0].record = row("Blood thinner", Date().timeIntervalSince1970 + 9)
+        XCTAssertEqual(try StoreSession.load(store, twins: &twins).library.emergency().medical, "Blood thinner")
+        // A pouch's line, ticked in both rows, unticked in the one that came first.
+        func line(_ on: Bool, _ at: Double) -> StoredRecord {
+            StoredRecord(table: .entries, key: "trip|edc-c", parent: "trip", json: ["id": "edc-c", "checked": .bool(on)], updatedAt: Date(timeIntervalSince1970: at))
+        }
+        let before = [line(true, 1), line(true, 1)]
+        let known = Library.edcTwinsKnown(before, settled: [before[0]])
+        XCTAssertEqual(settleDuplicates([line(true, 1), line(false, 2)], known: known).kept.map(\.json), [line(false, 2).json])
+        XCTAssertEqual(settleDuplicates([line(true, 1), line(false, 2)]).kept.first?.json["checked"], true, "with no pair known: merged")
     }
 
     func testANewOrderDoesNotBringBackARemovedContact() {

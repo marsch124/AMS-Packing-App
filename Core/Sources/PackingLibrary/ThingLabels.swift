@@ -29,8 +29,14 @@ extension Library {
     public func thingLabelCode(id: String) -> String? {
         guard let it = items.first(where: { $0.id == id }) else { return nil }
         let have = Library.labelCode(it)
-        if !have.isEmpty { return have }
-        let taken = Set(items.flatMap { [Library.labelCode($0)] + Library.labelCodesToo($0) }.filter { !$0.isEmpty })
+        return have.isEmpty ? Library.codeToCome(id, taken: labelCodesTaken()) : have
+    }
+
+    private func labelCodesTaken() -> Set<String> {
+        Set(items.flatMap { [Library.labelCode($0)] + Library.labelCodesToo($0) }.filter { !$0.isEmpty })
+    }
+
+    private static func codeToCome(_ id: String, taken: Set<String>) -> String? {
         var n = Int(Library.fnv1a(id) % 1_679_616)
         for _ in 0..<1_679_616 {
             let c = Library.base36(n, width: 4)
@@ -49,8 +55,15 @@ extension Library {
         return c
     }
 
-    /// The thing a label's code names.
+    /// The thing a label's code names. Printed on the other device a moment ago, the code may not have come yet: then the
+    /// thing that would get it (0.140).
     public func thingWithLabel(_ code: String) -> Item? {
+        if let it = thingHavingLabel(code) { return it }
+        let taken = labelCodesTaken()
+        return items.first { Library.labelCode($0).isEmpty && Library.codeToCome($0.id, taken: taken) == code.uppercased() }
+    }
+
+    private func thingHavingLabel(_ code: String) -> Item? {
         items.first { Library.labelCode($0).uppercased() == code.uppercased() }
             ?? items.first { Library.labelCodesToo($0).contains(code.uppercased()) }     // of one merged into it (0.140)
     }

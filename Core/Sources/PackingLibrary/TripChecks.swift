@@ -118,11 +118,11 @@ extension Library {
     public func cabinCheck(tripId: String) -> [CabinFlag] {
         guard let trip = trips.first(where: { $0.id == tripId }), trip.transport == "Plane" else { return [] }
         var notAllowed: [CabinFlag] = [], batteries: [CabinFlag] = [], liquids: [CabinFlag] = []
-        let kits = kitIndex()
+        let kits = kitIndex(), pouches = edcOnTrip(trip)
         for line in trip.entries where line.itemType != "reminder" && !isSetAside(line) && Library.inABag(line) {
             let thing = thingNow(line)
             // What is inside a kit goes where the kit goes (ThingKits).
-            let inside = insideLines(line, index: kits) + insideEDC(line, trip: trip, index: kits)
+            let inside = insideLines(line, index: kits) + insideEDC(line, on: pouches, index: kits)
             guard isCabin(container: line.container) else {
                 // The hold: only a battery is stopped there.
                 if Library.hasBattery(thing) { batteries.append(CabinFlag(line: line, thingId: thingToOpen(line), why: .battery)) }
@@ -150,12 +150,12 @@ extension Library {
         let end = trip.endDate
         // The lines, carrying their thing's date, kind and retirement as they are now.
         // …and what is inside a kit, by its own date (ThingKits).
-        let kits = kitIndex()
+        let kits = kitIndex(), pouches = edcOnTrip(trip)
         let lines: [Item] = trip.entries.filter { !isSetAside($0) }.flatMap { line -> [Item] in
             var l = line
             let t = thingNow(line)
             l.expiry = t.expiry; l.category = t.category; l.retired = t.retired
-            return [l] + insideLines(line, index: kits) + insideEDC(line, trip: trip, index: kits)
+            return [l] + insideLines(line, index: kits) + insideEDC(line, on: pouches, index: kits)
         }
         let byId = Dictionary(trip.entries.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         func flags(_ found: [ExpiringEntry], document: Bool) -> [DateFlag] {

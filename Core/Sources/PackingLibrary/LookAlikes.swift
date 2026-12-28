@@ -168,6 +168,7 @@ extension Library {
         // 5. Photos and papers of the other thing that nothing shows any more go.
         dropPhotos(of: photoRefs(old) + Library.paperIds(old))
         _ = followThing(id: keep)
+        renameEDCLines(id: keep, from: old.name)     // a pouch (0.140)
         return true
     }
 

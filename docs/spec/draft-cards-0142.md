@@ -8,7 +8,7 @@ New
 - **Take a pouch on a trip.** On a pouch, More, Take it on a trip: a tap puts the pouch on that trip's packing list as one line, without the things in it. On the trip, + Add shows your pouches too.
 - **The pouch's line on the trip** shows its icon and how it stands ("5 of 8 packed"). A tap there opens the pouch. The tick stays yours.
 - **On the trip twice?** A pouch goes on a trip only once. When a thing in the pouch is also a line of its own on that trip, the pouch's line says so. Nothing is changed for you.
-- **What is in the pouch counts on the trip.** The airport check, the date check and To buy look inside the pouch, and its things are in the bag's weight. A thing with no weight is named on the line. A thing that is also its own line counts once.
+- **What is in the pouch counts on the trip.** The airport check, the date check and To buy look inside the pouch, and its things are in the bag's weight. A thing with no weight is named on the line. A thing that is also its own line counts once. What you left behind this time does not count.
 - **A pouch with a new name** gets it on trips still ahead too, unless you ticked or changed the line.
 - **Card for lost and found.** A card as big as a credit card with the pouch's name, your name, phone and mail, and "Please call if you find this" in English, Swedish and Spanish. You pick the languages and the pouches. Ten cards fit on one A4 page, with lines to cut along.
 - **Labels with a code.** Three sizes on A4. The iPhone's camera opens that pouch in the app. Your 12 mm label printer is on the same page.
@@ -40,6 +40,8 @@ Changed
 - Weight: each thing's weight times how many of it, added to the pouch's own. "Weight counted without: Pen" names up to three things with no weight, "and 2 more"; "The weight of what is in it is not known." when none has one. The first review keeps the grams on the line (`edcGrams`); a trip reviewed before 0.140 has none.
 - A new name follows (`renameEDCLines`) to its line on trips still ahead that is not ticked, not changed and has the old name.
 - Two records of the same `edc-` line, made before either device saw the other's: one line, ticked when either is.
+- A check reads the trip's pouches once (`edcOnTrip`) and hands them on; a trip with no pouch line does no more than that.
+- Two pouches merged: the line of the one that goes takes the name of the one that stays, by the same rule.
 - The trips offered: under way or coming up, soonest first.
 - The trip's tick and the pouch's own ticks never change each other.
 
@@ -48,7 +50,8 @@ Changed
 - Card: 85.6 x 54 mm, 2 x 5 on a page. Labels: 40 x 18, 60 x 25 and 90 x 40 mm. The outer 10 mm stay empty.
 - The card's name, phone and mail are `meta["lostDesk"]` (spec 06), in his private synced store and his backup, never in the code. Without a phone number nothing is printed and the page says why. Languages and label size are kept on each device.
 - A shared page is written to a folder of its own under the temporary Share folder and removed a minute after the share is closed (at once when the Mac's share is cancelled). Each start of the app clears the whole Share folder.
-- A label with no pouch or thing: once the library is read the waiting code is dropped and the app says "This label's pouch or thing is not in the app any more." (the code does not tell which it was). While iCloud is still working it says that the pouch is not here yet, scan again.
+- A label with no pouch or thing: once the library is read the waiting code is dropped and the app says "This label's pouch or thing is not on this iPhone. If you have just printed it, scan again in a minute." (on the Mac: "this Mac"; the code does not tell which it was). While iCloud is still working it says that the pouch is not here yet, scan again.
+- A label printed on the other device a moment ago opens its thing before the code has come: with no thing holding the code, the one that would get it is meant.
 - Merging two things keeps the other's code in `labelCodesToo`; both labels open the one that stays, and no new label gets such a code.
 - A label's code is `AMSPACKING://T/<code>`, the link things already have; no new link was needed. The code is saved on the pouch before anything is printed.
 
@@ -56,11 +59,12 @@ Changed
 - Kept in `meta`, one record for each part, so it is in his private iCloud database and on both devices: `emergency.contact.<id>` {name, phone, order}, `emergency.medical` (his words), `emergency.aid` (the id of a thing or pouch).
 - A backup carries them in `prefs.emergency`. Restoring one without them keeps the page that is on the device. Older versions keep these records but do not show them, and a backup made by an older version leaves them out.
 - Save writes only what he changed since the page opened. Two devices changing two contacts keep both. When both changed the free words, every line of both stays; also when both wrote them before iCloud brought the other's (`mergeEDCTwins`: the newer one's lines first, the same on both devices).
+- The two rows of such a pair (also of a pouch's line) are never deleted, only written alike: two devices editing at the same moment could otherwise each delete the other's row, and the words with them. iCloud can bring the rows one after the other, so each device remembers what it last knew a pair to say (a number made from the words, not the words; `edcTwins` in its settings). A row that still says that is the old copy: the newest row is taken as it is, and a line removed or a pouch unticked on the other device stays so. With no such memory the rows are merged.
 - When the other device's save of the page replaces one made here, the app says that your emergency page was also changed there (`Block.emergency`). The order alone is not told.
 - A contact removed on the other device stays removed when only the order changed here; with its name or number changed here it stays.
 - An empty page, or one whose first aid kit is missing, says "iCloud is still working…" until iCloud is up to date.
 - While Edit holds changes, a label, a tapped reminder or a Shortcut waits: "Save or cancel first. Then it opens." It opens after Save or Cancel.
-- The number called: the digits, with a leading + (also in brackets). After + or 00 a "(0)" goes. It ends at the first comma, semicolon or letter. A "/" ends it too, except after an area code of up to 7 digits that at least 5 more follow ("0600/123 45 67" is one number). Words in front of the number are skipped.
+- The number called: the digits, with a leading + (also in brackets). After + or 00 a "(0)" goes. It ends at the first comma, semicolon or letter. A "/" ends it too, except after an area code of up to 7 digits that at least 5 more follow ("0600/123 45 67" is one number); what starts with 0 or + after it is a second number. With a "/" the page always says what it calls. Words in front of the number are skipped.
 - A contact needs a name and a number with digits; Save says which is missing and writes nothing.
 - First aid kit: a pouch's things, or what a kit holds, or the names written in the thing. One that is gone or no longer in use is said on the page, on paper and in Edit.
 - 112 and the contacts call through `tel:`; the iPhone asks first. The Mac shows the numbers only.

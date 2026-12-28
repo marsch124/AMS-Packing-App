@@ -64,19 +64,18 @@ extension Library {
 
     /// A trip's pouches, by line id. Read once for the whole list.
     public func edcLines(tripId: String, today: String) -> [String: EDCTripLine] {
-        let pouches = edcPouches()
-        guard !pouches.isEmpty, let trip = trips.first(where: { $0.id == tripId }) else { return [:] }
-        var things: [String: Item] = [:]
-        for it in items where things[it.id] == nil { things[it.id] = it }
+        guard let trip = trips.first(where: { $0.id == tripId }) else { return [:] }
+        let on = edcOnTrip(trip)
+        guard !on.isEmpty else { return [:] }
         let kits = kitIndex()
         var out: [String: EDCTripLine] = [:]
         for l in trip.entries where !isSetAside(l) {
-            guard let p = pouches.first(where: { p in things[p.id].map { Library.line(l, is: $0) } ?? false }) else { continue }
+            guard let p = on.pouch[l.id] else { continue }
             // Been and reviewed: what is in it now says nothing about then.
             if Library.isReviewed(trip) { out[l.id] = EDCTripLine(pouch: p, status: nil, also: []); continue }
-            let own = p.contents.compactMap { things[$0] }.filter { t in trip.entries.contains { !isSetAside($0) && Library.line($0, is: t) } }
+            let own = p.contents.compactMap { on.things[$0] }.filter(on.own)
             var line = EDCTripLine(pouch: p, status: edcStatus(id: p.id, today: today), also: own.map(\.name))
-            let inside = insideEDC(l, trip: trip, index: kits).compactMap { $0.sourceItemId.flatMap { things[$0] } }
+            let inside = insideEDC(l, on: on, index: kits).compactMap { $0.sourceItemId.flatMap { on.things[$0] } }
             line.noWeight = inside.filter { !($0.weight > 0) }.map(\.name)
             line.noneWeighed = !inside.isEmpty && line.noWeight.count == inside.count
             out[l.id] = line
@@ -85,59 +84,92 @@ extension Library {
     }
 }
 
+/// A trip's pouches, read once for a whole check (`edcOnTrip`) and handed on. Empty when no line is a pouch.
+struct EDCOnTrip {
+    /// By line id.
+    var pouch: [String: EDCPouch] = [:]
+    var things: [String: Item] = [:]
+    /// The pouches of the lines not set aside, in the trip's order.
+    var packed: [EDCPouch] = []
+    /// What the trip has as lines of their own: things, and names of lines that are no thing.
+    var ownIds: Set<String> = [], ownNames: Set<String> = []
+    var isEmpty: Bool { pouch.isEmpty }
+    func own(_ t: Item) -> Bool { ownIds.contains(t.id) || ownNames.contains(normName(t.name)) }
+}
+
 // What is in a pouch counts for the airport, the dates and the weight. Read only: no line is made, nothing is written.
 extension Library {
-    private func edcPouch(on l: Item) -> EDCPouch? {
-        edcPouches().first { p in items.first { $0.id == p.id }.map { Library.line(l, is: $0) } ?? false }
+    func edcOnTrip(_ trip: TripEvent) -> EDCOnTrip {
+        var on = EDCOnTrip()
+        let all = edcPouches()
+        guard !all.isEmpty else { return on }
+        let byId = Dictionary(all.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        let byName = Dictionary(all.map { (normName($0.name), $0) }, uniquingKeysWith: { a, _ in a })
+        for l in trip.entries {
+            let source = l.sourceItemId ?? "", aside = isSetAside(l)
+            if let p = source.isEmpty ? byName[normName(l.name)] : byId[source] {
+                on.pouch[l.id] = p
+                if !aside { on.packed.append(p) }
+            }
+            if !aside { if source.isEmpty { on.ownNames.insert(normName(l.name)) } else { on.ownIds.insert(source) } }
+        }
+        if !on.isEmpty { on.things = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a }) }
+        return on
     }
 
-    /// What is in a pouch's line, as lines for the checks (`insideLines` does it for a kit). A thing counts once on a trip:
-    /// not here when it, or the kit that holds it, is a line of its own; in two pouches on the trip, in the one it is in
-    /// now, else in the first.
-    func insideEDC(_ l: Item, trip: TripEvent, index: KitIndex) -> [Item] {
-        guard let mine = edcPouch(on: l) else { return [] }
-        let today = Library.localToday(), on = trip.entries.filter { !isSetAside($0) }
-        let pouches = on.compactMap { edcPouch(on: $0) }
-        func own(_ t: Item) -> Bool { on.contains { Library.line($0, is: t) } }
-        return edcRows(id: mine.id, today: today).map(\.item).flatMap { t -> [Item] in
-            let holding = pouches.filter { $0.contents.contains(t.id) }.map(\.id), now = edcsOf(thingId: t.id).now
-            guard !own(t), (holding.contains(now) ? now : holding.first) == mine.id else { return [] }
-            if let kit = index.holder[t.id], let k = items.first(where: { $0.id == kit }), own(k) || mine.contents.contains(kit),
-               index.contents[kit]?.contains(where: { $0.thing.id == t.id && !$0.takenOut }) == true { return [] }
+    /// What is in a pouch's line, as lines for the checks (`insideLines` does it for a kit); not what is left behind this
+    /// time. A thing counts once on a trip: not here when it, or the kit that holds it, is a line of its own; in two pouches
+    /// on the trip, in the one it is in now, else in the first.
+    func insideEDC(_ l: Item, on: EDCOnTrip, index: KitIndex) -> [Item] {
+        guard let mine = on.pouch[l.id] else { return [] }
+        return mine.contents.flatMap { id -> [Item] in
+            guard !mine.aside.contains(id), let t = on.things[id], !t.retired, !Library.isGone(t), !on.own(t) else { return [] }
+            let holding = on.packed.filter { $0.contents.contains(id) && !$0.aside.contains(id) }.map(\.id)
+            let now = t.extra[EDC_NOW_KEY]?.stringValue ?? ""
+            guard (holding.contains(now) ? now : holding.first) == mine.id else { return [] }
+            if let kit = index.holder[id], let k = on.things[kit], on.own(k) || (mine.contents.contains(kit) && !mine.aside.contains(kit)),
+               index.contents[kit]?.contains(where: { $0.thing.id == id && !$0.takenOut }) == true { return [] }
             var c = l
-            c.id = "\(l.id)|\(t.id)"; c.name = "\(t.name), in \(mine.name)"; c.sourceItemId = t.id
+            c.id = "\(l.id)|\(id)"; c.name = "\(t.name), in \(mine.name)"; c.sourceItemId = id
             c.restricted = t.restricted; c.liquid = t.liquid; c.expiry = t.expiry; c.category = t.category; c.retired = t.retired
             c.extra[BATTERY_KEY] = Library.hasBattery(t) ? .bool(true) : nil
-            return [c] + insideLines(c, index: index)
+            // Of a kit in the pouch: neither what is a line of its own, nor what he left behind.
+            return [c] + insideLines(c, index: index).filter { k in
+                guard let kid = k.sourceItemId, let thing = on.things[kid] else { return true }
+                return !on.own(thing) && !mine.aside.contains(kid)
+            }
         }
     }
 
     /// The grams of what is in a pouch's line.
-    private func edcGrams(_ l: Item, trip: TripEvent, index: KitIndex) -> Double {
-        insideEDC(l, trip: trip, index: index).reduce(0) { sum, c in
-            guard let t = items.first(where: { $0.id == c.sourceItemId }), t.weight.isFinite, t.weight > 0 else { return sum }
+    private func edcGrams(_ l: Item, on: EDCOnTrip, index: KitIndex) -> Double {
+        insideEDC(l, on: on, index: index).reduce(0) { sum, c in
+            guard let t = c.sourceItemId.flatMap({ on.things[$0] }), t.weight.isFinite, t.weight > 0 else { return sum }
             return sum + t.weight * effectiveQty(t, 0)
         }
     }
 
     /// A trip's lines, each pouch with what is in it: now, and on a reviewed trip as it was at the review.
     func withEDCWeights(_ lines: [Item], trip: TripEvent) -> [Item] {
-        guard !edcPouches().isEmpty else { return lines }
-        let index = kitIndex(), been = Library.isReviewed(trip)
+        let on = edcOnTrip(trip)
+        guard !on.isEmpty else { return lines }
+        let been = Library.isReviewed(trip), index = been ? KitIndex() : kitIndex()
         return lines.map { l in
-            guard edcPouch(on: l) != nil else { return l }
+            guard on.pouch[l.id] != nil else { return l }
             var out = l
-            out.weight += been ? l.extra[EDC_GRAMS_KEY]?.finiteNumber ?? 0 : edcGrams(l, trip: trip, index: index)
+            out.weight += been ? l.extra[EDC_GRAMS_KEY]?.finiteNumber ?? 0 : edcGrams(l, on: on, index: index)
             return out
         }
     }
 
     /// The first review: each pouch's line keeps what the things in it weighed.
     mutating func keepEDCWeights(trip t: Int) {
-        guard !Library.kitsKept(trips[t]), !edcPouches().isEmpty else { return }
-        let index = kitIndex(), trip = trips[t]
-        for e in trip.entries.indices where edcPouch(on: trip.entries[e]) != nil {
-            trips[t].entries[e].extra[EDC_GRAMS_KEY] = .number(edcGrams(trip.entries[e], trip: trip, index: index))
+        guard !Library.kitsKept(trips[t]) else { return }
+        let on = edcOnTrip(trips[t])
+        guard !on.isEmpty else { return }
+        let index = kitIndex()
+        for e in trips[t].entries.indices where on.pouch[trips[t].entries[e].id] != nil {
+            trips[t].entries[e].extra[EDC_GRAMS_KEY] = .number(edcGrams(trips[t].entries[e], on: on, index: index))
         }
     }
 
@@ -161,6 +193,9 @@ let EDC_GRAMS_KEY = "edcGrams"
 
 // MARK: - Twins: made on two devices before either saw the other's
 
+/// What this device last knew each pair of rows to say (`Library.mergeEDCTwins`), kept on the device between starts.
+public typealias EDCTwinsKnown = [String: String]
+
 extension Library {
     static func isEDCTwin(_ id: RecordID) -> Bool {
         id.table == .entries ? id.key.contains("|edc-") : id.table == .meta && id.key == medicalKey
@@ -168,8 +203,13 @@ extension Library {
 
     /// Not chosen between but merged, the same on both devices (`settleDuplicates`): the words of the emergency page keep
     /// every line of each, a pouch's line on a trip is packed when either says so. nil: no such record.
-    static func mergeEDCTwins(_ twins: [StoredRecord]) -> StoredRecord? {
+    ///
+    /// The two rows stay and are changed together, and iCloud can bring one before the other. Then the row still as this
+    /// device last knew the pair (`known`) is the old copy, no second opinion: the newest is taken as it is, or a line he
+    /// removed there would come back.
+    static func mergeEDCTwins(_ twins: [StoredRecord], known: EDCTwinsKnown = [:]) -> StoredRecord? {
         let ordered = twins.sorted { $0.beats($1) }
+        if let old = known[edcTwinName(ordered.first)], twins.contains(where: { edcTwinPrint($0) == old }) { return ordered.first }
         guard var out = ordered.first, isEDCTwin(out.id) else { return nil }
         if out.table == .meta {
             out.json = .string(ordered.dropFirst().reduce(out.json.stringValue ?? "") { bothTexts($0, $1.json.stringValue ?? "") })
@@ -178,6 +218,31 @@ extension Library {
             o[TICKED_AT_KEY] = o[TICKED_AT_KEY] ?? packed.json[TICKED_AT_KEY]
             out.json = .object(o)
         }
+        return out
+    }
+
+    private static func edcTwinName(_ r: StoredRecord?) -> String { r.map { "\($0.table.rawValue)/\($0.key)" } ?? "" }
+    /// What a row says, as a number: his words are not kept anywhere else.
+    private static func edcTwinPrint(_ r: StoredRecord) -> String {
+        let text = r.json.text()
+        return "\(fnv1a(text))-\(fnv1a(String(text.reversed())))-\(text.utf8.count)"
+    }
+
+    /// After a read: the pairs in the store, each with what it was settled to. A single row is not one: a twin of it that
+    /// turns up later is a real second opinion.
+    static func edcTwinsKnown(_ rows: [StoredRecord], settled: [StoredRecord]) -> EDCTwinsKnown {
+        var count: [RecordID: Int] = [:]
+        for r in rows where isEDCTwin(r.id) { count[r.id, default: 0] += 1 }
+        var out: EDCTwinsKnown = [:]
+        for r in settled where (count[r.id] ?? 0) > 1 { out[edcTwinName(r)] = edcTwinPrint(r) }
+        return out
+    }
+
+    /// After a save here, which writes both rows of a pair.
+    public static func edcTwinsSaved(_ known: EDCTwinsKnown, _ puts: [StoredRecord]) -> EDCTwinsKnown {
+        guard !known.isEmpty else { return known }
+        var out = known
+        for r in puts where isEDCTwin(r.id) && known[edcTwinName(r)] != nil { out[edcTwinName(r)] = edcTwinPrint(r) }
         return out
     }
 
@@ -205,9 +270,9 @@ extension Library {
     }
 
     /// Said when a label opens nothing.
-    public static func labelGoneWords(stillComing: Bool) -> String {
+    public static func labelGoneWords(stillComing: Bool, device: String) -> String {
         stillComing ? "This label\u{2019}s pouch is not here yet: iCloud is still working. Scan it again in a while."
-                    : "This label\u{2019}s pouch or thing is not in the app any more."
+                    : "This label\u{2019}s pouch or thing is not on this \(device). If you have just printed it, scan again in a minute."
     }
 }
 
@@ -295,10 +360,10 @@ public struct EmergencyContact: Equatable, Sendable, Identifiable {
     }
     /// What the iPhone dials.
     public var dial: String { EmergencyContact.dial(phone) }
-    /// Said beside the number when that is not simply what he typed.
+    /// Said beside the number when that is not simply what he typed, and always after a "/".
     public var dialWords: String {
         let typed = String(phone.unicodeScalars.filter { ("0"..."9").contains($0) || $0 == "+" || CharacterSet.letters.contains($0) || ",;*#".unicodeScalars.contains($0) })
-        return dial.isEmpty || typed == dial ? "" : "Calls \(dial)"
+        return dial.isEmpty || (typed == dial && !phone.contains("/")) ? "" : "Calls \(dial)"
     }
 
     /// One number out of what is typed: "+46 (0)70 000 00 00" loses its (0), "(+46) 70" keeps its +, and it ends where a second
@@ -311,7 +376,9 @@ public struct EmergencyContact: Equatable, Sendable, Identifiable {
         func digits(_ t: Substring) -> String { t.filter { $0.isASCII && $0.isNumber } }
         if let slash = s.firstIndex(of: "/") {
             let next = s[s.index(after: slash)...], second = next.firstIndex(of: "/") ?? next.endIndex
-            s = digits(s[..<slash]).count <= 7 && digits(next[..<second]).count >= 5 ? s[..<second] : s[..<slash]
+            // What starts with 0 or + is a number of its own: "112 / 070 000 00 00".
+            let first = next.first { $0 == "+" || ($0.isASCII && $0.isNumber) }, another = first == "0" || first == "+"
+            s = !another && digits(s[..<slash]).count <= 7 && digits(next[..<second]).count >= 5 ? s[..<second] : s[..<slash]
         }
         let plus = s.first { $0 == "+" || ($0.isASCII && $0.isNumber) } == "+"
         var text = String(s)

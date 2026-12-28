@@ -33,7 +33,7 @@ final class LibraryModel: ObservableObject {
         labelWaiting = nil
         let coming = SyncWatch.last == nil ? usesICloud && library.isEmpty : SyncWatch.stillComing(self, SyncWatch.last)
         // At a cold start the window is not there yet.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { SaveNote.shared.show(Library.labelGoneWords(stillComing: coming), id: "label-gone", seconds: 6) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { SaveNote.shared.show(Library.labelGoneWords(stillComing: coming, device: SyncCard.device), id: "label-gone", seconds: 6) }
     }
     /// A page's copy of the library (0.92, `PageDraft`): its changes stay in memory — never
     /// stored, never synced — until the page's Save hands them to the real library.
@@ -84,6 +84,10 @@ final class LibraryModel: ObservableObject {
 
     private let store: LibraryStore
     private var held: [StoredRecord] = []
+    /// The pairs of rows this device knows (0.140, `Library.mergeEDCTwins`), kept between starts.
+    private var twins: EDCTwinsKnown = UserDefaults.standard.dictionary(forKey: "edcTwins") as? EDCTwinsKnown ?? [:] {
+        didSet { if twins != oldValue { UserDefaults.standard.set(twins, forKey: "edcTwins") } }
+    }
     /// What this device saved lately of each block iCloud keeps whole (0.102, `RecentSaves`): the other
     /// device's save of the same block arriving later without our change in it is told, once.
     private var recent = RecentSaves()
@@ -142,7 +146,7 @@ final class LibraryModel: ObservableObject {
         let started = EditTiming.now
         defer { EditTiming.reloaded(EditTiming.now - started) }
         do {
-            let (fresh, records) = try StoreSession.load(store)
+            let (fresh, records) = try StoreSession.load(store, twins: &twins)
             held = records
             // A save of ours the other device's crossing save wrote over (0.102): said once, quietly.
             let lost = recent.arrived(fresh)
@@ -205,6 +209,7 @@ final class LibraryModel: ObservableObject {
             let old = held
             guard let saved = try StoreSession.saveReturningChanges(next, held: held, to: store) else { return true }
             held = saved.records
+            twins = Library.edcTwinsSaved(twins, saved.changes.puts)
             recent.note(before: library, after: next)
             library = next
             state = next.isEmpty ? .empty : .ready

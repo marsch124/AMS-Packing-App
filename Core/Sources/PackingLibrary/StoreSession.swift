@@ -24,12 +24,19 @@ public enum StoreSession {
     /// the other device, a table a newer build added) are therefore never in it, and a
     /// later difference never deletes them.
     public static func load(_ store: LibraryStore) throws -> (library: Library, held: [StoredRecord]) {
-        let settled = settleDuplicates(try store.loadAll())
+        var none: EDCTwinsKnown = [:]
+        return try load(store, twins: &none)
+    }
+
+    /// `twins` (0.140): what this device last knew its pairs of rows to say (`Library.mergeEDCTwins`), brought up to date.
+    public static func load(_ store: LibraryStore, twins: inout EDCTwinsKnown) throws -> (library: Library, held: [StoredRecord]) {
+        let all = try store.loadAll(), settled = settleDuplicates(all, known: twins)
         if !settled.dropped.isEmpty {
             let winners = Dictionary(settled.kept.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
             let losers = Set(settled.dropped.filter { !(winners[$0.id]?.identical(to: $0) ?? false) }.map(\.id))
             if !losers.isEmpty { try store.apply(RecordChanges(puts: settled.kept.filter { losers.contains($0.id) })) }
         }
+        twins = Library.edcTwinsKnown(all, settled: settled.kept)
         var library = Library(records: settled.kept)
         // Rows whose note or "How many" an older build froze from their thing follow the
         // thing again (spec 04, the spec pass of 5 Oct 2026). Nothing on screen changes;
