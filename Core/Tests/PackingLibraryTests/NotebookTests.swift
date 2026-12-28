@@ -60,12 +60,12 @@ final class NotebookTests: XCTestCase {
     }
 
     func testTheCodeFitsTheSmallestSquareAndRefusesOthers() {
-        let r = NotebookRef(id: "0Z9A", number: 1300, start: "2031-07-04", size: .a6, pattern: .squares, icons: ["Q7"])
+        let r = NotebookRef(id: "0Z9A", number: 1300, start: "2031-07-04", size: .a6, pattern: .squares, icons: ["Q7"], week: true, list: true)
         XCTAssertEqual(r.code(page: 8).count, 20)
         XCTAssertNotNil(Notebook.matrix(r.code(page: 8)))
         XCTAssertEqual(NotebookRef.read(r.code(page: 8))?.page, 8)
         XCTAssertEqual(NotebookRef.read(r.code(page: 8))?.ref, r)
-        for bad in ["AMSPACKING-P1", "AMSN", "AMSN90K7QX00C0A0----", "https://example.com/ab"] { XCTAssertNil(NotebookRef.read(bad), bad) }
+        for bad in ["AMSPACKING-P1", "AMSN", "AMSN90K7QX00C0A0----", "AMSN1-K7QX00C0A0----", "https://example.com/ab"] { XCTAssertNil(NotebookRef.read(bad), bad) }
     }
 
     /// Numbers run on; the other device's notebook with the same number stays another; a backup and a restore keep both.
@@ -103,13 +103,13 @@ final class NotebookTests: XCTestCase {
         let shelf = NotebookShelf(folder: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString))
         defer { try? FileManager.default.removeItem(at: shelf.folder) }
         XCTAssertEqual(try shelf.pages(), [])
-        let ref = NotebookRef(id: "K7QX", number: 12, start: today, size: .a4, pattern: .dots, icons: ["A1"]), t = Date(timeIntervalSince1970: 1_798_000_000)
+        let ref = NotebookRef(id: "K7QX", number: 12, start: today, size: .a4, pattern: .dots, icons: ["A1"], week: true), t = Date(timeIntervalSince1970: 1_798_000_000)
         let a = try shelf.add(jpeg: Data([1]), page: 2, ref: ref, folders: ["A1": "Recipes"], at: t)
         let b = try shelf.add(jpeg: Data([2]), page: 1, ref: ref, at: t.addingTimeInterval(5))
         let old = try shelf.add(jpeg: Data([3]), page: 4, ref: nil, at: t.addingTimeInterval(-90))
         try shelf.setWords(a.id, "Räksmörgås\nand lemon"); try shelf.put(b.id, in: "A1", named: "Recipes")
         let all = try shelf.pages()
-        XCTAssertEqual(all.map(\.id), [b.id, a.id, old.id])
+        XCTAssertEqual(all.map(\.id), [b.id, a.id, old.id]); XCTAssertEqual(all[0].ref, ref)
         XCTAssertEqual(NotebookShelf.byNotebook(all).map { $0.pages.map(\.page) }, [[1, 2], [4]])
         XCTAssertEqual(NotebookShelf.find("LEMON raksmorgas", in: all).map(\.id), [a.id])
         XCTAssertEqual(NotebookShelf.find("recipes", in: all).count, 2)
@@ -123,11 +123,11 @@ final class NotebookTests: XCTestCase {
 
     func testHandwritingIsRead() throws {
         let s = sheet(.plain, .a4, .lines)
-        let page = try XCTUnwrap(Notebook.read(try XCTUnwrap(Notebook.sampleScan(NotebookSheet(fold: .plain, ref: s.ref, icons: s.icons)))).first)
+        let page = try XCTUnwrap(Notebook.read(try XCTUnwrap(Notebook.sampleScan(NotebookSheet(fold: .plain, ref: s.ref, icons: s.icons, week: s.week)))).first)
         XCTAssertEqual(page.page, 1)
-        let words = try XCTUnwrap(Notebook.handwriting(page.image, ref: page.ref))
+        let words = try XCTUnwrap(Notebook.handwriting(page.image, number: 1, ref: page.ref))
         XCTAssertTrue(words.lowercased().contains("lamp"), words)
-        for printed in ["Heading", "Mail", "PARAGON", "Notebook"] { XCTAssertFalse(words.contains(printed), words) }
+        for printed in ["Week", "Thu", "Dec", "Heading", "Mail", "PARAGON", "Notebook"] { XCTAssertFalse(words.contains(printed), words) }
     }
 
     // MARK: A phone's picture of the paper

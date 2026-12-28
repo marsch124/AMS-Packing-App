@@ -40,14 +40,17 @@ public struct NotebookRef: Equatable, Hashable, Sendable {
     public var pattern: NotebookPattern
     /// The ids of his own icons printed on it, first and second place.
     public var icons: [String]
+    /// A week on part 1, a pouch's list on part 8: their printed words are no handwriting.
+    public var week = false, list = false
 
-    public init(id: String, number: Int, start: String, size: NotebookSize, pattern: NotebookPattern, icons: [String]) {
+    public init(id: String, number: Int, start: String, size: NotebookSize, pattern: NotebookPattern, icons: [String], week: Bool = false, list: Bool = false) {
+        self.week = week; self.list = list
         self.id = id; self.number = number; self.start = start; self.size = size; self.pattern = pattern
         self.icons = Array(icons.prefix(NotebookIcon.most))
     }
 
     // The code: 20 signs, exactly what the smallest square code (21 × 21) holds.
-    // AMSN · page · look · notebook (4) · number (3) · start day (3) · own icons (2 + 2, "--" = none)
+    // AMSN · page · look (size, pattern, week, list) · notebook (4) · number (3) · start day (3) · own icons (2 + 2, "--" = none)
     static let mark = "AMSN"
     static let epoch = "2026-01-01"
     static let highest = 36 * 36 * 36 - 1
@@ -58,20 +61,21 @@ public struct NotebookRef: Equatable, Hashable, Sendable {
     }
 
     func code(page: Int) -> String {
-        let look = NotebookSize.allCases.firstIndex(of: size)! * 3 + NotebookPattern.allCases.firstIndex(of: pattern)!
+        let look = NotebookSize.allCases.firstIndex(of: size)! * 3 + NotebookPattern.allCases.firstIndex(of: pattern)! + (week ? 9 : 0) + (list ? 18 : 0)
         let own = (0..<NotebookIcon.most).map { icons.indices.contains($0) ? icons[$0] : "--" }.joined()
-        return "\(Self.mark)\(page)\(look)\(id)\(Self.signs(min(number, Self.highest), 3))\(Self.signs(daysBetween(Self.epoch, start) ?? 0, 3))\(own)"
+        return "\(Self.mark)\(page)\(Self.signs(look, 1))\(id)\(Self.signs(min(number, Self.highest), 3))\(Self.signs(daysBetween(Self.epoch, start) ?? 0, 3))\(own)"
     }
 
     static func read(_ code: String) -> (page: Int, ref: NotebookRef)? {
         let c = Array(code)
         guard code.hasPrefix(mark), c.count == 20, code.allSatisfy({ $0.isASCII && ($0.isNumber || $0.isUppercase || $0 == "-") }),
-              let page = c[4].wholeNumberValue, (1...8).contains(page), let look = c[5].wholeNumberValue, look < 9,
+              let page = c[4].wholeNumberValue, (1...8).contains(page), let look = Int(String(c[5]), radix: 36),
               let number = Int(String(c[10..<13]), radix: 36), number > 0, let day = Int(String(c[13..<16]), radix: 36) else { return nil }
         var own = [String(c[16..<18]), String(c[18..<20])].filter { $0 != "--" }
         if own.count == 2, own[0] == own[1] { own.removeLast() }
-        return (page, NotebookRef(id: String(c[6..<10]), number: number, start: addDays(epoch, day), size: NotebookSize.allCases[look / 3],
-                                  pattern: NotebookPattern.allCases[look % 3], icons: own))
+        return (page, NotebookRef(id: String(c[6..<10]), number: number, start: addDays(epoch, day), size: NotebookSize.allCases[look % 9 / 3],
+                                  pattern: NotebookPattern.allCases[look % 3], icons: own,
+                                  week: look / 9 % 2 == 1, list: look >= 18))
     }
 
     static func newId(_ width: Int) -> String { String((0..<width).map { _ in "0123456789ABCDEFGHJKLMNPQRSTUVWXYZ".randomElement()! }) }

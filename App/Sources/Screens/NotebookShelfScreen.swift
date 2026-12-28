@@ -72,7 +72,7 @@ enum ShelfKeeper {
                 for p in new {
                     tried.insert(p.id)
                     // Not read now: it stays "not read yet" and is tried again when the shelf opens.
-                    let words = await Task.detached(priority: .utility) { ShelfKeeper.image(p.id, side: 2000).flatMap { Notebook.handwriting($0, ref: p.ref) } }.value
+                    let words = await Task.detached(priority: .utility) { ShelfKeeper.image(p.id, side: 2000).flatMap { Notebook.handwriting($0, number: p.page, ref: p.ref) } }.value
                     if let words, (try? ShelfKeeper.shelf.setWords(p.id, words)) != nil { done += 1 }
                 }
             } while again

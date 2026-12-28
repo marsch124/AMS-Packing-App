@@ -70,6 +70,7 @@ public struct NotebookSheet: @unchecked Sendable {
     public var week: NotebookWeek?
     public init(fold: NotebookFold, ref: NotebookRef? = nil, icons: [Icon] = [], list: (title: String, names: [String])? = nil, week: NotebookWeek? = nil) {
         self.fold = fold; self.ref = ref; self.list = list; self.week = week
+        self.ref?.week = week != nil; self.ref?.list = list != nil
         // Only what its code says is on it.
         self.icons = (ref?.icons ?? []).compactMap { id in icons.first { $0.id == id } }
     }
@@ -290,7 +291,7 @@ public enum Notebook {
         }
         for door in NotebookDoor.allCases {
             mark(door.mark, w / 2 + doorX[door]!, footY)
-            text(door.title, x: w / 2 + doorX[door]!, y: footY + 27, size: 5.5 * min(f, 1.15), align: 0.5, ctx)
+            text(door.title, x: w / 2 + doorX[door]!, y: footY + 27, size: 5.5 * min(f, 1.08), align: 0.5, ctx)
         }
         for (n, own) in s.icons.enumerated() {
             mark(own.mark, w / 2 + ownX[n], ownY)
@@ -516,8 +517,8 @@ extension Notebook {
     }
 
     /// What is written on a page (`page`: the part alone, upright), read on this device only. nil = it could
-    /// not be read now; "" = nothing found. Slow: off the main thread.
-    public static func handwriting(_ page: CGImage, ref: NotebookRef?) -> String? {
+    /// not be read now; "" = nothing found. `number`: which part it is. Slow: off the main thread.
+    public static func handwriting(_ page: CGImage, number: Int, ref: NotebookRef?) -> String? {
         let f = words(ref?.size ?? .a4)
         // The printed words are covered first, or "Heading" and "Mail" would be found on every page.
         let w = page.width, h = page.height, k = CGFloat(w) / part.width
@@ -528,7 +529,12 @@ extension Notebook {
         ctx.setFillColor(gray: 0.96, alpha: 1)
         let foot = ref?.icons.isEmpty == false ? ownY - 14 : footY - 20
         ctx.fill(CGRect(x: 0, y: foot, width: part.width, height: part.height - foot))
-        ctx.fill(CGRect(x: margin - 1, y: 37 - 8 * f, width: 12 * f + 25 * f, height: 10 * f - 2))
+        let named = (number == 1 && ref?.week == true) || (number == 8 && ref?.list == true)       // a printed name in place of the heading
+        ctx.fill(CGRect(x: margin - 1, y: 37 - 8.5 * f, width: named ? part.width - 2 * margin - 40 - 17 * f : 37 * f, height: 10.5 * f))
+        if number == 1, ref?.week == true {
+            let end = ref?.icons.isEmpty == false ? ownY - 23 : part.height - 74, h = (end - top + 4) / 7
+            for n in 0..<7 { ctx.fill(CGRect(x: margin - 1, y: top - 3.5 + CGFloat(n) * h, width: 35 * f, height: 8.5 * f)) }
+        }
         ctx.fill(CGRect(x: part.width - margin - 40 - 15 * f, y: 37 - 5 * f, width: 15 * f, height: 7 * f))
         if ref != nil { ctx.fill(CGRect(x: margin - 1, y: 48 - 4.2 * f, width: 72 * f, height: 5.6 * f)) }
         guard let clean = ctx.makeImage() else { return nil }

@@ -178,7 +178,7 @@ private struct FoldPicture: View {
 
     private func apart(_ c: GraphicsContext, _ n: Int) {
         let size = n == 2 ? CGSize(width: 66, height: 94) : CGSize(width: 126, height: 89)
-        let x = (168 - size.width) / 2, y = (112 - size.height) / 2, mx = x + size.width / 2, my = y + size.height / 2
+        let x = (150 - size.width) / 2 - (n == 2 ? 0 : 6), y = (112 - size.height) / 2, mx = x + size.width / 2, my = y + size.height / 2
         area(c, [CGPoint(x: x, y: y), CGPoint(x: x + size.width, y: y), CGPoint(x: x + size.width, y: y + size.height), CGPoint(x: x, y: y + size.height)])
         line(c, [CGPoint(x: x, y: my), CGPoint(x: x + size.width, y: my)], FoldPicture.edge, 3)
         if n > 2 { line(c, [CGPoint(x: mx, y: y), CGPoint(x: mx, y: y + size.height)], FoldPicture.edge, 3) }
@@ -187,7 +187,7 @@ private struct FoldPicture: View {
 
     /// The upper half going behind: 8 1 2 3 in front, the cut along the top.
     private func strip(_ c: GraphicsContext) {
-        let x: CGFloat = 12, y: CGFloat = 58, W = 4 * w
+        let x: CGFloat = 5, y: CGFloat = 58, W = 4 * w
         area(c, [CGPoint(x: x, y: y), CGPoint(x: x + 12, y: y - 26), CGPoint(x: x + W + 12, y: y - 26), CGPoint(x: x + W, y: y)], FoldPicture.shade)
         for k in 1..<4 { line(c, [CGPoint(x: x + CGFloat(k) * w, y: y), CGPoint(x: x + CGFloat(k) * w + 12, y: y - 26)], FoldPicture.edge.opacity(0.55), 1, dash: [4, 4]) }
         area(c, [CGPoint(x: x, y: y), CGPoint(x: x + W, y: y), CGPoint(x: x + W, y: y + h), CGPoint(x: x, y: y + h)])
@@ -205,13 +205,13 @@ private struct FoldPicture: View {
     private func walls(_ c: GraphicsContext, open: CGFloat) {
         let half = cos(open * .pi / 2), d = sin(open * .pi / 2)                // how far the middle has come together, and out
         func at(_ x: CGFloat, _ y: CGFloat, _ z: CGFloat) -> CGPoint { CGPoint(x: 84 + x * 33 - y * 14, y: 58 + y * 21 - z * 34) }
-        func wall(_ a: (CGFloat, CGFloat), _ b: (CGFloat, CGFloat), _ n: Int?, _ colour: Color = FoldPicture.paper) {
+        func wall(_ a: (CGFloat, CGFloat), _ b: (CGFloat, CGFloat), _ n: Int?, _ colour: Color = FoldPicture.paper, aside: CGFloat = 0) {
             area(c, [at(a.0, a.1, 0), at(b.0, b.1, 0), at(b.0, b.1, 1), at(a.0, a.1, 1)], colour)
-            if let n { let m = at((a.0 + b.0) / 2, (a.1 + b.1) / 2, 0.5); number(c, n, m, size: 13) }
+            if let n { let m = at((a.0 + b.0) / 2, (a.1 + b.1) / 2, 0.5); number(c, n, CGPoint(x: m.x + aside, y: m.y), size: 13) }
         }
         let l = -half, r = half
         wall((l, 0), (0, -d), nil, FoldPicture.shade); wall((0, -d), (r, 0), nil, FoldPicture.shade)
-        wall((l - 1, 0), (l, 0), 8); wall((r, 0), (r + 1, 0), 3)
+        wall((l - 1, 0), (l, 0), 8, aside: open < 1 ? 0 : -8); wall((r, 0), (r + 1, 0), 3)
         if open < 1 { wall((l, 0), (0, d), 1); wall((0, d), (r, 0), 2) } else { wall((0, 0), (0, d), nil) }
         if open < 1 {
             let y: CGFloat = 97

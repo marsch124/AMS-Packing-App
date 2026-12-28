@@ -40,7 +40,7 @@ public struct NotebookShelf: Sendable {
         o["page"] = p.page; o["at"] = p.at.timeIntervalSince1970; o["folders"] = p.folders
         if let w = p.words { o["words"] = w }
         if let r = p.ref {
-            o["notebook"] = ["id": r.id, "number": r.number, "start": r.start, "size": r.size.rawValue, "pattern": r.pattern.rawValue, "icons": r.icons] as [String: Any]
+            o["notebook"] = ["id": r.id, "number": r.number, "start": r.start, "size": r.size.rawValue, "pattern": r.pattern.rawValue, "icons": r.icons, "week": r.week, "list": r.list] as [String: Any]
         }
         try JSONSerialization.data(withJSONObject: o, options: [.sortedKeys]).write(to: note(p.id), options: .atomic)
     }
@@ -60,7 +60,8 @@ public struct NotebookShelf: Sendable {
         var ref: NotebookRef?
         if let n = o["notebook"] as? [String: Any], let nid = n["id"] as? String, let number = n["number"] as? Int {
             ref = NotebookRef(id: nid, number: number, start: n["start"] as? String ?? "", size: NotebookSize(rawValue: n["size"] as? String ?? "") ?? .a4,
-                              pattern: NotebookPattern(rawValue: n["pattern"] as? String ?? "") ?? .dots, icons: n["icons"] as? [String] ?? [])
+                              pattern: NotebookPattern(rawValue: n["pattern"] as? String ?? "") ?? .dots, icons: n["icons"] as? [String] ?? [],
+                              week: n["week"] as? Bool ?? false, list: n["list"] as? Bool ?? false)
         }
         let at = (o["at"] as? Double).map(Date.init(timeIntervalSince1970:)) ?? (try? url.resourceValues(forKeys: [.creationDateKey]))?.creationDate
         return ShelfPage(id: id, page: o["page"] as? Int ?? 0, at: at ?? .distantPast, ref: ref, folders: o["folders"] as? [String: String] ?? [:], words: o["words"] as? String)

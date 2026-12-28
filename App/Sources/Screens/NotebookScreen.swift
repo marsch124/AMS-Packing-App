@@ -111,8 +111,8 @@ struct NotebookScreen: View {
                     choice("To write on") {
                         HStack(spacing: 8) { ForEach(NotebookPattern.allCases, id: \.rawValue) { tile($0) } }
                     }
-                    DropDown(title: "Week on part 1", heading: .beside, options: weeks, selected: weekAhead, id: "notebook-week", tint: blue, blank: "None") { weekAhead = $0 }
-                    DropDown(title: "Pouch\u{2019}s list on part 8", heading: .beside, options: pouches.map { ($0.id, $0.name) },
+                    DropDown(title: "Part 1: week", heading: .beside, options: weeks, selected: weekAhead, id: "notebook-week", tint: blue, blank: "None") { weekAhead = $0 }
+                    DropDown(title: "Part 8: list of", heading: .beside, options: pouches.map { ($0.id, $0.name) },
                              selected: pouches.contains { $0.id == pouchId } ? pouchId : "", id: "notebook-pouch", tint: blue, blank: "None") { pouchId = $0 }
                     if let n = sheets.first?.list?.names.count, n > Notebook.listHolds(size, icons: icons.count) {
                         note("\(Notebook.listHolds(size, icons: icons.count) - 1) of its \(n) things fit; the page says how many more there are.")

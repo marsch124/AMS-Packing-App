@@ -141,6 +141,7 @@ final class AMSPackingUITests: XCTestCase {
         tap("edc-notebook")
         XCTAssertTrue(app.buttons["notebook-print"].waitForExistence(timeout: 10)); shot("nb-print")
         tap("notebook-folds"); XCTAssertTrue(app.buttons["folds-done"].waitForExistence(timeout: 10)); shot("nb-folds"); app.swipeUp(); shot("nb-folds-2"); tap("folds-done")
+        app.segmentedControls["notebook-size"].buttons["A6"].tap(); shot("nb-a6"); app.segmentedControls["notebook-size"].buttons["A4"].tap()
         tap("notebook-pattern-squares"); shot("nb-choices")
         tap("notebook-pouch"); tap("notebook-pouch-1")
         tap("notebook-week"); shot("nb-weeks"); tap("notebook-week-0")

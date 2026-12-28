@@ -37,7 +37,7 @@ The iPhone asks the printer for the paper nearest to that. To write on: dots or 
 Part 1 may be a week (Monday first, ISO week number, the weeks from this one to eight ahead; kept as "so many weeks ahead", so
 "This week" is always this week). Part 8 may be a pouch's list: its things as on its page, one or two columns; more than fit end in "and N more", and the page says so before printing.
 
-**The code.** 20 signs, the most a 21 × 21 square code holds: `AMSN`, page 1–8, size and pattern (one figure), the notebook's id
+**The code.** 20 signs, the most a 21 × 21 square code holds: `AMSN`, page 1–8, one sign for size, pattern, week and list, the notebook's id
 (4 signs), its number (3, base 36), its start day (3, days since 1 Jan 2026, base 36), the ids of his own icons (2 + 2, `--` = none).
 The foot is where it was; his own icons stand in a row 42 points above it. A sheet printed until 0.140 carries `AMSPACKING-P<page>` and
 reads as before: no number, no own icons. Versions before 0.141 cannot read the new sheets.
@@ -61,10 +61,10 @@ app says so on the shelf. The picture is written first, then its note; a picture
 read says so and never looks empty. Remove asks, then deletes the file: there is no undo. Scanning a page again keeps both.
 
 **Handwriting.** Apple's text recognition on the device (`VNRecognizeTextRequest`, accurate, en-US and sv-SE, those the device
-has). The printed words are covered first. Read one page after another after a scan; a page not read yet is tried again when the shelf opens. The search
+has). The printed words of the page are covered first, all but the names on a pouch's list. Read one page after another after a scan; a page not read yet is tried again when the shelf opens. The search
 wants every word typed, ignores capitals and accents, and looks in the words, the folders and "notebook 12".
 
 **Limits.** Four A6 notebooks on an uncut A4 are too small to scan at once: cut them apart first. One scan of two uncut A5 works.
 A page of an A6 is 37 × 52 mm; its icons are 3 mm.
 
-**Tests.** `NotebookTests` (9); screen test `testNotebookShelf` (`-uiTestingEDC`; there Print takes the number without a printer).
+**Tests.** `NotebookTests` (8); screen test `testNotebookShelf` (`-uiTestingEDC`; there Print takes the number without a printer).
