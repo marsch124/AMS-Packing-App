@@ -49,7 +49,7 @@ specification. Then this file goes.
 
 **Not needed for a year.** Counted from the first tick or change after 0.140. A thing is asked about when it was not ticked in this pouch for a year. A pouch not used itself for a year is not asked about. Not shown on the pouch during a check. Keep starts the year again. Take out leaves the thing in Your things.
 
-**Dots.** At most one for each thing, numbered in the pouch's order. They hold for the photo they were placed on; after another photo the app asks: Keep them, Move them, Remove.
+**Dots.** At most one for each thing, numbered in the pouch's order. They hold for the photo they were placed on; after another photo the app asks: Keep them, Move them, Remove dots.
 
 **Layout lines.** Thirds. Over the iPhone's camera they are a guide, not the exact edge of the picture. A picture that was picked, or any photo on the Mac, has Straighten: turn up to 15 degrees either way, up to three times larger, drag. No empty corner can appear, and the picture keeps its shape.
 

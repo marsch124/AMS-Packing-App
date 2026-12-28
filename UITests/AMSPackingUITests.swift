@@ -220,6 +220,10 @@ final class AMSPackingUITests: XCTestCase {
         XCTAssertTrue(app.buttons["edc-fixed"].waitForExistence(timeout: 10)); tap("edc-usedup")
         XCTAssertTrue(any("edc-on-tobuy").waitForExistence(timeout: 5)); shot("th-thing-broken"); tap("edc-thing-done")
         XCTAssertTrue(app.buttons["edc-move-1"].waitForExistence(timeout: 10)); shot("th-broken-row")
+        // The row's menu, held.
+        app.buttons["edc-thing-3"].firstMatch.press(forDuration: 1.2)
+        let used = app.buttons["Used up: put on To buy"].firstMatch; XCTAssertTrue(used.waitForExistence(timeout: 5), "no menu on the row"); shot("th-row-menu"); used.tap()
+        XCTAssertTrue(app.staticTexts["On To buy"].firstMatch.waitForExistence(timeout: 5))
         tap("edc-thing-2"); tap("edc-fixed"); XCTAssertTrue(app.buttons["edc-broken"].waitForExistence(timeout: 5)); tap("edc-thing-done")
         // The pouch's own pages.
         more("Weight"); XCTAssertTrue(any("edc-weight-total").label.contains("305"), any("edc-weight-total").label); shot("th-weight"); tap("edc-weight-done")

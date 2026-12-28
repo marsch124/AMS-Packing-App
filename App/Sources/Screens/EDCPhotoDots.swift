@@ -51,6 +51,7 @@ struct EDCDotsPart: View {
     let tint: Color
     let fill: Color
     let open: (String) -> Void
+    let straighten: () -> Void
     @EnvironmentObject var model: LibraryModel
     @State private var editing = false
     var body: some View {
@@ -64,7 +65,7 @@ struct EDCDotsPart: View {
                         Button("Keep them") { model.change(named: "Keep the dots") { $0.setEDCDots(id: pouchId, dots) } }
                             .buttonStyle(EDCEven(tint: fill, filled: true)).accessibilityIdentifier("edc-dots-keep")
                         Button("Move them") { editing = true }.buttonStyle(EDCEven(tint: tint)).accessibilityIdentifier("edc-dots-move")
-                        Button("Remove") { model.change(named: "Remove the dots") { $0.setEDCDots(id: pouchId, []) } }
+                        Button("Remove dots") { model.change(named: "Remove the dots") { $0.setEDCDots(id: pouchId, []) } }
                             .buttonStyle(EDCEven(tint: tint)).accessibilityIdentifier("edc-dots-remove")
                     }
                     .focusEffectDisabled()
@@ -83,8 +84,12 @@ struct EDCDotsPart: View {
                     }
                 }
             }
-            Button(dots.isEmpty ? "Put numbered dots on it" : "Edit the dots") { editing = true }
-                .buttonStyle(SmallOutlineButtonStyle(tint: tint)).focusEffectDisabled().accessibilityIdentifier("edc-dots-edit")
+            HStack(spacing: 8) {
+                Button(dots.isEmpty ? "Put numbered dots on it" : "Edit the dots") { editing = true }
+                    .buttonStyle(SmallOutlineButtonStyle(tint: tint)).accessibilityIdentifier("edc-dots-edit")
+                Button("Straighten", action: straighten).buttonStyle(SmallOutlineButtonStyle(tint: tint)).accessibilityIdentifier("edc-photo-straighten")
+            }
+            .focusEffectDisabled()
         }
         .sheet(isPresented: $editing) { EDCDotsEdit(pouchId: pouchId).environmentObject(model) }
     }

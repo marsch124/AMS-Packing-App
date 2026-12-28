@@ -719,9 +719,10 @@ struct EDCPhotoScreen: View {
             if let photo, let image = PhotoThumbs.image(photo, side: 530) {
                 EDCDottedPhoto(image: image, dots: role == .open ? model.library.edcDots(id: pouchId).dots : [], tint: EDCScreen.fill(p?.colour ?? ""),
                                name: { id in model.library.items.first { $0.id == id }?.name ?? "" }) { thing = Opened(id: $0) }
-                if role == .open { EDCDotsPart(pouchId: pouchId, tint: tint, fill: EDCScreen.fill(p?.colour ?? "")) { thing = Opened(id: $0) } }
-                Button("Straighten") { straighten = Straight(photo: photo) }.buttonStyle(SmallOutlineButtonStyle(tint: tint)).focusEffectDisabled()
-                    .accessibilityIdentifier("edc-photo-straighten")
+                if role == .open {
+                    EDCDotsPart(pouchId: pouchId, tint: tint, fill: EDCScreen.fill(p?.colour ?? ""), open: { thing = Opened(id: $0) }) { straighten = Straight(photo: photo) }
+                } else { Button("Straighten") { straighten = Straight(photo: photo) }.buttonStyle(SmallOutlineButtonStyle(tint: tint)).focusEffectDisabled()
+                    .accessibilityIdentifier("edc-photo-straighten") }
             } else { Spacer(minLength: 0) }
             PhotoTakers(id: "edc-photo-take", testTitle: "Photo of the pouch", tint: tint, guide: true) { keep($0) }
                 .needsLine($problem, typed: photo?.id, id: "edc-photo-problem")
