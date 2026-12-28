@@ -181,6 +181,50 @@ final class AMSPackingUITests: XCTestCase {
         bells.tap(); XCTAssertTrue(bells.isSelected); shot("ch-settings")
     }
 
+    /// The notebook's shelf (0.139): an own icon is made, a notebook printed (no printer in a test), a scanned
+    /// page kept, found by its handwriting, looked at and removed.
+    func testNotebookShelf() {
+        let app = launch("-uiTestingEDC")
+        func shot(_ n: String) { let a = XCTAttachment(screenshot: app.screenshot()); a.name = n; a.lifetime = .keepAlways; add(a) }
+        func tap(_ id: String) {
+            let b = app.buttons[id]
+            XCTAssertTrue(b.waitForExistence(timeout: 10), "no \(id)")
+            for _ in 0..<5 where !b.isHittable { app.swipeUp() }
+            b.tap()
+        }
+        tap("edc-notebook")
+        XCTAssertTrue(app.buttons["notebook-print"].waitForExistence(timeout: 10)); shot("nb-print")
+        tap("notebook-folds"); XCTAssertTrue(app.buttons["folds-done"].waitForExistence(timeout: 10)); shot("nb-folds"); app.swipeUp(); shot("nb-folds-2"); tap("folds-done")
+        app.segmentedControls["notebook-size"].buttons["A6"].tap(); shot("nb-a6"); app.segmentedControls["notebook-size"].buttons["A4"].tap()
+        tap("notebook-pattern-squares"); shot("nb-choices")
+        tap("notebook-pouch"); tap("notebook-pouch-1")
+        tap("notebook-week"); shot("nb-weeks"); tap("notebook-week-0")
+        tap("notebook-icons"); tap("own-add")
+        let name = app.textFields["own-name-0"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5)); tap("own-save")
+        XCTAssertTrue(app.staticTexts["own-problem"].waitForExistence(timeout: 5), "saved an icon without a name")
+        name.tap(); name.typeText("Recipes"); shot("nb-icons"); tap("own-save")
+        XCTAssertTrue(app.buttons["own-save"].waitForNonExistence(timeout: 5))
+        for _ in 0..<4 where !app.buttons["notebook-print"].isHittable { app.swipeDown() }
+        shot("nb-ready"); tap("notebook-print")
+        XCTAssertTrue(app.staticTexts["notebook-said"].waitForExistence(timeout: 5)); shot("nb-printed")
+        tap("notebook-scan")
+        XCTAssertTrue(app.descendants(matching: .any)["scan-shelf-0-kept"].waitForExistence(timeout: 40), "the page is not on the shelf"); shot("nb-scan")
+        // Held until everything circled is on its way.
+        XCTAssertTrue(app.descendants(matching: .any)["scan-busy"].waitForNonExistence(timeout: 20), "still sending")
+        XCTAssertFalse(app.descendants(matching: .any)["scan-missed"].exists, "all 8 pages were read")
+        tap("scan-done"); tap("notebook-shelf")
+        XCTAssertTrue(app.buttons["shelf-page-7"].waitForExistence(timeout: 10), "not all 8 pages are on the shelf"); shot("nb-shelf")
+        let find = app.textFields["shelf-search"]
+        find.tap(); find.typeText("lamp")
+        // Read in the background: the first page is there as soon as its words are.
+        XCTAssertTrue(app.buttons["shelf-page-0"].waitForExistence(timeout: 60), "the handwriting was not found")
+        XCTAssertFalse(app.buttons["shelf-page-1"].exists, "a page without the word was found"); shot("nb-found")
+        tap("shelf-page-0"); XCTAssertTrue(app.buttons["shelf-remove"].waitForExistence(timeout: 10)); sleep(1); shot("nb-page")
+        tap("shelf-remove"); shot("nb-remove"); tap("shelf-remove-yes")
+        XCTAssertTrue(app.staticTexts["shelf-none"].waitForExistence(timeout: 10), "the page is still there")
+    }
+
     /// A named screen or container. The SAME SwiftUI container is a Group to the Mac,
     /// an Other to the iPhone — and when its content is a scroll view, the iPhone puts
     /// the name on the ScrollView instead (all three found by dumping the tree, not by

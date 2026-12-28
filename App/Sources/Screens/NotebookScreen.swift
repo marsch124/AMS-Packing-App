@@ -8,23 +8,52 @@ import MessageUI
 import PDFKit
 #endif
 
-// The folded notebook (0.136): one A4 in 8 parts to print, and its pages scanned back in — each goes
-// by itself where the pen circled.
+// The folded notebook (0.136, 0.139): a paper in 8 parts to print, and its pages scanned back in — each goes
+// by itself where the pen circled, and is kept on the shelf.
 
 struct NotebookScreen: View {
+    @EnvironmentObject var model: LibraryModel
     @Environment(\.dismiss) private var dismiss
+    // His last choices, on this device: the page opens ready to print.
     @AppStorage("ams.notebook.fold") private var foldRaw = NotebookFold.booklet.rawValue
+    @AppStorage("ams.notebook.size") private var sizeRaw = NotebookSize.a4.rawValue
+    /// A5 and A6: several on one A4, to cut apart. Off: on paper of their own size.
+    @AppStorage("ams.notebook.onA4") private var onA4 = true
+    @AppStorage("ams.notebook.pattern") private var patternRaw = NotebookPattern.dots.rawValue
+    /// The pouch whose things are printed on part 8 ("" = none).
+    @AppStorage("ams.notebook.pouch") private var pouchId = ""
+    /// The week on part 1, counted from this one ("" = none).
+    @AppStorage("ams.notebook.week") private var weekAhead = ""
+    @AppStorage("ams.notebook.keep") private var keep = true
     /// Where Mail's ready mail goes, on this device only.
     @AppStorage("ams.notebook.mail") private var mailTo = ""
     @State private var scanning = false
     @State private var reading = false
+    /// "3 of 12" while more than one picture is read.
+    @State private var step = ""
     @State private var problem = ""
+    @State private var said = ""
     @State private var scan: ScanResult?
+    @State private var page: Page?
+    /// Pages on the shelf, and the highest notebook number among them (nil = the shelf cannot be read).
+    @State private var kept: Int? = 0
+    @State private var highest = 0
+    #if os(macOS)
+    @State private var printed: PrintEnd?
+    #endif
+
+    enum Page: String, Identifiable { case shelf, folds, icons; var id: String { rawValue } }
 
     private var fold: NotebookFold { NotebookFold(rawValue: foldRaw) ?? .booklet }
+    private var size: NotebookSize { NotebookSize(rawValue: sizeRaw) ?? .a4 }
+    private var pattern: NotebookPattern { NotebookPattern(rawValue: patternRaw) ?? .dots }
+    private var cutA4: Bool { size != .a4 && onA4 }
 
     var body: some View {
         let blue = AppSection.home.color
+        let library = model.library
+        let pouches = library.edcPouches(), icons = library.notebookIcons()
+        let refs = next(library)
         VStack(spacing: 0) {
             HStack(spacing: 8) {
                 IconMark(path: EDCMark.book, size: 28).foregroundStyle(blue)
@@ -32,33 +61,79 @@ struct NotebookScreen: View {
                 Spacer()
                 Button("Done") { dismiss() }
                     .buttonStyle(HeaderButtonStyle(tint: blue)).focusEffectDisabled()
-                    .keyboardShortcut(.cancelAction).commandS { dismiss() }
+                    .keyboardShortcut(.cancelAction).commandS(when: !reading) { dismiss() }
+                    .disabled(reading)
                     .accessibilityIdentifier("notebook-done")
             }
             .padding(16)
             KeyboardAwayScroll {
                 VStack(alignment: .leading, spacing: 10) {
-                    Picker("Fold", selection: $foldRaw) {
-                        Text("Booklet, one cut").tag(NotebookFold.booklet.rawValue)
-                        Text("Fold only").tag(NotebookFold.plain.rawValue)
-                    }
-                    .pickerStyle(.segmented).labelsHidden().accessibilityIdentifier("notebook-fold")
-                    SheetPreview(fold: fold)
                     HStack(spacing: 8) {
-                        main("Print on A4", EDCMark.printer, blue, "notebook-print") { print() }
-                        main(reading ? "Reading\u{2026}" : "Scan pages", EDCMark.scan, EDCLook.goFill, "notebook-scan") { if !reading { problem = ""; startScan() } }
+                        main("Print on \(cutA4 ? "A4" : size.title)", EDCMark.printer, blue, "notebook-print") { if !reading { print() } }
+                        main(reading ? "Reading\(step)\u{2026}" : "Scan pages", EDCMark.scan, EDCLook.goFill, "notebook-scan") { if !reading { problem = ""; startScan() } }
                     }
                     if !problem.isEmpty {
                         Text(problem).font(.system(.subheadline, weight: .semibold)).foregroundStyle(AppSection.actions.color)
                             .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("notebook-problem")
                     }
-                    heading("Fold it", AppSection.templates.color)
-                    steps(fold == .booklet ? ["Fold into 8 parts, then open it again.", "Cut along the solid line in the middle.",
-                                              "Fold lengthwise, push the two ends together.", "Fold round, with page 1 in front."]
-                                           : ["Fold in half, short side to short side.", "Fold in half the same way again.", "Fold in half once more."], AppSection.templates.color)
+                    if !said.isEmpty {
+                        Text(said).font(.system(.subheadline, weight: .semibold)).foregroundStyle(EDCLook.go)
+                            .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("notebook-said")
+                    }
+                    HStack(spacing: 8) {
+                        door("Shelf", kept == nil ? "Cannot be read" : kept == 1 ? "1 page" : "\(kept ?? 0) pages", ShelfLook.mark, ShelfLook.tint, "notebook-shelf") { page = .shelf }
+                        door("How to fold", "In pictures", NotebookFolds.mark, AppSection.templates.color, "notebook-folds") { page = .folds }
+                    }
+                    .disabled(reading).opacity(reading ? 0.45 : 1)
+
+                    heading("The next one", blue)
+                    let sheets = sheets(refs, library)
+                    SheetPreview(sheets: sheets, cutA4: cutA4, key: "\(refs) \(foldRaw) \(cutA4) \(icons) \(sheets.first?.list?.names ?? []) \(pouchId) \(sheets.first?.week?.days ?? [])").equatable()
+                    Text(refs.count == 1 ? "Notebook \(refs[0].number)" : "Notebooks \(refs[0].number) to \(refs[refs.count - 1].number), \(refs.count) on one A4")
+                        .font(.system(.footnote)).foregroundStyle(Theme.muted).accessibilityIdentifier("notebook-number")
+                    choice("Paper") {
+                        Picker("Paper", selection: $sizeRaw) { ForEach(NotebookSize.allCases, id: \.rawValue) { Text($0.title).tag($0.rawValue) } }
+                            .pickerStyle(.segmented).labelsHidden().accessibilityIdentifier("notebook-size")
+                    }
+                    if size != .a4 {
+                        choice("Print on") {
+                            Picker("Print on", selection: $onA4) {
+                                Text("A4, cut in \(Notebook.onA4(size))").tag(true)
+                                Text("\(size.title) paper").tag(false)
+                            }
+                            .pickerStyle(.segmented).labelsHidden().accessibilityIdentifier("notebook-on")
+                        }
+                        note(size == .a5 ? "One page is 5 \u{00D7} 7 cm." : "One page is 3.7 \u{00D7} 5 cm, very small: circle with a thin pen.")
+                    }
+                    choice("Fold") {
+                        Picker("Fold", selection: $foldRaw) {
+                            Text("Booklet, one cut").tag(NotebookFold.booklet.rawValue)
+                            Text("Fold only").tag(NotebookFold.plain.rawValue)
+                        }
+                        .pickerStyle(.segmented).labelsHidden().accessibilityIdentifier("notebook-fold")
+                    }
+                    choice("To write on") {
+                        HStack(spacing: 8) { ForEach(NotebookPattern.allCases, id: \.rawValue) { tile($0) } }
+                    }
+                    DropDown(title: "Part 1: week", heading: .beside, options: weeks, selected: weekAhead, id: "notebook-week", tint: blue, blank: "None") { weekAhead = $0 }
+                    DropDown(title: "Part 8: list of", heading: .beside, options: pouches.map { ($0.id, $0.name) },
+                             selected: pouches.contains { $0.id == pouchId } ? pouchId : "", id: "notebook-pouch", tint: blue, blank: "None") { pouchId = $0 }
+                    if let n = sheets.first?.list?.names.count, n > Notebook.listHolds(size, icons: icons.count) {
+                        note("\(Notebook.listHolds(size, icons: icons.count) - 1) of its \(n) things fit; the page says how many more there are.")
+                    }
+                    ownIcons(icons).disabled(reading).opacity(reading ? 0.45 : 1)
+
                     heading("Send a page", EDCLook.go)
-                    steps(["With a pen, circle one or more of the four icons at the foot of the page. Keep the ring close to the icon.", "Scan the page, or the whole sheet.",
-                           "It goes there by itself; Mail opens a ready mail you send."], EDCLook.goFill)
+                    steps(["With a pen, circle one or more of the icons at the foot of the page. Keep the ring close to the icon.",
+                           cutA4 ? "Cut the notebooks apart, then scan a page or a whole sheet." : "Scan the page, or the whole sheet.",
+                           "It goes there by itself; Mail opens a ready mail you send. Your own icon keeps it on the shelf in its folder."], EDCLook.goFill)
+                    Toggle(isOn: $keep) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Keep scanned pages on the shelf").font(.system(.callout)).foregroundStyle(Theme.ink)
+                            Text("On this \(SyncCard.device) only.").font(.system(.footnote)).foregroundStyle(Theme.muted)
+                        }
+                    }
+                    .tint(AppSection.events.color).accessibilityIdentifier("notebook-keep")
                     HStack(spacing: 8) {
                         Text("Mail goes to").font(.system(.callout)).foregroundStyle(Theme.ink)
                         TextField("your address", text: $mailTo).textFieldStyle(.plain).font(.system(.callout))
@@ -76,28 +151,137 @@ struct NotebookScreen: View {
             }
         }
         .background(Theme.bg.ignoresSafeArea())
-        .sheet(item: $scan) { ScanSheet(result: $0, mailTo: mailTo) }
+        .onAppear(perform: count)
+        // A scan is not lost by a swipe: the page stays until every picture is read.
+        .interactiveDismissDisabled(reading)
+        .sheet(item: $scan, onDismiss: count) { ScanSheet(result: $0, mailTo: mailTo).environmentObject(model) }
+        .sheet(item: $page, onDismiss: count) { p in
+            switch p {
+            case .shelf: ShelfScreen().environmentObject(model)
+            case .folds: FoldGuide(fold: fold, cut: cutA4 ? Notebook.onA4(size) : 1)
+            case .icons: NotebookIconsScreen().environmentObject(model)
+            }
+        }
         #if os(iOS)
         .fullScreenCover(isPresented: $scanning) {
-            DocumentCamera { images, wrong in
+            DocumentCamera { source, wrong in
                 scanning = false
-                if !images.isEmpty { read(images) } else if wrong { problem = "The camera could not scan. Allow it in the iPhone\u{2019}s Settings \u{25B8} Packing, then try again." }
+                if let source { read(source) } else if wrong { problem = "The camera could not scan. Allow it in the iPhone\u{2019}s Settings \u{25B8} Packing, then try again." }
             }
             .ignoresSafeArea()
         }
         #else
         .fileImporter(isPresented: $scanning, allowedContentTypes: [.image], allowsMultipleSelection: true) { r in
-            guard case .success(let urls) = r else { return }
-            read(urls.compactMap { url in
-                let granted = url.startAccessingSecurityScopedResource()
-                defer { if granted { url.stopAccessingSecurityScopedResource() } }
-                return (try? Data(contentsOf: url)).flatMap { JPEG.make(from: $0, maxSide: 4600) }.flatMap(cgImage)
-            })
+            switch r {
+            case .failure(let e): problem = "The pictures could not be opened: \(e.localizedDescription)"
+            case .success(let urls):
+                read(ScanSource(count: urls.count, name: { urls[$0].lastPathComponent }) { n in
+                    let url = urls[n], granted = url.startAccessingSecurityScopedResource()
+                    defer { if granted { url.stopAccessingSecurityScopedResource() } }
+                    return (try? Data(contentsOf: url)).flatMap { JPEG.make(from: $0, maxSide: 4600) }.flatMap(cgImage)
+                })
+            }
         }
         .frame(minWidth: 560, minHeight: 680)
         #endif
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("notebook-page")
+    }
+
+    // MARK: The next notebook
+
+    /// The numbers the next print carries. The ids are for show: a print makes its own.
+    private func next(_ library: Library) -> [NotebookRef] {
+        library.nextNotebooks(cutA4 ? Notebook.onA4(size) : 1, seen: highest, today: Today.local, size: size, pattern: pattern)
+            .enumerated().map { n, r in var r = r; r.id = "SHO\(n)"; return r }
+    }
+
+    private func sheets(_ refs: [NotebookRef], _ library: Library) -> [NotebookSheet] {
+        let icons = library.notebookIcons().map { NotebookSheet.Icon(id: $0.id, name: $0.name, mark: SVGPath.path(EDCLook.icon($0.icon)).cgPath) }
+        var list: (String, [String])?
+        if let p = library.edcPouch(id: pouchId), library.edcPouches().contains(where: { $0.id == pouchId }) {
+            list = (p.name, library.edcRows(id: pouchId, today: Today.local).map(\.item.name))
+        }
+        let week = Int(weekAhead).flatMap { NotebookWeek(today: Today.local, ahead: $0) }
+        return refs.map { NotebookSheet(fold: fold, ref: $0, icons: icons, list: list, week: week) }
+    }
+
+    private var weeks: [(value: String, label: String)] {
+        (0..<9).compactMap { n in
+            NotebookWeek(today: Today.local, ahead: n).map { ("\(n)", n == 0 ? "This week, \($0.range)" : n == 1 ? "Next week, \($0.range)" : "Week \($0.number), \($0.range)") }
+        }
+    }
+
+    private func count() {
+        do {
+            let pages = try ShelfKeeper.shelf.pages()
+            kept = pages.count; highest = pages.compactMap(\.ref?.number).max() ?? 0
+        } catch { kept = nil }
+    }
+
+    // MARK: Parts of the page
+
+    private func choice<V: View>(_ title: String, @ViewBuilder _ what: () -> V) -> some View {
+        HStack(spacing: 10) {
+            Text(title).font(.system(.callout)).foregroundStyle(Theme.ink).frame(width: 84, alignment: .leading)
+            what()
+        }
+    }
+
+    private func note(_ s: String) -> some View {
+        Text(s).font(.system(.footnote)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func tile(_ p: NotebookPattern) -> some View {
+        let on = p == pattern, blue = AppSection.home.color
+        return Button { patternRaw = p.rawValue } label: {
+            VStack(spacing: 3) {
+                PatternPicture(pattern: p).frame(height: 34).clipShape(RoundedRectangle(cornerRadius: 5))
+                    .overlay(RoundedRectangle(cornerRadius: 5).stroke(on ? blue : Theme.faint, lineWidth: on ? 2.5 : 1))
+                Text(p.title).font(.system(.footnote, weight: on ? .semibold : .regular)).foregroundStyle(on ? blue : Theme.ink)
+            }
+            .frame(maxWidth: .infinity).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).focusEffectDisabled()
+        .accessibilityLabel(p.title).accessibilityAddTraits(on ? .isSelected : []).accessibilityIdentifier("notebook-pattern-\(p.rawValue)")
+    }
+
+    private func ownIcons(_ icons: [NotebookIcon]) -> some View {
+        HStack(spacing: 10) {
+            Text("Your own icons").font(.system(.callout)).foregroundStyle(Theme.ink)
+            if icons.isEmpty { Text("None").font(.system(.callout)).foregroundStyle(Theme.muted) }
+            ForEach(icons) { i in
+                HStack(spacing: 4) {
+                    IconMark(path: EDCLook.icon(i.icon), size: 20)
+                    Text(i.name).font(.system(.footnote)).lineLimit(1)
+                }
+                .foregroundStyle(ShelfLook.tint)
+            }
+            Spacer(minLength: 0)
+            Button("Edit") { page = .icons }
+                .buttonStyle(SmallOutlineButtonStyle(tint: AppSection.home.color)).focusEffectDisabled()
+                .accessibilityLabel("Edit your own icons").accessibilityIdentifier("notebook-icons")
+        }
+    }
+
+    private func door(_ title: String, _ sub: String, _ mark: String, _ tint: Color, _ id: String, _ open: @escaping () -> Void) -> some View {
+        Button(action: open) {
+            HStack(spacing: 8) {
+                IconMark(path: mark, size: 26).foregroundStyle(tint)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(title).font(.system(.callout, weight: .semibold)).foregroundStyle(tint)
+                    Text(sub).font(.system(.footnote)).foregroundStyle(Theme.muted)
+                }
+                .lineLimit(1).minimumScaleFactor(0.8)
+                Spacer(minLength: 0)
+                IconMark(path: EDCMark.chevron, size: 16).foregroundStyle(Theme.faint)
+            }
+            .padding(.horizontal, 10).padding(.vertical, 6)
+            .background(RoundedRectangle(cornerRadius: 12).fill(Theme.card))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.line, lineWidth: 1))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).focusEffectDisabled().accessibilityElement(children: .combine).accessibilityIdentifier(id)
     }
 
     private func main(_ words: String, _ mark: String, _ tint: Color, _ id: String, _ press: @escaping () -> Void) -> some View {
@@ -129,86 +313,257 @@ struct NotebookScreen: View {
     // MARK: Print
 
     private func print() {
-        let pdf = Notebook.pdf(fold)
+        problem = ""; said = ""
+        let library = model.library
+        let refs = library.nextNotebooks(cutA4 ? Notebook.onA4(size) : 1, seen: highest, today: Today.local, size: size, pattern: pattern)
+        let pdf = Notebook.pdf(sheets(refs, library), cutA4: cutA4)
+        guard !pdf.isEmpty else { problem = "The page could not be made."; return }
+        let paper = Notebook.paper(size, cutA4: cutA4).size
+        // A screen test never opens a printer's window.
+        if AMSPackingApp.testing { took(refs); return }
         #if os(iOS)
         let c = UIPrintInteractionController.shared
         let info = UIPrintInfo(dictionary: nil)
-        info.jobName = "Notebook"; info.orientation = .landscape; info.outputType = .grayscale; info.duplex = .none
+        info.jobName = "Notebook"; info.orientation = paper.width > paper.height ? .landscape : .portrait; info.outputType = .grayscale; info.duplex = .none
         c.printInfo = info
+        // Each notebook has its own number: a second copy would be a second notebook with the same one.
+        c.showsNumberOfCopies = false
         c.printingItem = pdf
-        if !c.present(animated: true) { problem = "This iPhone cannot print now." }
+        PaperChooser.shared.want = CGSize(width: min(paper.width, paper.height), height: max(paper.width, paper.height))
+        c.delegate = PaperChooser.shared
+        let up = c.present(animated: true) { c, done, wrong in
+            c.showsNumberOfCopies = true
+            if done { took(refs) } else if let wrong { problem = "Not printed: \(wrong.localizedDescription)" }
+        }
+        if !up { problem = "This iPhone cannot print now." }
         #else
         let info = NSPrintInfo.shared.copy() as? NSPrintInfo ?? NSPrintInfo()
-        info.paperSize = Notebook.sheet; info.orientation = .landscape
+        info.paperSize = paper; info.orientation = paper.width > paper.height ? .landscape : .portrait
         info.topMargin = 0; info.bottomMargin = 0; info.leftMargin = 0; info.rightMargin = 0
-        // Its own size: scaled to fit, the parts would no longer meet the folds.
-        guard let op = PDFDocument(data: pdf)?.printOperation(for: info, scalingMode: .pageScaleNone, autoRotate: true) else { problem = "Could not print."; return }
-        op.jobTitle = "Notebook"
-        if let window = NSApp.keyWindow { op.runModal(for: window, delegate: nil, didRun: nil, contextInfo: nil) } else { op.run() }
+        // The print window first, by itself, then the print: in between the copies are set to one again, for
+        // each notebook has its own number and a preset can bring its own count. The page above shows the paper.
+        let panel = NSPrintPanel(), window = NSApp.keyWindow
+        panel.options = []
+        func go() {
+            let settings = OpaquePointer(info.pmPrintSettings())
+            PMSetCopies(settings, 1, false)
+            info.updateFromPMPrintSettings()
+            info.dictionary()[NSPrintInfo.AttributeKey.copies] = 1
+            // Its own size: scaled to fit, the parts would no longer meet the folds.
+            guard let op = PDFDocument(data: pdf)?.printOperation(for: info, scalingMode: .pageScaleNone, autoRotate: true) else { problem = "Could not print."; return }
+            op.jobTitle = "Notebook"; op.showsPrintPanel = false
+            if let window {
+                let end = PrintEnd { done in
+                    if done { took(refs) } else { problem = "Not printed." }
+                    printed = nil
+                }
+                printed = end                                       // held until the print says how it went
+                op.runModal(for: window, delegate: end, didRun: #selector(PrintEnd.ran(_:success:info:)), contextInfo: nil)
+            } else if op.run() { took(refs) } else { problem = "Not printed." }
+        }
+        if let window {
+            // The next turn: the print window has gone by then, and another can come up.
+            panel.beginSheet(using: info, on: window) { r in if r == .printed { DispatchQueue.main.async { go() } } }
+        } else if panel.runModal(with: info) == NSApplication.ModalResponse.OK.rawValue { go() }
         #endif
+    }
+
+    /// Printed: only now are the numbers taken, so a print he cancels leaves no gap.
+    private func took(_ refs: [NotebookRef]) {
+        let ok = model.change(undoable: false) { $0.keepPrinted(refs, device: SyncCard.device) }
+        if ok { said = refs.count == 1 ? "Notebook \(refs[0].number) printed." : "Notebooks \(refs[0].number) to \(refs[refs.count - 1].number) printed." }
+        else { problem = "Printed, but its number could not be kept: the next one will carry it too. Their pages stay apart all the same." }
     }
 
     // MARK: Scan
 
     private func startScan() {
-        if PhotoTakers.drawn { read([Notebook.sampleScan()].compactMap { $0 }); return }
+        if PhotoTakers.drawn {
+            // As he would: a sheet with his own icons once he has some, else one from before 0.139.
+            let library = model.library
+            let sheet = library.notebookIcons().isEmpty ? nil : library.printedNotebooks().last.flatMap { sheets([$0.ref], library).first }
+            read(ScanSource(count: 1) { _ in sheet.map { Notebook.sampleScan($0) } ?? Notebook.sampleScan() }); return
+        }
         #if os(iOS)
         guard VNDocumentCameraViewController.isSupported else { problem = "This device has no scanner."; return }
         #endif
         scanning = true
     }
 
-    private func read(_ images: [CGImage]) {
-        guard !images.isEmpty else { problem = "No picture could be read."; return }
-        reading = true
+    /// Picture by picture: each one's pages are on the shelf before the next is looked at, and only small
+    /// pictures stay in memory, so a scan may be as long as he likes.
+    private func read(_ source: ScanSource) {
+        guard source.count > 0, !reading else { return }
+        reading = true; problem = ""; said = ""
+        let keep = keep, at = Date()
         Task {
-            let found = await Task.detached(priority: .userInitiated) { images.flatMap(Notebook.read) }.value
+            var pages: [ScanPage] = [], report = ScanReport(), wrong: String?
+            for n in 0..<source.count {
+                step = source.count == 1 ? "" : " \(n + 1) of \(source.count)"
+                let got = await Task.detached(priority: .userInitiated) { ScanPage.read(source, n, keep: keep) }.value
+                guard let got else { report.couldNotOpen(source.name(n)); continue }
+                report.add(got.map { ($0.page.ref, $0.page.page) }, room: source.cut ? got.first?.room ?? 0 : 0)
+                for g in got {
+                    var p = g.page
+                    if keep || !p.own.isEmpty {
+                        do {
+                            guard let jpeg = g.shelf else { throw CocoaError(.fileWriteUnknown) }
+                            let names = p.own.map { ($0, model.library.notebookIcon(id: $0)?.name ?? "Your own icon") }
+                            p.shelved = try ShelfKeeper.shelf.add(jpeg: jpeg, page: p.page, ref: p.ref, folders: Dictionary(names, uniquingKeysWith: { a, _ in a }), at: at)
+                        } catch { p.unkept = true; wrong = error.localizedDescription }
+                    }
+                    pages.append(p)
+                }
+            }
+            ShelfReader.shared.readNew()
             // The camera has closed before the result opens: a page opened meanwhile would be dropped.
             try? await Task.sleep(for: .milliseconds(600))
-            reading = false
-            if found.isEmpty {
-                problem = "No notebook page found. The small square at the foot must be in the picture, flat and sharp."
-            } else { scan = ScanResult(pages: found) }
+            reading = false; step = ""; count()
+            if pages.isEmpty {
+                let none = "No notebook page found. The small square at the foot must be in the picture, flat and sharp." + (cutA4 ? " Cut the notebooks apart first." : "")
+                problem = (report.unopenedWords + (report.pictures > 0 ? [none] : [])).joined(separator: " ")
+            } else { scan = ScanResult(pages: pages, at: at, missed: report.words, wrong: wrong) }
         }
     }
 }
 
-/// The sheet as it prints: white paper by night too. A view of its own, so it is drawn once per fold
-/// and not again at each letter typed under it.
-private struct SheetPreview: View {
-    let fold: NotebookFold
-    var body: some View {
-        Canvas { ctx, size in
-            let k = size.width / Notebook.sheet.width
-            ctx.withCGContext { cg in
-                cg.translateBy(x: 0, y: size.height); cg.scaleBy(x: k, y: -k)
-                Notebook.draw(fold, in: cg)
+/// The pictures of a scan, each opened only when it is its turn.
+struct ScanSource: @unchecked Sendable {
+    let count: Int
+    /// Cut to the paper's edges, as Apple's scanner does: only then its size says how much of a sheet it shows.
+    var cut = false
+    var name: (Int) -> String = { _ in "" }
+    let picture: (Int) -> CGImage?
+}
+
+/// A page read, small enough to hold many: a little picture to show and the whole one packed.
+struct ScanPage: Sendable {
+    let page: Int
+    let circled: [NotebookDoor]
+    let ref: NotebookRef?
+    let own: [String]
+    let small: CGImage?
+    let jpeg: Data?
+    /// The page on the shelf; `unkept`: it could not be written.
+    var shelved: ShelfPage?
+    var unkept = false
+
+    /// nil: the picture could not be opened. `shelf`: as the shelf keeps it.
+    static func read(_ source: ScanSource, _ n: Int, keep: Bool) -> [(page: ScanPage, shelf: Data?, room: Double)]? {
+        autoreleasepool {
+            source.picture(n).map { picture in
+                Notebook.read(picture).map { r in
+                    (ScanPage(page: r.page, circled: r.circled, ref: r.ref, own: r.own, small: ShelfKeeper.small(r.image, 420), jpeg: JPEG.encode(r.image)),
+                     keep || !r.own.isEmpty ? ShelfKeeper.jpeg(r.image) : nil, r.room)
+                }
             }
         }
-        .aspectRatio(Notebook.sheet.width / Notebook.sheet.height, contentMode: .fit)
+    }
+}
+
+/// The paper as it prints: white by night too. Drawn again only when `key` changes, not at each letter
+/// typed under it.
+private struct SheetPreview: View, Equatable {
+    let sheets: [NotebookSheet]
+    let cutA4: Bool
+    let key: String
+    static func == (a: Self, b: Self) -> Bool { a.key == b.key }
+    var body: some View {
+        let paper = Notebook.paper(sheets.first?.ref?.size ?? .a4, cutA4: cutA4).size
+        Canvas { ctx, size in
+            let k = size.width / paper.width
+            ctx.withCGContext { cg in
+                cg.translateBy(x: 0, y: size.height); cg.scaleBy(x: k, y: -k)
+                Notebook.draw(sheets, cutA4: cutA4, in: cg)
+            }
+        }
+        .aspectRatio(paper.width / paper.height, contentMode: .fit)
         .background(Color.white)
         .overlay(Rectangle().stroke(Theme.faint, lineWidth: 1))
+        .frame(maxHeight: 420).frame(maxWidth: .infinity)
         .accessibilityElement()
-        .accessibilityLabel(fold == .booklet ? "The sheet: 8 pages, one cut in the middle" : "The sheet: 8 parts")
+        .accessibilityLabel(sheets.count > 1 ? "The paper: \(sheets.count) notebooks to cut apart" : sheets.first?.fold == .booklet ? "The sheet: 8 pages, one cut in the middle" : "The sheet: 8 parts")
         .accessibilityIdentifier("notebook-sheet")
     }
 }
 
+/// Dots, lines or squares as they look on paper.
+private struct PatternPicture: View {
+    let pattern: NotebookPattern
+    var body: some View {
+        Canvas { ctx, size in
+            let step: CGFloat = 8, grey = GraphicsContext.Shading.color(Color(hex: 0x8a959a))
+            for y in stride(from: step / 2, to: size.height, by: step) {
+                if pattern == .dots {
+                    for x in stride(from: step / 2, to: size.width, by: step) { ctx.fill(Path(ellipseIn: CGRect(x: x - 0.8, y: y - 0.8, width: 1.6, height: 1.6)), with: grey) }
+                } else { ctx.stroke(Path { $0.move(to: CGPoint(x: 0, y: y)); $0.addLine(to: CGPoint(x: size.width, y: y)) }, with: grey, lineWidth: 0.7) }
+            }
+            if pattern == .squares {
+                for x in stride(from: step / 2, to: size.width, by: step) { ctx.stroke(Path { $0.move(to: CGPoint(x: x, y: 0)); $0.addLine(to: CGPoint(x: x, y: size.height)) }, with: grey, lineWidth: 0.7) }
+            }
+        }
+        .background(Color.white)
+    }
+}
+
+#if os(iOS)
+/// The printer's paper nearest to the notebook's own.
+private final class PaperChooser: NSObject, UIPrintInteractionControllerDelegate {
+    static let shared = PaperChooser()
+    var want = CGSize(width: 595.28, height: 841.89)
+    func printInteractionController(_ c: UIPrintInteractionController, choosePaper list: [UIPrintPaper]) -> UIPrintPaper {
+        UIPrintPaper.bestPaper(forPageSize: want, withPapersFrom: list)
+    }
+}
+#else
+/// How the print window ended.
+final class PrintEnd: NSObject {
+    let done: (Bool) -> Void
+    init(_ done: @escaping (Bool) -> Void) { self.done = done }
+    @objc func ran(_ op: NSPrintOperation, success: Bool, info: UnsafeMutableRawPointer?) { done(success) }
+}
+#endif
+
 struct ScanResult: Identifiable {
     let id = UUID()
-    let pages: [Notebook.Read]
-    let at = Date()
+    let pages: [ScanPage]
+    let at: Date
+    /// What the scan did not give, in words.
+    var missed: [String] = []
+    /// Why a page could not be kept.
+    var wrong: String?
 }
 
 /// What was read, each page sent where it was circled. A page with nothing circled waits for a tap.
 struct ScanSheet: View {
     let result: ScanResult
     let mailTo: String
+    @EnvironmentObject var model: LibraryModel
     @Environment(\.dismiss) private var dismiss
     @State private var state: [String: PageSender.Outcome] = [:]
+    /// The page on the shelf, by its place in the scan; `unkept`: it could not be written.
+    @State private var shelved: [Int: ShelfPage] = [:]
+    @State private var unkept = Set<Int>()
+    @State private var putting = Set<Int>()
     @State private var begun = false
+    /// The circled ones are on their way; `slow`: for so long that he may close the page all the same.
+    @State private var sending = true
+    @State private var slow = false
+    /// Every door but Mail is through.
+    @State private var sent = false
     @State private var mail: MailOut?
     @State private var problem = ""
+
+    init(result: ScanResult, mailTo: String) {
+        self.result = result; self.mailTo = mailTo
+        var on: [Int: ShelfPage] = [:], off = Set<Int>()
+        for (n, p) in result.pages.enumerated() { on[n] = p.shelved; if p.unkept { off.insert(n) } }
+        _shelved = State(initialValue: on); _unkept = State(initialValue: off)
+        _problem = State(initialValue: off.isEmpty ? "" : Self.notKept(off.count, result.wrong ?? ""))
+    }
+
+    private static func notKept(_ n: Int, _ why: String) -> String { "\(n == 1 ? "A page" : "\(n) pages") could not be kept on the shelf: \(why)" }
+    private var busy: Bool { sending || !putting.isEmpty || state.values.contains(.sending) }
 
     var body: some View {
         let green = EDCLook.go
@@ -219,10 +574,28 @@ struct ScanSheet: View {
                 Spacer()
                 Button("Done") { dismiss() }
                     .buttonStyle(HeaderButtonStyle(tint: EDCLook.goFill)).focusEffectDisabled()
-                    .keyboardShortcut(.cancelAction).commandS { dismiss() }
+                    .keyboardShortcut(.cancelAction).commandS(when: !busy) { dismiss() }
+                    .disabled(busy)
                     .accessibilityIdentifier("scan-done")
             }
             .padding(16)
+            if busy {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Keeping and sending\u{2026}").font(.system(.subheadline, weight: .semibold)).foregroundStyle(green) }
+                        .accessibilityElement(children: .combine).accessibilityIdentifier("scan-busy")
+                    if slow {
+                        Text("This takes long. If you close now, a page without \u{201C}Sent\u{201D} may not arrive.").font(.system(.footnote)).foregroundStyle(Theme.ink)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Button("Close anyway") { dismiss() }.buttonStyle(SmallOutlineButtonStyle(tint: green)).focusEffectDisabled().accessibilityIdentifier("scan-close")
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.bottom, 8)
+            }
+            if !result.missed.isEmpty {
+                Text(result.missed.joined(separator: "\n")).font(.system(.subheadline, weight: .semibold)).foregroundStyle(AppSection.actions.color)
+                    .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 16).padding(.bottom, 8).accessibilityIdentifier("scan-missed")
+            }
             if !problem.isEmpty {
                 Text(problem).font(.system(.subheadline, weight: .semibold)).foregroundStyle(AppSection.actions.color)
                     .fixedSize(horizontal: false, vertical: true).padding(.horizontal, 16).padding(.bottom, 8)
@@ -235,7 +608,17 @@ struct ScanSheet: View {
             }
         }
         .background(Theme.bg.ignoresSafeArea())
-        .task { if !begun { begun = true; await sendCircled() } }
+        .task {
+            guard !begun else { return }
+            begun = true
+            await sendCircled()
+        }
+        .task(id: busy) {
+            slow = false
+            guard busy, (try? await Task.sleep(for: .seconds(Self.long))) != nil else { return }
+            slow = true
+        }
+        .interactiveDismissDisabled(busy)
         #if os(iOS)
         .sheet(item: $mail) { m in
             MailPage(to: mailTo, subject: m.subject, pictures: m.pictures) { sent in
@@ -254,14 +637,22 @@ struct ScanSheet: View {
     private func page(_ n: Int) -> some View {
         let p = result.pages[n]
         return HStack(alignment: .top, spacing: 12) {
-            Image(decorative: p.image, scale: 1).resizable().scaledToFit().frame(width: 92)
-                .overlay(Rectangle().stroke(Theme.line, lineWidth: 1))
+            if let small = p.small {
+                Image(decorative: small, scale: 1).resizable().scaledToFit().frame(width: 92)
+                    .overlay(Rectangle().stroke(Theme.line, lineWidth: 1))
+            }
             VStack(alignment: .leading, spacing: 6) {
-                Text("Page \(p.page)").font(.system(.headline)).foregroundStyle(Theme.ink)
-                Text(p.circled.isEmpty ? "Nothing circled. Send it to:" : "Circled: \(p.circled.map(\.title).joined(separator: ", "))")
+                Text(p.ref.map { "Notebook \($0.number), page \(p.page)" } ?? "Page \(p.page)").font(.system(.headline)).foregroundStyle(Theme.ink)
+                Text(p.circled.isEmpty && p.own.isEmpty ? "Nothing circled. Send it to:"
+                     : "Circled: \((p.circled.map(\.title) + p.own.map { icon($0).name }).joined(separator: ", "))")
                     .font(.system(.footnote)).foregroundStyle(Theme.muted)
                     .accessibilityIdentifier("scan-circled-\(n)")
                 ForEach(NotebookDoor.allCases) { door in line(n, door) }
+                ForEach(p.ref?.icons ?? [], id: \.self) { id in
+                    let own = icon(id)
+                    keepLine(n, EDCLook.icon(own.icon), own.name, on: shelved[n]?.folders[id] != nil, "scan-own-\(n)-\(id)") { Task { await put(n, [id]) } }
+                }
+                keepLine(n, ShelfLook.mark, "Shelf", on: shelved[n] != nil, "scan-shelf-\(n)") { Task { await put(n, []) } }
             }
             Spacer(minLength: 0)
         }
@@ -272,7 +663,7 @@ struct ScanSheet: View {
 
     private func line(_ n: Int, _ door: NotebookDoor) -> some View {
         let now = state[key(n, door)]
-        let tint: Color = [.handOver: AppSection.home.color, .seedboard: EDCLook.go, .paragon: EDCLook.charge, .mail: EDCLook.care][door] ?? .primary
+        let tint: Color = [.handOver: AppSection.home.color, .seedboard: EDCLook.go, .paragon: EDCLook.paragon, .mail: EDCLook.care][door] ?? .primary
         return HStack(spacing: 8) {
             NotebookDoorMark(door: door).frame(width: 22, height: 22).foregroundStyle(tint)
             Text(door.title).font(.system(.callout)).foregroundStyle(Theme.ink).lineLimit(1)
@@ -299,17 +690,68 @@ struct ScanSheet: View {
         }
     }
 
+    /// His own icon as it is called now, else as printed. Neither known here: the notebook's note has not come yet.
+    private func icon(_ id: String) -> NotebookIcon { model.library.notebookIcon(id: id) ?? NotebookIcon(id: id, name: "Your own icon", icon: "notebook") }
+
+    private func keepLine(_ n: Int, _ mark: String, _ name: String, on: Bool, _ id: String, _ press: @escaping () -> Void) -> some View {
+        HStack(spacing: 8) {
+            IconMark(path: mark, size: 22).foregroundStyle(ShelfLook.tint)
+            Text(name).font(.system(.callout)).foregroundStyle(Theme.ink).lineLimit(1)
+            Spacer(minLength: 4)
+            if on {
+                HStack(spacing: 3) { IconMark(path: EDCMark.tick, size: 16, weight: 2.4); Text("Kept").font(.system(.footnote, weight: .semibold)) }
+                    .foregroundStyle(EDCLook.go)
+                    .accessibilityElement(children: .combine).accessibilityIdentifier("\(id)-kept")
+            } else {
+                if unkept.contains(n) { Text("Not kept").font(.system(.footnote, weight: .semibold)).foregroundStyle(AppSection.actions.color) }
+                Button(unkept.contains(n) ? "Again" : "Keep", action: press)
+                    .buttonStyle(SmallOutlineButtonStyle(tint: ShelfLook.tint)).focusEffectDisabled().accessibilityIdentifier(id)
+            }
+        }
+    }
+
+    /// On the shelf, once a page, and in the folders of his own icons.
+    private func put(_ n: Int, _ icons: [String]) async {
+        guard putting.insert(n).inserted else { return }
+        defer { putting.remove(n) }
+        let p = result.pages[n]
+        do {
+            if var have = shelved[n] {
+                for id in icons { try ShelfKeeper.shelf.put(have.id, in: id, named: icon(id).name); have.folders[id] = icon(id).name }
+                shelved[n] = have
+            } else {
+                guard let jpeg = await Task.detached(operation: { p.jpeg.flatMap { JPEG.make(from: $0, maxSide: 2000) } }).value else { throw CocoaError(.fileWriteUnknown) }
+                shelved[n] = try ShelfKeeper.shelf.add(jpeg: jpeg, page: p.page, ref: p.ref, folders: Dictionary((icons + p.own).map { ($0, icon($0).name) }, uniquingKeysWith: { a, _ in a }), at: result.at)
+            }
+            if unkept.remove(n) != nil { problem = unkept.isEmpty ? "" : Self.notKept(unkept.count, result.wrong ?? "") }
+            ShelfReader.shared.readNew()
+        } catch {
+            unkept.insert(n)
+            problem = Self.notKept(unkept.count, error.localizedDescription)
+        }
+    }
+
     private func key(_ n: Int, _ d: NotebookDoor) -> String { "\(n)-\(d.rawValue)" }
 
     /// Every circle, by itself; all pages for Mail in one ready mail, last.
     private func sendCircled() async {
-        for n in result.pages.indices { for d in result.pages[n].circled where d != .mail { await send(n, d) } }
+        let others = Task {
+            for n in result.pages.indices { for d in result.pages[n].circled where d != .mail { await send(n, d) } }
+            sent = true
+        }
         let mails = result.pages.indices.filter { result.pages[$0].circled.contains(.mail) }
         if !mails.isEmpty {
+            // A door that hangs does not hold up the mail for ever.
+            let until = Date().addingTimeInterval(Self.long)
+            while !sent, Date() < until, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(100)) }
             try? await Task.sleep(for: .milliseconds(700))      // this page has come in by then
             openMail(mails)
         }
+        await others.value
+        sending = false
     }
+    /// Seconds after which waiting is no longer asked of him.
+    private static let long = 10.0
 
     private func send(_ n: Int, _ door: NotebookDoor) async {
         if door == .mail { openMail([n]); return }
@@ -382,22 +824,23 @@ enum PageSender {
         let f = DateFormatter(); f.locale = Locale(identifier: "en_GB"); f.dateFormat = "d MMM yyyy HH.mm"
         return f.string(from: at)
     }
-    static func name(_ p: Notebook.Read, at: Date) -> String { "\(title(at)) page \(p.page).jpg" }
+    static func words(_ p: ScanPage, at: Date) -> String { Notebook.pageName(number: p.ref?.number, page: p.page, stamp: stamp(at)) }
+    static func name(_ p: ScanPage, at: Date) -> String { "\(words(p, at: at)).jpg" }
 
     /// The page as a file, for Mail and Share.
-    static func file(_ p: Notebook.Read, _ n: Int, of scan: ScanResult) -> URL? {
+    static func file(_ p: ScanPage, _ n: Int, of scan: ScanResult) -> URL? {
         // A folder of its own per scan and picture: two scans in one minute share a name.
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("\(scan.id.uuidString)/\(n)")
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let url = folder.appendingPathComponent(name(p, at: scan.at))
         if FileManager.default.fileExists(atPath: url.path) { return url }
-        guard let jpeg = JPEG.encode(p.image), (try? jpeg.write(to: url, options: .atomic)) != nil else { return nil }
+        guard let jpeg = p.jpeg, (try? jpeg.write(to: url, options: .atomic)) != nil else { return nil }
         return url
     }
 
     /// Off the main thread: the iCloud folder may take a moment.
-    static func send(_ p: Notebook.Read, to door: NotebookDoor, at: Date, share: UUID, names: Bool) -> Outcome {
-        guard let jpeg = JPEG.encode(p.image) else { return .failed }
+    static func send(_ p: ScanPage, to door: NotebookDoor, at: Date, share: UUID, names: Bool) -> Outcome {
+        guard let jpeg = p.jpeg else { return .failed }
         let test = AMSPackingApp.testing ? FileManager.default.temporaryDirectory.appendingPathComponent("doors") : nil
         guard test != nil || connected else { return .notConnected }
         let fm = FileManager.default
@@ -409,7 +852,7 @@ enum PageSender {
             case .paragon, .seedboard:
                 guard let root = test ?? fm.containerURL(forSecurityApplicationGroupIdentifier: group) else { return .notConnected }
                 if test != nil { try fm.createDirectory(at: root, withIntermediateDirectories: true) }
-                if door == .paragon { try ScanDoors.toParagon(root: root, jpeg: jpeg, name: name(p, at: at), words: "\(title(at)), page \(p.page)", now: at) }
+                if door == .paragon { try ScanDoors.toParagon(root: root, jpeg: jpeg, name: name(p, at: at), words: words(p, at: at), now: at) }
                 else { try ScanDoors.toSeedboard(root: root, jpeg: jpeg, share: share, title: names ? title(at) : nil, now: at) }
             case .mail: return .waiting
             }
@@ -422,22 +865,23 @@ enum PageSender {
 /// Apple's document scanner: it finds the paper's edges and straightens it.
 private struct DocumentCamera: UIViewControllerRepresentable {
     /// The pictures, and whether something went wrong (Cancel is not wrong).
-    let done: ([CGImage], Bool) -> Void
+    let done: (ScanSource?, Bool) -> Void
     func makeCoordinator() -> Coordinator { Coordinator(done: done) }
     func makeUIViewController(context: Context) -> VNDocumentCameraViewController {
         let c = VNDocumentCameraViewController(); c.delegate = context.coordinator; return c
     }
     func updateUIViewController(_ c: VNDocumentCameraViewController, context: Context) {}
     final class Coordinator: NSObject, VNDocumentCameraViewControllerDelegate {
-        let done: ([CGImage], Bool) -> Void
-        init(done: @escaping ([CGImage], Bool) -> Void) { self.done = done }
+        let done: (ScanSource?, Bool) -> Void
+        init(done: @escaping (ScanSource?, Bool) -> Void) { self.done = done }
         func documentCameraViewController(_ c: VNDocumentCameraViewController, didFinishWith scan: VNDocumentCameraScan) {
-            done((0..<min(scan.pageCount, 16)).compactMap { upright(scan.imageOfPage(at: $0)) }, false)
+            // One at a time, when it is read: a long scan does not fit in memory at once.
+            done(scan.pageCount == 0 ? nil : ScanSource(count: scan.pageCount, cut: true) { Self.upright(scan.imageOfPage(at: $0)) }, false)
         }
-        func documentCameraViewControllerDidCancel(_ c: VNDocumentCameraViewController) { done([], false) }
-        func documentCameraViewController(_ c: VNDocumentCameraViewController, didFailWithError error: Error) { done([], true) }
+        func documentCameraViewControllerDidCancel(_ c: VNDocumentCameraViewController) { done(nil, false) }
+        func documentCameraViewController(_ c: VNDocumentCameraViewController, didFailWithError error: Error) { done(nil, true) }
         /// The code says which way up a page is, but not whether the picture is stored turned: drawn once, it is not.
-        private func upright(_ i: UIImage) -> CGImage? {
+        private static func upright(_ i: UIImage) -> CGImage? {
             if i.imageOrientation == .up { return i.cgImage }
             let f = UIGraphicsImageRendererFormat(); f.scale = i.scale
             return UIGraphicsImageRenderer(size: i.size, format: f).image { _ in i.draw(at: .zero) }.cgImage

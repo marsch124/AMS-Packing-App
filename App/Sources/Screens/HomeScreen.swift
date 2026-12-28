@@ -206,7 +206,7 @@ struct HomeScreen: View {
         .sheet(isPresented: $showingGrabLists) { GrabCollectionScreen().environmentObject(model) }
         .sheet(item: $pouch) { EDCScreen(pouchId: $0.id).environmentObject(model) }
         .sheet(isPresented: $showingEDCs) { EDCListScreen().environmentObject(model) }
-        .sheet(isPresented: $showingNotebook) { NotebookScreen() }
+        .sheet(isPresented: $showingNotebook) { NotebookScreen().environmentObject(model) }
         .sheet(isPresented: $showingCharge) { EDCChargeScreen().environmentObject(model) }
         .onChange(of: evening.tapped, initial: true) { _, tapped in
             guard tapped else { return }

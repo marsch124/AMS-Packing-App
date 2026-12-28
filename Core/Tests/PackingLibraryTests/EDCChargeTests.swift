@@ -194,6 +194,29 @@ final class EDCChargeTests: XCTestCase {
         mark(false); XCTAssertEqual(Library.chargeDays(item(m, m.bank)), [])
     }
 
+    /// A tick lasts 6 hours; after that its charge was real, and taking a trip's tick off keeps the day.
+    func testALaterUntickKeepsTheDayAndAnOldTripTickKeepsNoMistake() throws {
+        var m = made()
+        let trip = m.lib.createTrip(newEvent(name: "Weekend", startDate: "2026-12-29", endDate: "2027-01-08")).id
+        XCTAssertNotNil(m.lib.addOwnThing(tripId: trip, itemId: m.bank))
+        let line = try XCTUnwrap(m.lib.toCharge(tripId: trip).first).lineId
+        func days() -> [String] { Library.chargeDays(item(m, m.bank)) }
+        at("2026-12-28T20:00:00.000Z"); m.lib.setCharged(true, tripId: trip, lineId: line, today: today)
+        let evening = m.lib
+        at("2026-12-29T19:00:00.000Z"); m.lib.setCharged(false, tripId: trip, lineId: line, today: "2026-12-29")
+        XCTAssertEqual(days(), [today], "charged for real the evening before")
+        // The trip's tick still stands days later: a wrong tick in a pouch is taken back all the same.
+        m.lib = evening
+        at("2027-01-02T12:00:00.000Z"); m.lib.setEDCCharged(id: m.office, thingId: m.bank, true, today: "2027-01-02")
+        XCTAssertEqual(days(), [today, "2027-01-02"])
+        m.lib.setEDCCharged(id: m.office, thingId: m.bank, false, today: "2027-01-02"); XCTAssertEqual(days(), [today])
+        // Its day was undone but the tick's note stayed: the next tick writes the day again.
+        m.lib = evening
+        _ = m.lib.updateThing(id: m.bank) { $0.extra["edcChargeDays"] = nil }; XCTAssertEqual(days(), [])
+        at("2026-12-28T21:00:00.000Z"); m.lib.setEDCCharged(id: m.office, thingId: m.bank, true, today: today)
+        XCTAssertEqual(days(), [today])
+    }
+
     /// Left behind this morning: neither a later charge tick nor Start a new check makes it "not back".
     func testLeftBehindIsNotMissedAfterALaterTap() {
         var m = made()

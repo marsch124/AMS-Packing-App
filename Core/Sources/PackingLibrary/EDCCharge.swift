@@ -93,17 +93,18 @@ extension Library {
     /// Ticked again within this many hours it is the same charge: the tick had only cleared itself overnight.
     static let edcSameCharge: TimeInterval = 16 * 3600
 
-    private struct ChargeTick { var at: String, day: String, live: Bool }
+    /// `trip`: a trip's tick stood already when this one wrote its day, so that one does not keep the day.
+    private struct ChargeTick { var at: String, day: String, live: Bool, trip = false }
     private static func chargeTick(_ it: Item) -> ChargeTick? {
         guard case .object(let o)? = it.extra[EDC_CHARGE_TICK_KEY], let at = o["at"]?.stringValue, let day = o["day"]?.stringValue else { return nil }
-        return ChargeTick(at: at, day: day, live: o["live"]?.boolValue == true)
+        return ChargeTick(at: at, day: day, live: o["live"]?.boolValue == true, trip: o["trip"]?.boolValue == true)
     }
     private static func writeTick(_ t: ChargeTick?, on it: inout Item) {
-        it.extra[EDC_CHARGE_TICK_KEY] = t.map { .object(["at": .string($0.at), "day": .string($0.day), "live": .bool($0.live)]) }
+        it.extra[EDC_CHARGE_TICK_KEY] = t.map { .object(["at": .string($0.at), "day": .string($0.day), "live": .bool($0.live), "trip": .bool($0.trip)]) }
     }
 
     /// Ticked charged on a trip whose To charge is showing now.
-    private func tripCharged(_ thingId: String, today: String) -> Bool {
+    func tripCharged(_ thingId: String, today: String) -> Bool {
         trips.contains { t in
             Library.chargeWindow(t, today: today) && toCharge(tripId: t.id).contains { r in
                 r.charged && (r.contentId ?? t.entries.first { $0.id == r.lineId }?.sourceItemId) == thingId
@@ -112,12 +113,14 @@ extension Library {
     }
 
     /// One tick of a charge, in the pouches or on a trip, AFTER the tick itself changed: the thing's day follows.
-    /// `stood`: it was ticked before. Taken back everywhere, the day THIS tick wrote goes; an earlier one stays.
-    mutating func chargeTicked(_ thingId: String, _ on: Bool, stood: Bool, today: String) {
+    /// `stood`: it was ticked before; `trip`: on a trip. Taken back everywhere within the 6 hours a tick lasts, the
+    /// day THIS tick wrote goes; an earlier one stays, and later it was a real charge.
+    mutating func chargeTicked(_ thingId: String, _ on: Bool, stood: Bool, trip: Bool, today: String) {
         guard let it = items.first(where: { $0.id == thingId }) else { return }
         let last = Library.chargeTick(it), now = PackingEnv.now()
         if on {
-            let same = last.flatMap { Library.edcMoment($0.at) }.map { abs(now.timeIntervalSince($0)) <= Library.edcSameCharge } == true
+            // Its day must still be there: Undo beside the other device's save can take it away.
+            let same = last.flatMap { Library.dayEntries(it).contains($0.day) ? Library.edcMoment($0.at) : nil }.map { abs(now.timeIntervalSince($0)) <= Library.edcSameCharge } == true
             if same {
                 if !stood, var t = last, t.live { t.live = false; _ = updateThing(id: thingId) { Library.writeTick(t, on: &$0) } }
                 return
@@ -129,10 +132,10 @@ extension Library {
                 while days.contains(entry) { entry += "+" }
                 days.append(entry)
                 Library.writeDays(days, on: &it)
-                Library.writeTick(ChargeTick(at: nowISO(), day: entry, live: true), on: &it)
+                Library.writeTick(ChargeTick(at: nowISO(), day: entry, live: true, trip: trip), on: &it)
             }
-        } else if let t = last, t.live, t.day.prefix(10) >= addDays(today, -1),
-                  !edcTickedCharged(thingId), !tripCharged(thingId, today: today) {
+        } else if let t = last, t.live, Library.edcFresh(t.at), t.day.prefix(10) >= addDays(today, -1),
+                  !edcTickedCharged(thingId), t.trip || !tripCharged(thingId, today: today) {
             _ = updateThing(id: thingId) { it in
                 Library.writeDays(Library.dayEntries(it).filter { $0 != t.day }, on: &it)
                 Library.writeTick(nil, on: &it)
@@ -151,13 +154,13 @@ extension Library {
     public mutating func setEDCCharged(ids: [String], thingId: String, _ on: Bool, today: String) {
         let there = ids.filter { edcPouch(id: $0)?.contents.contains(thingId) == true }
         guard !there.isEmpty else { return }
-        let was = edcTickedCharged(thingId), stood = was || tripCharged(thingId, today: today), at = nowISO()
+        let was = edcTickedCharged(thingId), trip = tripCharged(thingId, today: today), at = nowISO()
         for id in there {
             change(id) { if on { $0.charged.insert(thingId) } else { $0.charged.remove(thingId) }; $0.tickedAt = at }
             settleEDC(id, today: today)
         }
         guard was != edcTickedCharged(thingId) else { return }
-        chargeTicked(thingId, on, stood: stood, today: today)
+        chargeTicked(thingId, on, stood: was || trip, trip: trip, today: today)
     }
 
     /// Charge tonight's tick: in every pouch that asks for it. Off: wherever it is ticked.
