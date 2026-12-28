@@ -202,7 +202,7 @@ struct HomeScreen: View {
         .sheet(isPresented: $showingGrabLists) { GrabCollectionScreen().environmentObject(model) }
         .sheet(item: $pouch) { EDCScreen(pouchId: $0.id).environmentObject(model) }
         .sheet(isPresented: $showingEDCs) { EDCListScreen().environmentObject(model) }
-        .sheet(isPresented: $showingNotebook) { NotebookScreen() }
+        .sheet(isPresented: $showingNotebook) { NotebookScreen().environmentObject(model) }
         // The Action button's "Choose a grab list" (field test 2.3): the menu of them all.
         .sheet(isPresented: $menuShown) { GrabMenuScreen().environmentObject(model) }
         .onChange(of: model.grabMenuOpen, initial: true) { _, open in

@@ -1,0 +1,170 @@
+import XCTest
+import CoreGraphics
+import CoreImage
+import ImageIO
+@testable import PackingCore
+@testable import PackingLibrary
+
+/// The notebook of 0.141: numbers, sizes, patterns, own icons, the shelf. Invented data only — this repository is public.
+final class NotebookTests: XCTestCase {
+    let today = "2026-12-28"
+    private var star: CGPath { let p = CGMutablePath(); p.addLines(between: [(12, 4), (17, 20), (4, 10), (20, 10), (7, 20)].map { CGPoint(x: $0.0, y: $0.1) }); p.closeSubpath(); return p }
+
+    private func sheet(_ fold: NotebookFold, _ size: NotebookSize, _ pattern: NotebookPattern, id: String = "K7QX", number: Int = 12) -> NotebookSheet {
+        NotebookSheet(fold: fold, ref: NotebookRef(id: id, number: number, start: today, size: size, pattern: pattern, icons: ["A1", "ZZ"]),
+                      icons: [.init(id: "A1", name: "Recipes", mark: star), .init(id: "ZZ", name: "Garden plans", mark: star)],
+                      list: ("City", ["Flashlight", "Power bank", "Multi-tool", "USB-C cable", "Keys", "Pen", "Tissues", "Umbrella"]), week: NotebookWeek(today: today, ahead: 0))
+    }
+
+    /// Every size and pattern, printed, circled by a hand, seen by a phone: the notebook, the doors, his own icons.
+    func testANewSheetIsReadBackInEverySizeAndPattern() throws {
+        for (n, size) in NotebookSize.allCases.enumerated() { for (m, pattern) in NotebookPattern.allCases.enumerated() {
+            let fold: NotebookFold = (n + m) % 2 == 0 ? .booklet : .plain
+            let s = sheet(fold, size, pattern)
+            // The scanner fills the picture with the paper, whatever its size.
+            let scan = try XCTUnwrap(photo([s], cutA4: false, k: 3.6 / Notebook.scale(size), turn: [0.02, .pi / 2 - 0.03, .pi + 0.02][m]) { ring in
+                ring(1, Notebook.doorX[.paragon]!, Notebook.footY); ring(3, Notebook.ownX[1], Notebook.ownY)
+                ring(5, Notebook.doorX[.mail]!, Notebook.footY); ring(5, Notebook.ownX[0], Notebook.ownY); ring(8, Notebook.doorX[.seedboard]!, Notebook.footY)
+            })
+            save(scan, "scan-\(size.rawValue)-\(pattern.rawValue)")
+            let read = Notebook.read(scan)
+            XCTAssertEqual(read.map(\.page), Array(1...8), "\(size) \(pattern)")
+            for r in read {
+                XCTAssertEqual(r.ref, s.ref)
+                XCTAssertEqual(r.circled, r.page == 1 ? [.paragon] : r.page == 5 ? [.mail] : r.page == 8 ? [.seedboard] : [], "\(size) \(pattern) page \(r.page)")
+                XCTAssertEqual(r.own, r.page == 3 ? ["ZZ"] : r.page == 5 ? ["A1"] : [], "\(size) \(pattern) page \(r.page)")
+            }
+        } }
+    }
+
+    /// A sheet from before 0.141 still reads as it did: no number, no own icons, its circle found.
+    func testAnOldSheetStillReads() throws {
+        let scan = try XCTUnwrap(photo([NotebookSheet(fold: .booklet)], cutA4: false, k: 3.6, turn: 0.03) { $0(6, Notebook.doorX[.handOver]!, Notebook.footY) })
+        let read = Notebook.read(scan)
+        XCTAssertEqual(read.map(\.page), Array(1...8))
+        XCTAssertTrue(read.allSatisfy { $0.ref == nil && $0.own.isEmpty })
+        XCTAssertEqual(read.first { !$0.circled.isEmpty }.map { [$0.circled.map(\.rawValue), ["\($0.page)"]] }, [["handOver"], ["6"]])
+    }
+
+    /// Two A5 on one A4, scanned before they are cut apart: 16 pages of two notebooks, none mixed up.
+    func testTwoNotebooksOnOneA4AreToldApart() throws {
+        let two = [sheet(.booklet, .a5, .dots, id: "AAAA", number: 3), sheet(.booklet, .a5, .dots, id: "BBBB", number: 4)]
+        let read = Notebook.read(try XCTUnwrap(photo(two, cutA4: true, k: 5, turn: 0) { _ in }))
+        XCTAssertEqual(read.map { "\($0.ref?.id ?? "")\($0.page)" }, ["AAAA", "BBBB"].flatMap { id in (1...8).map { "\(id)\($0)" } })
+        if let dir = ProcessInfo.processInfo.environment["EDC_PICTURES"] {
+            let four = ["CCCC", "DDDD", "EEEE", "FFFF"].enumerated().map { sheet(.booklet, .a6, .lines, id: $1, number: 5 + $0) }
+            save(try XCTUnwrap(photo(four, cutA4: true, k: 3, turn: 0) { _ in }), "a4-four-a6"); save(try XCTUnwrap(photo(two, cutA4: true, k: 3, turn: 0) { _ in }), "a4-two-a5")
+            try Notebook.pdf(four, cutA4: true).write(to: URL(fileURLWithPath: dir + "/four-a6.pdf"))
+            print("four A6 on one A4 read:", Notebook.read(try XCTUnwrap(photo(four, cutA4: true, k: 4.6, turn: 0) { _ in })).count, "of 32")
+        }
+    }
+
+    func testTheCodeFitsTheSmallestSquareAndRefusesOthers() {
+        let r = NotebookRef(id: "0Z9A", number: 1300, start: "2031-07-04", size: .a6, pattern: .squares, icons: ["Q7"])
+        XCTAssertEqual(r.code(page: 8).count, 20)
+        XCTAssertNotNil(Notebook.matrix(r.code(page: 8)))
+        XCTAssertEqual(NotebookRef.read(r.code(page: 8))?.page, 8)
+        XCTAssertEqual(NotebookRef.read(r.code(page: 8))?.ref, r)
+        for bad in ["AMSPACKING-P1", "AMSN", "AMSN90K7QX00C0A0----", "https://example.com/ab"] { XCTAssertNil(NotebookRef.read(bad), bad) }
+    }
+
+    /// Numbers run on; the other device's notebook with the same number stays another; a backup and a restore keep both.
+    func testNumbersRunOnAndSurviveARestore() throws {
+        var lib = Library()
+        lib.setNotebookIcons([NotebookIcon(id: "A1", name: "  Recipes for the whole year ", icon: "book")])
+        XCTAssertEqual(lib.notebookIcons().first?.name.count, NotebookIcon.longest)
+        lib.keepPrinted(lib.nextNotebooks(2, today: today, size: .a5, pattern: .lines), device: "Mac")
+        var phone = lib                                                    // both print before they have synced
+        lib.keepPrinted(lib.nextNotebooks(1, today: today, size: .a4, pattern: .dots), device: "Mac")
+        phone.keepPrinted(phone.nextNotebooks(1, today: today, size: .a4, pattern: .dots), device: "iPhone")
+        for (k, v) in phone.meta { lib.meta[k] = v }
+        XCTAssertEqual(lib.printedNotebooks().map(\.ref.number), [1, 2, 3, 3])
+        XCTAssertEqual(Set(lib.printedNotebooks().map(\.id)).count, 4)
+        XCTAssertEqual(lib.nextNotebooks(1, today: today, size: .a4, pattern: .dots).first?.number, 4)
+        XCTAssertEqual(lib.nextNotebooks(1, seen: 9, today: today, size: .a4, pattern: .dots).first?.number, 10)
+        XCTAssertTrue(lib.isEmpty, "a printed notebook must not shut the first-run doors")
+        // Taken away: a printed sheet still knows its name.
+        lib.setNotebookIcons([])
+        XCTAssertEqual(lib.notebookIcon(id: "A1")?.name, "Recipes for th")
+        XCTAssertNotEqual(lib.newNotebookIcon().id, "A1")
+        let back = try Importer.read(lib.backupData()).library
+        XCTAssertEqual(back.printedNotebooks(), lib.printedNotebooks())
+        XCTAssertEqual(Library().keepingDeviceNotes(of: lib).printedNotebooks().count, 4, "an older file took the numbers back")
+    }
+
+    func testTheWeekStartsOnMonday() {
+        let w = NotebookWeek(today: today, ahead: 0)
+        XCTAssertEqual(w?.number, 53); XCTAssertEqual(w?.days.first, "Mon 28 Dec"); XCTAssertEqual(w?.range, "28 Dec \u{2013} 3 Jan")
+        XCTAssertEqual(NotebookWeek(today: "2027-01-03", ahead: 1)?.days.first, "Mon 4 Jan")
+    }
+
+    /// Kept, grouped, found, put in a folder, removed; a picture alone is still shown.
+    func testTheShelfKeepsFindsAndRemoves() throws {
+        let shelf = NotebookShelf(folder: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString))
+        defer { try? FileManager.default.removeItem(at: shelf.folder) }
+        XCTAssertEqual(try shelf.pages(), [])
+        let ref = NotebookRef(id: "K7QX", number: 12, start: today, size: .a4, pattern: .dots, icons: ["A1"]), t = Date(timeIntervalSince1970: 1_798_000_000)
+        let a = try shelf.add(jpeg: Data([1]), page: 2, ref: ref, folders: ["A1": "Recipes"], at: t)
+        let b = try shelf.add(jpeg: Data([2]), page: 1, ref: ref, at: t.addingTimeInterval(5))
+        let old = try shelf.add(jpeg: Data([3]), page: 4, ref: nil, at: t.addingTimeInterval(-90))
+        try shelf.setWords(a.id, "Räksmörgås\nand lemon"); try shelf.put(b.id, in: "A1", named: "Recipes")
+        let all = try shelf.pages()
+        XCTAssertEqual(all.map(\.id), [b.id, a.id, old.id])
+        XCTAssertEqual(NotebookShelf.byNotebook(all).map { $0.pages.map(\.page) }, [[1, 2], [4]])
+        XCTAssertEqual(NotebookShelf.find("LEMON raksmorgas", in: all).map(\.id), [a.id])
+        XCTAssertEqual(NotebookShelf.find("recipes", in: all).count, 2)
+        XCTAssertEqual(NotebookShelf.find("notebook 12", in: all).count, 2)
+        XCTAssertNil(all[0].words, "not read yet must stay different from nothing found")
+        try shelf.remove(a.id); try shelf.setWords(a.id, "late")
+        XCTAssertEqual(try shelf.pages().map(\.id), [b.id, old.id])
+        try Data([9]).write(to: shelf.picture("LONELY"))
+        XCTAssertEqual(try shelf.pages().count, 3)
+    }
+
+    func testHandwritingIsRead() throws {
+        let s = sheet(.plain, .a4, .lines)
+        let page = try XCTUnwrap(Notebook.read(try XCTUnwrap(Notebook.sampleScan(NotebookSheet(fold: .plain, ref: s.ref, icons: s.icons)))).first)
+        XCTAssertEqual(page.page, 1)
+        let words = try XCTUnwrap(Notebook.handwriting(page.image, ref: page.ref))
+        XCTAssertTrue(words.lowercased().contains("lamp"), words)
+        for printed in ["Heading", "Mail", "PARAGON", "Notebook"] { XCTAssertFalse(words.contains(printed), words) }
+    }
+
+    // MARK: A phone's picture of the paper
+
+    private func photo(_ sheets: [NotebookSheet], cutA4: Bool, k: CGFloat, turn: Double, _ pen: ((Int, CGFloat, CGFloat) -> Void) -> Void) -> CGImage? {
+        let size = sheets[0].size, paper = Notebook.paper(size, cutA4: cutA4).size
+        let square = turn != 0, side = max(paper.width, paper.height) * 1.23 * k
+        let W = Int(square ? side : paper.width * k), H = Int(square ? side : paper.height * k)
+        guard let ctx = CGContext(data: nil, width: W, height: H, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                                  bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
+        ctx.setFillColor(gray: 0.93, alpha: 1); ctx.fill(CGRect(x: 0, y: 0, width: W, height: H))
+        ctx.translateBy(x: CGFloat(W) / 2, y: CGFloat(H) / 2); ctx.rotate(by: turn); ctx.scaleBy(x: k, y: k)
+        ctx.translateBy(x: -paper.width / 2, y: -paper.height / 2)
+        Notebook.draw(sheets, cutA4: cutA4, in: ctx)
+        ctx.setStrokeColor(red: 0.1, green: 0.2, blue: 0.6, alpha: 1)
+        let s = Notebook.scale(size), part = Notebook.part
+        ctx.setLineWidth(max(1, 1.3 * s))                              // a pen is no thinner on small paper
+        pen { page, x, y in
+            let at = Notebook.place(page, sheets[0].fold)
+            var p = CGPoint(x: part.width / 2 + x, y: y)
+            if at.turned { p = CGPoint(x: part.width - p.x, y: part.height - p.y) }
+            p.x += CGFloat(at.col) * part.width; p.y += CGFloat(at.row) * part.height
+            // A hand's circle: not round, not closed, not centred.
+            for n in 0...40 {
+                let a = 0.4 + Double(n) / 40 * 5.7, r = 15.5 + 1.8 * sin(a * 2)
+                let q = CGPoint(x: (p.x + 1.5 + cos(a) * r) * s, y: (Notebook.sheet.height - p.y - 1 + sin(a) * r * 0.95) * s)
+                if n == 0 { ctx.move(to: q) } else { ctx.addLine(to: q) }
+            }
+            ctx.strokePath()
+        }
+        guard let sharp = ctx.makeImage() else { return nil }
+        return CIContext().createCGImage(CIImage(cgImage: sharp).applyingGaussianBlur(sigma: 1.3), from: CGRect(x: 0, y: 0, width: W, height: H))
+    }
+
+    private func save(_ i: CGImage, _ name: String) {
+        guard let dir = ProcessInfo.processInfo.environment["EDC_PICTURES"],
+              let d = CGImageDestinationCreateWithURL(URL(fileURLWithPath: "\(dir)/\(name).png") as CFURL, "public.png" as CFString, 1, nil) else { return }
+        CGImageDestinationAddImage(d, i, nil); CGImageDestinationFinalize(d)
+    }
+}
