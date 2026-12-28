@@ -153,12 +153,17 @@ final class NotebookTests: XCTestCase {
         let ref = NotebookRef(id: "K7QX", number: 12, start: today, size: .a4, pattern: .dots, icons: [])
         var r = ScanReport()
         r.add([(ref, 1)]); r.add([(ref, 2), (ref, 3)]); XCTAssertEqual(r.words, [], "an open booklet is no whole sheet")
-        r.add([1, 2, 4, 5, 8].map { (ref, $0) }); XCTAssertEqual(r.words, ["Notebook 12: pages 6 and 7 could not be read."])
+        r.add([1, 2, 4, 5, 8].map { (ref, $0) }); XCTAssertEqual(r.words, ["Not in this scan: pages 6 and 7 of Notebook 12."])
         r.add([(ref, 6), (ref, 7)]); XCTAssertEqual(r.words, [], "scanned again in the same scan")
         r.add([]); r.couldNotOpen("beach.heic")
         XCTAssertEqual(r.words, ["1 picture could not be opened: beach.heic.", "1 of 5 pictures had no page that could be read."])
         var one = ScanReport(); one.add([(nil, 4)], room: 8)
-        XCTAssertEqual(one.words, ["The whole sheet: pages 1, 2, 3, 5, 6, 7 and 8 could not be read."])
+        XCTAssertEqual(one.words, ["Not in this scan: pages 1, 2, 3, 5, 6, 7 and 8 of the sheet."])
+        // Two uncut A5, one of them blurred; and a reading he stopped.
+        let small = NotebookRef(id: "K7QY", number: 13, start: today, size: .a5, pattern: .dots, icons: [])
+        var two = ScanReport(); two.add((1...8).map { (small, $0) }, room: 16); two.notRead(3)
+        XCTAssertEqual(two.words, ["3 pictures were not read.", "There may be another notebook in the picture that could not be read. Cut them apart and scan again."])
+        var cut = ScanReport(); cut.add((1...8).map { (small, $0) }, room: 8); XCTAssertEqual(cut.words, [])
     }
 
     func testAPageIsCalledByItsNotebook() {

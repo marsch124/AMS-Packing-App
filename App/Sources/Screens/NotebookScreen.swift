@@ -31,6 +31,9 @@ struct NotebookScreen: View {
     @State private var reading = false
     /// "3 of 12" while more than one picture is read.
     @State private var step = ""
+    /// Reading for so long that he may stop it; a picture still in iCloud can hang.
+    @State private var slow = false
+    @State private var turn = ReadingTurn()
     @State private var problem = ""
     @State private var said = ""
     @State private var scan: ScanResult?
@@ -71,6 +74,10 @@ struct NotebookScreen: View {
                     HStack(spacing: 8) {
                         main("Print on \(cutA4 ? "A4" : size.title)", EDCMark.printer, blue, "notebook-print") { if !reading { print() } }
                         main(reading ? "Reading\(step)\u{2026}" : "Scan pages", EDCMark.scan, EDCLook.goFill, "notebook-scan") { if !reading { problem = ""; startScan() } }
+                    }
+                    if reading, slow {
+                        Button("Stop reading") { turn.stop() }.buttonStyle(SmallOutlineButtonStyle(tint: EDCLook.go)).focusEffectDisabled()
+                            .frame(maxWidth: .infinity, alignment: .trailing).accessibilityIdentifier("notebook-stop")
                     }
                     if !problem.isEmpty {
                         Text(problem).font(.system(.subheadline, weight: .semibold)).foregroundStyle(AppSection.actions.color)
@@ -154,6 +161,11 @@ struct NotebookScreen: View {
         .onAppear(perform: count)
         // A scan is not lost by a swipe: the page stays until every picture is read.
         .interactiveDismissDisabled(reading)
+        .task(id: reading) {
+            slow = false
+            guard reading, (try? await Task.sleep(for: .seconds(ScanSheet.long))) != nil else { return }
+            slow = true
+        }
         .sheet(item: $scan, onDismiss: count) { ScanSheet(result: $0, mailTo: mailTo).environmentObject(model) }
         .sheet(item: $page, onDismiss: count) { p in
             switch p {
@@ -349,6 +361,9 @@ struct NotebookScreen: View {
             PMSetCopies(settings, 1, false)
             info.updateFromPMPrintSettings()
             info.dictionary()[NSPrintInfo.AttributeKey.copies] = 1
+            // Another printer or a preset brings its own paper; the notebook has only this one.
+            info.paperSize = paper; info.orientation = paper.width > paper.height ? .landscape : .portrait
+            info.topMargin = 0; info.bottomMargin = 0; info.leftMargin = 0; info.rightMargin = 0
             // Its own size: scaled to fit, the parts would no longer meet the folds.
             guard let op = PDFDocument(data: pdf)?.printOperation(for: info, scalingMode: .pageScaleNone, autoRotate: true) else { problem = "Could not print."; return }
             op.jobTitle = "Notebook"; op.showsPrintPanel = false
@@ -395,12 +410,14 @@ struct NotebookScreen: View {
     private func read(_ source: ScanSource) {
         guard source.count > 0, !reading else { return }
         reading = true; problem = ""; said = ""
-        let keep = keep, at = Date()
+        let keep = keep, at = Date(), turn = ReadingTurn()
+        self.turn = turn
+        KeepAwake.on(true)
         Task {
             var pages: [ScanPage] = [], report = ScanReport(), wrong: String?
             for n in 0..<source.count {
                 step = source.count == 1 ? "" : " \(n + 1) of \(source.count)"
-                let got = await Task.detached(priority: .userInitiated) { ScanPage.read(source, n, keep: keep) }.value
+                guard case .read(let got) = await turn.wait({ ScanPage.read(source, n, keep: keep) }) else { report.notRead(source.count - n); break }
                 guard let got else { report.couldNotOpen(source.name(n)); continue }
                 report.add(got.map { ($0.page.ref, $0.page.page) }, room: source.cut ? got.first?.room ?? 0 : 0)
                 for g in got {
@@ -419,11 +436,41 @@ struct NotebookScreen: View {
             // The camera has closed before the result opens: a page opened meanwhile would be dropped.
             try? await Task.sleep(for: .milliseconds(600))
             reading = false; step = ""; count()
+            KeepAwake.on(false)
             if pages.isEmpty {
                 let none = "No notebook page found. The small square at the foot must be in the picture, flat and sharp." + (cutA4 ? " Cut the notebooks apart first." : "")
                 problem = (report.unopenedWords + (report.pictures > 0 ? [none] : [])).joined(separator: " ")
             } else { scan = ScanResult(pages: pages, at: at, missed: report.words, wrong: wrong) }
         }
+    }
+}
+
+/// One picture at a time, and a way out when it hangs: what comes after a stop is let go.
+@MainActor
+final class ReadingTurn {
+    typealias Pages = [(page: ScanPage, shelf: Data?, room: Double)]?
+    enum End { case read(Pages), stopped }
+    private var waiting: CheckedContinuation<End, Never>?
+    private var stopped = false
+
+    func wait(_ work: @escaping @Sendable () -> Pages) async -> End {
+        if stopped { return .stopped }
+        return await withCheckedContinuation { c in
+            waiting = c
+            Task { let got = await Task.detached(priority: .userInitiated) { work() }.value; finish(.read(got)) }
+        }
+    }
+    func stop() { stopped = true; finish(.stopped) }
+    private func finish(_ end: End) { let c = waiting; waiting = nil; c?.resume(returning: end) }
+}
+
+/// The iPhone does not lock itself while a scan is read and sent: the pictures not read yet are only in memory.
+@MainActor
+enum KeepAwake {
+    static func on(_ on: Bool) {
+        #if os(iOS)
+        UIApplication.shared.isIdleTimerDisabled = on
+        #endif
     }
 }
 
@@ -592,7 +639,7 @@ struct ScanSheet: View {
                 .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.bottom, 8)
             }
             if !result.missed.isEmpty {
-                Text(result.missed.joined(separator: "\n")).font(.system(.subheadline, weight: .semibold)).foregroundStyle(AppSection.actions.color)
+                Text(result.missed.joined(separator: "\n")).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Theme.ink)
                     .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 16).padding(.bottom, 8).accessibilityIdentifier("scan-missed")
             }
@@ -619,6 +666,8 @@ struct ScanSheet: View {
             slow = true
         }
         .interactiveDismissDisabled(busy)
+        .onChange(of: busy, initial: true) { _, busy in KeepAwake.on(busy) }
+        .onDisappear { KeepAwake.on(false) }
         #if os(iOS)
         .sheet(item: $mail) { m in
             MailPage(to: mailTo, subject: m.subject, pictures: m.pictures) { sent in
@@ -751,7 +800,7 @@ struct ScanSheet: View {
         sending = false
     }
     /// Seconds after which waiting is no longer asked of him.
-    private static let long = 10.0
+    static let long = 10.0
 
     private func send(_ n: Int, _ door: NotebookDoor) async {
         if door == .mail { openMail([n]); return }

@@ -42,7 +42,7 @@ enum Releases {
                       "Notebook \u{2014} Your week on page 1: seven small days with their dates, for the week you pick.",
                       "Notebook \u{2014} A pouch\u{2019}s list on page 8, to tick with a pen.",
                       "Notebook \u{2014} How to fold, drawn step by step, for the booklet and for folding only.",
-                      "Notebook \u{2014} A scan tells you what is missing: pictures with no readable page, pages of a whole sheet that could not be read, and pictures that could not be opened."],
+                      "Notebook \u{2014} A scan tells you what is missing: pictures with no readable page, pages of a whole sheet that are not in it, and pictures that could not be opened. Stop reading appears when it takes longer than 10 seconds."],
                 changed: ["The three figures (packed, charge, care) now stay at the top of a pouch while the list scrolls. Before, they scrolled away.",
                           "Notebook \u{2014} The page remembers your last choices and opens ready to print, with Print and Scan at the top.",
                           "Notebook \u{2014} A scan can be as long as you like; before, pages after the 16th were left out. Each page is on the shelf before the next is read, and the page stays open until all are read.",

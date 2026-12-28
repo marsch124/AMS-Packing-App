@@ -2874,7 +2874,7 @@ every pouch, off To buy and out of the library. While iCloud is still coming in,
 | Key | On | Meaning |
 |---|---|---|
 | `edcChargeDays` | a thing | the days it was ticked charged, `2026-12-24`; charged again that day after the tick had gone: `2026-12-24#2`. At most 1000 kept |
-| `edcChargeTick` | a thing | `{at, day, live}`: the moment and the entry of the tick that wrote the newest day; `live` false once that tick has cleared and the same charge was ticked again |
+| `edcChargeTick` | a thing | `{at, day, live, trip}`: the moment and the entry of the tick that wrote the newest day; `trip`: a trip's tick stood already, so that one does not keep the day; taken back only within 6 hours, for later it was a real charge; `live` false once that tick has cleared and the same charge was ticked again |
 | `edcCable` | a thing | USB-C, Lightning, Micro-USB, Own charger, Spare batteries, or his own words |
 | `edcLasts` | a thing | his note, "3 days" |
 | `edc.lastGo` | the pouch | the moment it last became ready; read as the later of this and `checkedAt` (a device with 0.138 writes only that) |
@@ -3118,11 +3118,11 @@ They do not count as "something in the library" for the first-run doors.
 
 **Copies.** Always one: two copies would be two notebooks with one number and one id. The iPhone's print window has no copies choice. On the
 Mac the print window comes up by itself, without copies and without Apple's small preview (the page shows the paper); after it the copies are set
-to one, whatever a preset says, and only then it prints.
+to one and the paper to the notebook's own, whatever a preset or another printer says, and only then it prints.
 
 **Reading a scan.** Picture by picture, without a limit; each picture is opened only when it is its turn, and its pages are written to the shelf before
-the next. "Reading 3 of 12…" meanwhile; Done, the swipe, Print, Shelf, How to fold and Edit wait. Then the result page says what is missing: how many
-pictures had no page that could be read, pictures that could not be opened (on the Mac by name), and the missing pages of a whole sheet.
+the next. "Reading 3 of 12…" meanwhile; Done, the swipe, Print, Shelf, How to fold and Edit wait. After 10 seconds "Stop reading" appears: it does not wait for a picture that hangs, opens the result with what was read and says how many pictures were not. The iPhone does not lock itself meanwhile. Then the result page says what is missing: how many
+pictures had no page that could be read, pictures that could not be opened (on the Mac by name), the pages of a whole sheet that are not in the scan, and, for A5 and A6, that a picture has room for more notebooks than were found (12 parts or more for each).
 A whole sheet = three or more pages of one notebook in one picture, or, from the iPhone's scanner, a picture with room for six parts. A page found in
 another picture of the same scan is not missing. Sheets without a number are counted picture by picture.
 "Keeping and sending…" stands on the result page until every circled page is through; Done and the swipe wait. After 10 seconds "Close anyway" appears, and Mail opens
