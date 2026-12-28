@@ -85,6 +85,8 @@ extension Library {
             care.log = []
             copy.maintenance = care
         }
+        let wished = Set(Library.wishPhotoIds(original))         // the photos of its wish list stay with it (0.140)
+        if !wished.isEmpty { Library.setPapers(&copy, Library.papers(copy).filter { !wished.contains($0.id) }) }
         for key in COPY_LEAVES { copy.extra[key] = nil }
         return coerceItem(copy)
     }

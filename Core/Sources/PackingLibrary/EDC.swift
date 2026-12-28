@@ -88,6 +88,8 @@ public struct EDCRow: Equatable, Sendable, Identifiable {
 
 public struct EDCStatus: Equatable, Sendable {
     public var total = 0, packed = 0, batteries = 0, charged = 0, careDue = 0, aside = 0, broken = 0
+    /// What All Systems Go leaves out, as it stands beside it: " · 1 left behind · 1 broken".
+    public var without: String { (aside > 0 ? " \u{00B7} \(aside) left behind" : "") + (broken > 0 ? " \u{00B7} \(broken) broken" : "") }
     public var allPacked: Bool { total > 0 && packed == total }
     public var ready: Bool { allPacked && charged == batteries && careDue == 0 }
     /// The few words on Home's button, before it is ready.
@@ -403,6 +405,7 @@ extension Library {
     public mutating func addToEDC(id: String, thingId: String, today: String) -> Bool {
         guard let p = edcPouch(id: id), !p.contents.contains(thingId), thingId != id,
               let it = items.first(where: { $0.id == thingId }), it.extra[EDC_KEY] == nil else { return false }
+        keepHeads(id, adding: thingId)
         change(id) { $0.contents.append(thingId) }
         countDays(id, [thingId], today: today)
         settleEDC(id, today: today)

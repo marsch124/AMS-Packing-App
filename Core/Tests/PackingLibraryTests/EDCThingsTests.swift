@@ -199,4 +199,93 @@ final class EDCThingsTests: XCTestCase {
         PackingEnv.freeze(at: "2026-12-28T10:00:00.000Z")
         m.lib.setEDCCareDay(""); XCTAssertEqual(m.lib.edcCareDay(onOrAfter: today), "")
     }
+
+    // The second reviewer's points
+
+    func testAHeadingStaysWhereItIsWhenThingsComeAndGo() {
+        var m = made()
+        let e = m.lib.edcEditLines(id: m.office)
+        _ = m.lib.saveEDC(id: m.office, name: "EDC Office", icon: "box", colour: "#c89600",
+                          lines: [e[0], .init(id: "h1", name: "To write", isHead: true), e[1], e[2], e[3], .init(id: "h2", name: "Spare", isHead: true)], opened: e, today: today)
+        func shown() -> [String] { m.lib.edcGroups(id: m.office).map { "\($0.head?.words ?? "-"):\($0.things.map { item(m.lib, $0).name }.joined(separator: ","))" } }
+        let cap = m.lib.addThing(name: "Cap")!.id, tape = m.lib.addThing(name: "Tape")!.id
+        m.lib.addToEDC(id: m.office, thingId: cap, today: today)
+        XCTAssertEqual(shown(), ["-:Pen", "To write:Lamp,Cream,Comb", "Spare:Cap"], "under the last heading, empty until now")
+        m.lib.addToEDC(id: m.office, thingId: tape, today: today)
+        m.lib.takeOutOfEDC(id: m.office, thingId: cap, today: today); m.lib.takeOutOfEDC(id: m.office, thingId: m.lamp, today: today)
+        XCTAssertEqual(shown(), ["-:Pen", "To write:Cream,Comb", "Spare:Tape"])
+        // The list in another order, by 0.138: the heading stands above the topmost of its things.
+        let turned = [m.pen, m.comb, m.cream, tape]
+        m.lib.change(m.office) { $0.contents = turned }
+        XCTAssertEqual(shown(), ["-:Pen", "To write:Comb,Cream", "Spare:Tape"])
+    }
+
+    func testBrokenIsSaidAndNotLookedForNorHandedOn() {
+        var m = made()
+        for t in [m.pen, m.lamp, m.comb] { m.lib.setEDCPacked(id: m.office, thingId: t, true, today: today) }
+        m.lib.setEDCAside(id: m.office, thingId: m.cream, true, today: today)
+        m.lib.setEDCBack(id: m.office, thingId: m.lamp, true, today: today)
+        m.lib.setBroken(thingId: m.lamp, words: "", today: today)
+        XCTAssertEqual(m.lib.edcStatus(id: m.office, today: today).without, " \u{00B7} 1 left behind \u{00B7} 1 broken")
+        let p = m.lib.edcPouch(id: m.office)!
+        XCTAssertTrue(p.back.isEmpty && p.missing.isEmpty && p.backAt.isEmpty, "his only tick: no check any more")
+        // A broken one merged into a good one: the good one stays good.
+        let good = m.lib.addThing(name: "Lamp 2")!.id
+        XCTAssertTrue(m.lib.mergeThing(keep: good, from: m.lamp)); XCTAssertEqual(Library.brokenWords(item(m.lib, good)), "")
+        m.lib.setBroken(thingId: m.comb, words: "", today: today)
+        _ = m.lib.saveWish(pouch: m.office, .init(name: "comb"))
+        XCTAssertEqual(m.lib.buyWish(pouch: m.office, wishId: m.lib.edcWishes(id: m.office)[0].id, today: today), "Your Comb is marked broken. Press Fixed, or give the wish another name.")
+        XCTAssertEqual(m.lib.edcWishes(id: m.office).count, 1)
+    }
+
+    func testANewDateSettlesThePouch() {
+        var m = made()
+        _ = m.lib.updateThing(id: m.pen) { $0.expiry = "2026-12-01" }
+        m.lib.setEDCPacked(id: m.city, thingId: m.pen, true, today: today)
+        XCTAssertEqual(m.lib.edcPouch(id: m.city)?.checkedAt, "")
+        m.lib.setBestBefore(thingId: m.pen, "2027-12-01", today: today)
+        let at = m.lib.edcPouch(id: m.city)?.checkedAt
+        XCTAssertNotEqual(at, ""); XCTAssertEqual(m.lib.edcPouch(id: m.city)?.lastGo, at)
+        m.lib.setBestBefore(thingId: m.pen, "2026-12-01", today: today)
+        XCTAssertEqual(m.lib.edcPouch(id: m.city)?.checkedAt, ""); XCTAssertEqual(m.lib.edcPouch(id: m.city)?.lastGo, at)
+    }
+
+    func testWeightCountsAThingInACaseOnce() {
+        var m = made()
+        let nib = m.lib.addThing(name: "Nib")!.id, ink = m.lib.addThing(name: "Ink")!.id
+        for (t, g) in [(m.pen, 10.0), (m.lamp, 80), (ink, 5)] { _ = m.lib.updateThing(id: t) { $0.weight = g } }
+        _ = m.lib.updateThing(id: m.comb) { $0.extra[KIT_CONTENTS_KEY] = .array([.string(m.pen), .string(nib), .string(ink)]) }
+        let w = m.lib.edcWeight(id: m.office, today: today)
+        XCTAssertEqual(w.total, 95); XCTAssertEqual(w.known.map(\.item.name), ["Lamp", "Pen", "Comb"])
+        XCTAssertEqual(w.unknown.map(\.name), ["EDC Office", "Cream", "Comb", "Nib"])
+    }
+
+    func testPackingsScheduleWaitsForTheLastTaskThatIsDue() {
+        var m = made()
+        func task(_ id: String) -> JSONValue { .object(["id": .string(id), "what": .string(id), "everyDays": .number(30), "last": .string("2026-11-01")]) }
+        _ = m.lib.updateThing(id: m.lamp) { $0.extra[INV_CARE_KEY] = .array([task("Clean"), task("Oil")]); $0.maintenance = Maintenance(notes: "Look after it", intervalDays: 30, lastDone: "2026-11-01") }
+        m.lib.edcCareDone(thingId: m.lamp, tasks: [0], today: today)
+        XCTAssertEqual(item(m.lib, m.lamp).maintenance?.lastDone, "2026-11-01")
+        m.lib.edcCareDone(thingId: m.lamp, tasks: [1], today: today)
+        XCTAssertEqual(item(m.lib, m.lamp).maintenance?.lastDone, today)
+    }
+
+    func testAWishPhotoIsNoPaperAndGoesWithThePouch() {
+        var m = made()
+        _ = m.lib.saveWish(pouch: m.office, .init(name: "Tiny stapler"), jpeg: Data([1]))
+        XCTAssertTrue(m.lib.thingPapers(id: m.office).isEmpty); XCTAssertEqual(Library.papersLine(item(m.lib, m.office)), "")
+        XCTAssertTrue(Library.paperIds(m.lib.duplicateThing(id: m.office)).isEmpty)
+        for n in 0..<THING_PAPERS_MAX { XCTAssertNotNil(m.lib.addPaper(id: m.city, jpeg: Data([UInt8(n)]))) }
+        XCTAssertTrue(m.lib.mergeThing(keep: m.city, from: m.office))
+        let photo = m.lib.edcWishes(id: m.city)[0].photo
+        XCTAssertTrue(Library.paperIds(item(m.lib, m.city)).contains(photo), "full of papers, and it still came along")
+        XCTAssertTrue(m.lib.deleteThing(id: m.city)); XCTAssertFalse(m.lib.photos.contains { $0.id == photo })
+    }
+
+    func testAThingHeHasIsPutInAsItIs() {
+        var m = made()
+        let stick = m.lib.addThing(name: "USB stick")!.id, was = item(m.lib, stick)
+        XCTAssertTrue(m.lib.addEDCExample(id: m.office, name: "USB stick", today: today) { _ in Data([1]) })
+        XCTAssertEqual(item(m.lib, stick), was)
+    }
 }

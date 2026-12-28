@@ -3159,29 +3159,31 @@ A page of an A6 is 37 × 52 mm; its icons are 3 mm.
 - On a thing: `edcBroken` (words, day), `careSteps`, `careLog` ("2026-12-28 Oil the hinges").
 - Used again: `expiry` for Best before (the same date as Valid until), weight, brand, size, price, currency and shop.
 
-**Headings.** The list of things in the pouch stays plain, so 0.138 shows every thing without headings. A heading stands before the first of its things still in the pouch. A thing added goes last. A heading without things shows only in Edit. A heading or a thing that the other device added while Edit was open is kept. Only what is missing: a heading with nothing missing is not shown.
+**Headings.** The list of things in the pouch stays plain, so 0.138 shows every thing without headings. A heading stands before the topmost of its things still in the pouch, and stays there when that one is taken out. A thing added goes last, under the last heading. A heading without things shows only in Edit. A heading or a thing that the other device added while Edit was open is kept. Words typed under "A new heading" and not added yet are added by Save. A heading folds once, when the last thing under it becomes right; opened by hand it stays open. One with a broken thing under it is not right and does not fold. Only what is missing: a heading with nothing missing is not shown.
 
-**Examples.** Offered: the pouch's examples that are not in it, narrowed by what is typed. A thing of the same name in Your things is put in the pouch as it is and stays his.
+**Examples.** Offered: the pouch's examples that are not in it, narrowed by what is typed. A thing of the same name in Your things is put in the pouch as it is: nothing is written on it.
 
 **Used up.** One open line on To buy for each thing; a line he typed with the same name counts. Nothing is written on the thing: "On To buy" is read from the open line.
 
-**Broken.** Out of the count, Charge tonight, Coming home and the care due. When every thing is broken the pouch says "All broken" and is not ready. A copy of a thing is not broken.
+**Broken.** Out of the count, Charge tonight, Coming home and the care due. When every thing is broken the pouch says "All broken" and is not ready. All Systems Go says it: "1 broken". A copy of a thing is not broken, and two things made one take only the kept one's mark. A wish with the name of a broken thing is not bought until that thing is fixed or the wish has another name.
 
-**Not needed for a year.** Counted from the first tick or change after 0.140. A thing is asked about when it was not ticked in this pouch for a year. A pouch not used itself for a year is not asked about. Not shown on the pouch during a check. Keep starts the year again. Take out leaves the thing in Your things.
+**Not needed for a year.** Counted from the first tick or change after 0.140. A thing is asked about when it was not ticked in this pouch for a year. A pouch not used itself for a year is not asked about. On the pouch it stands under the list, so no line moves; not during a check. Keep starts the year again. Take out leaves the thing in Your things.
 
 **Dots.** At most one for each thing, numbered in the pouch's order. They hold for the photo they were placed on; after another photo the app asks: Keep them, Move them, Remove dots.
 
-**Layout lines.** Thirds. Over the iPhone's camera they are a guide, not the exact edge of the picture. A picture that was picked, or any photo on the Mac, has Straighten: turn up to 15 degrees either way, up to three times larger, drag. No empty corner can appear, and the picture keeps its shape.
+**Layout lines.** Thirds. Over the iPhone's camera they are a guide, not the exact edge of the picture. A picture that was picked, or any photo on the Mac, has Straighten: turn up to 15 degrees either way, up to three times larger, drag. No empty corner can appear, and the picture keeps its shape. When the photo was replaced on the other device meanwhile, Save says so and changes nothing.
 
-**Best before.** The last day is still good. Said 30 days before in orange. The day after it counts as care due: the pouch is not ready. In All care it has New date, not Done today.
+**Best before.** The last day is still good. Said 30 days before in orange. The day after it counts as care due: the pouch is not ready. In All care it has New date, not Done today. A new date, here or as Valid until, settles the pouches as Done today does.
 
-**All care.** Every care task and date of the things in any pouch, each thing once, by date; tasks never done come last, as no day is known. Done today marks that one task. The figure on the frame counts things. Not there while no thing in a pouch has care or a date. The care of the pouch itself is not in it.
+**Weight.** Each thing once: one in a case that is on the list as well counts in its own line. What a case holds without a weight is named too.
 
-**Care day.** A Sunday, then every 13 weeks. He can choose any of the next 13 Sundays. The reminder is on the iPhone only, once, at 10:00, and not when nothing is due by the next care day. Tapped, it opens All care.
+**All care.** Every care task and date of the things in any pouch, each thing once, by date; tasks never done come last, as no day is known. Done today marks that one task. Packing's own schedule is marked only when no task of AMS Inventory on that thing is still due. The figure on the frame counts things. Not there while no thing in a pouch has care or a date. The care of the pouch itself is not in it.
+
+**Care day.** A Sunday, then every 13 weeks. He can choose any of the next 13 Sundays. The reminder is on the iPhone only, once, at 10:00, and not when nothing is due by the next care day. Tapped, it opens All care. Switched on from the Mac, the iPhone asks once whether it may remind him, when All care is opened there.
 
 **Care history.** The day is added at every Done today in the pouches or All care. Undo takes it back. Shown newest first, three at a time, together with the last day known from before and the days in the thing's service log.
 
-**Wishes.** The photo is also kept as a paper of the pouch, so clean-ups in 0.138 leave it alone. Bought makes a thing with the words as its note, the link as its shop link, and the photo; if a thing of that name exists, that one is used. Two pouches made one keep the wishes of both.
+**Wishes.** The photo is also kept as a paper of the pouch, so clean-ups in 0.138 leave it alone; it is not shown among the papers and does not count as one. It goes when the pouch is removed from Your things. Bought makes a thing with the words as its note, the link as its shop link, and the photo; if a thing of that name exists, that one is used. Two pouches made one keep the wishes of both.
 
 **Undo.** Each of these is one step.
 

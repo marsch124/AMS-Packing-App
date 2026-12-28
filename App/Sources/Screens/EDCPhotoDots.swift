@@ -238,7 +238,8 @@ struct EDCStraighten: View {
     let photo: PhotoRecord
     let tint: Color
     let fill: Color
-    let keep: (Data) -> Bool
+    /// What is wrong, "" = kept.
+    let keep: (Data) -> String
     @Environment(\.dismiss) private var dismiss
     @State private var image: CGImage?
     @State private var degrees = 0.0
@@ -325,6 +326,7 @@ struct EDCStraighten: View {
     private func save() {
         guard changed, let image else { dismiss(); return }
         guard let jpeg = Self.render(image, degrees: degrees, zoom: zoom, moved: moved) else { problem = "The photo could not be changed."; return }
-        if keep(jpeg) { dismiss() } else { problem = "Not saved. Try again." }
+        problem = keep(jpeg)
+        if problem.isEmpty { dismiss() }
     }
 }

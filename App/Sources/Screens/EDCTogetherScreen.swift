@@ -42,7 +42,7 @@ struct EDCTogetherScreen: View {
                     VStack(alignment: .leading, spacing: 8) {
                         Color.clear.frame(height: 0).id("top")
                         if two != nil, s.ready {
-                            GoPanel(line: "Both pouches" + (s.aside > 0 ? " \u{00B7} \(s.aside) left behind" : ""), moves: celebrate, id: "both-go").id("go-\(run)")
+                            GoPanel(line: "Both pouches" + s.without, moves: celebrate, id: "both-go").id("go-\(run)")
                             ForEach(library.edcShared(first, second, today: Today.local), id: \.inside.id) { s in
                                 Text("\(EDCLook.names(s.things)): in \(s.inside.short), so \(s.asks.short) alone still asks for \(s.things.count == 1 ? "it" : "them").")
                                     .font(.system(.footnote)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)

@@ -168,7 +168,13 @@ struct EDCCareDayPart: View {
         #endif
     }
     #if os(iOS)
-    private func lookUp() async { blocked = await PackingReminders.shared.permission() != .allowed }
+    private func lookUp() async {
+        // Switched on from the Mac: this iPhone was never asked. Asked here once, then planned.
+        if !model.library.edcCareDay(onOrAfter: Today.local).isEmpty, await PackingReminders.shared.permission() == .notAskedYet {
+            if await PackingReminders.shared.askToShow() { reminder.reschedule(model.library) }
+        }
+        blocked = await PackingReminders.shared.permission() != .allowed
+    }
     #endif
 }
 

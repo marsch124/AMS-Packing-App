@@ -70,6 +70,12 @@ extension Library {
         it.extra[PAPERS_KEY] = list.isEmpty ? nil : .array(list.map(\.json))
     }
 
+    /// Without the photos of a pouch's wish list, which lie among them (0.140, EDCThings.swift).
+    static func shownPapers(_ it: Item?) -> [Paper] {
+        let wished = Set(it.map(wishPhotoIds) ?? [])
+        return papers(it).filter { !wished.contains($0.id) }
+    }
+
     /// The photo ids of a thing's papers — what `photoInUse` counts.
     public static func paperIds(_ it: Item?) -> [String] { papers(it).map(\.id) }
 
@@ -89,13 +95,13 @@ extension Library {
 
     /// A thing's papers with their pictures on this device (nil while one is still on its way).
     public func thingPapers(id: String) -> [(paper: Paper, photo: PhotoRecord?)] {
-        Library.papers(items.first { $0.id == id }).map { p in (p, photos.first { $0.id == p.id }) }
+        Library.shownPapers(items.first { $0.id == id }).map { p in (p, photos.first { $0.id == p.id }) }
     }
 
     /// Room for one more paper?
     public func takesPaper(id: String) -> Bool {
         guard let thing = items.first(where: { $0.id == id }) else { return false }
-        return Library.papers(thing).count < THING_PAPERS_MAX
+        return Library.shownPapers(thing).count < THING_PAPERS_MAX
     }
 
     /// Keep one more paper (JPEG bytes) of a kind. Refused (nil) for no thing, no bytes, or a full list.
@@ -138,7 +144,7 @@ extension Library {
 
     /// How many papers of each kind a thing has, in the kinds' order — "Receipt · Manual ×2".
     public static func papersLine(_ it: Item?) -> String {
-        let list = papers(it)
+        let list = shownPapers(it)
         return PaperKind.allCases.compactMap { kind in
             let n = list.filter { $0.kind == kind }.count
             return n == 0 ? nil : (n == 1 ? kind.label : "\(kind.label) ×\(n)")

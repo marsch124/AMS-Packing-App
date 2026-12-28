@@ -44,7 +44,7 @@ final class EDCCareDay: ObservableObject {
         let center = UNUserNotificationCenter.current()
         let ours = await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix("edc-care-") }
         var wanted = Set<String>(), ok = true
-        // Switched on from the Mac and never allowed here: the page on this iPhone says so.
+        // Switched on from the Mac: the page on this iPhone asks once, and plans again; refused, it says so.
         let status = await center.notificationSettings().authorizationStatus
         if status == .authorized || status == .provisional {
             for d in plan {

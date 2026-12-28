@@ -86,7 +86,7 @@ struct EDCEven: ButtonStyle {
 // MARK: - His headings on the pouch's page (22)
 
 /// The lines of a pouch under his headings. One with nothing left to do under it turns green and folds, as in a
-/// grab list; a tap opens it.
+/// grab list; a tap opens it, and it stays open. A broken thing is not right: it never folds away.
 struct EDCGroupedRows<Line: View>: View {
     let groups: [EDCGroup]
     /// Every line of the pouch, each with its number.
@@ -109,7 +109,7 @@ struct EDCGroupedRows<Line: View>: View {
 
     var body: some View {
         let parts = parts
-        let settled = Set(parts.filter { $0.head != nil && !$0.all.contains { $0.element.waits } }.map(\.id))
+        let settled = Set(parts.filter { $0.head != nil && !$0.all.contains { $0.element.waits || !$0.element.broken.isEmpty } }.map(\.id))
         VStack(spacing: 0) {
             ForEach(Array(parts.enumerated()), id: \.element.id) { n, p in
                 if let h = p.head { heading(h, p, n, settled.contains(p.id)) }
@@ -122,9 +122,9 @@ struct EDCGroupedRows<Line: View>: View {
             }
         }
         .onAppear { folded = settled; settledNow = settled }
-        .onChange(of: settled) { _, now in
+        .onChange(of: settled) { was, now in
             settledNow = now
-            let new = now.subtracting(folded)
+            let new = now.subtracting(was)          // one he opened by hand stays open
             withAnimation(.easeInOut(duration: 0.3)) { folded.formIntersection(now) }
             // First the tick lands, then it folds.
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
@@ -134,7 +134,7 @@ struct EDCGroupedRows<Line: View>: View {
     }
 
     private func heading(_ h: EDCHead, _ p: Part, _ n: Int, _ settled: Bool) -> some View {
-        let asked = p.all.filter { !$0.element.aside && $0.element.broken.isEmpty }
+        let asked = p.all.filter { !$0.element.aside }
         let done = settled && !asked.isEmpty, shut = folded.contains(p.id)
         return Button {
             guard settled else { return }
@@ -143,7 +143,7 @@ struct EDCGroupedRows<Line: View>: View {
             HStack(spacing: 6) {
                 Text(h.words).font(.system(.subheadline, weight: .semibold))
                     .foregroundStyle(done ? GroupProgressMark.words(scheme) : Theme.muted).lineLimit(1)
-                if !asked.isEmpty { GroupProgressMark(packed: asked.filter { !$0.element.waits }.count, total: asked.count, id: "edc-head-\(n)-progress", word: "right") }
+                if !asked.isEmpty { GroupProgressMark(packed: asked.filter { !$0.element.waits && $0.element.broken.isEmpty }.count, total: asked.count, id: "edc-head-\(n)-progress", word: "right") }
                 Spacer(minLength: 0)
                 if settled { IconMark(path: shut ? "M6 9l6 6 6-6" : "M6 15l6-6 6 6", size: 16).foregroundStyle(Theme.muted) }
             }
@@ -160,9 +160,9 @@ struct EDCGroupedRows<Line: View>: View {
 
 /// Edit's last line: a new heading, dragged to its place afterwards.
 struct EDCNewHeading: View {
+    @Binding var words: String
     let tint: Color
     let add: (String) -> Void
-    @State private var words = ""
     @State private var needs = ""
     var body: some View {
         HStack(spacing: 8) {
@@ -333,7 +333,7 @@ struct EDCDateScreen: View {
     }
     private func save() {
         guard date != start else { dismiss(); return }
-        if model.change(named: "Best before", { _ = $0.updateThing(id: thingId) { $0.expiry = date } }) { dismiss() } else { problem = "Not saved. Try again." }
+        if model.change(named: "Best before", { $0.setBestBefore(thingId: thingId, date, today: Today.local) }) { dismiss() } else { problem = "Not saved. Try again." }
     }
 }
 

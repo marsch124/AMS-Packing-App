@@ -19,10 +19,10 @@ struct Release: Identifiable {
 enum Releases {
     static let all: [Release] = [
         Release(version: "0.140", date: "28 Dec 2026", title: "EDC pouches: headings, care, photos with dots, trips, cards and an emergency page",
-                new: ["Headings in a pouch. Before, a pouch was one long list. Now Edit has \u{201C}A new heading\u{201D}: write it, then drag it to its place. A thing belongs to the heading above it. When everything under a heading is right, it turns green and folds; tap it to open it.",
-                      "Single examples. Before, the example things came all together with Set up. Now + Add shows the examples of that pouch with their pictures, and you pick one at a time. A thing you have already is used, not added twice.",
+                new: ["Headings in a pouch. Before, a pouch was one long list. Now Edit has \u{201C}A new heading\u{201D}: write it, then drag it to its place. A thing belongs to the heading above it. When everything under a heading is right, it turns green and folds; tap it to open it, and it stays open.",
+                      "Single examples. Before, the example things came all together with Set up. Now + Add shows the examples of that pouch with their pictures, and you pick one at a time. A thing you have already is put in as it is, not added twice.",
                       "Used up. Hold a thing in the pouch (right-click on the Mac) and it goes on To buy. The same button is on its page. The thing says \u{201C}On To buy\u{201D} until the line is ticked off.",
-                      "Broken. The same menu, or its page: say in a word what is broken. The check leaves the thing out until you press Fixed. A new one can go on To buy.",
+                      "Broken. The same menu, or its page: say in a word what is broken. The check leaves the thing out until you press Fixed, and All Systems Go says \u{201C}1 broken\u{201D}. A new one can go on To buy.",
                       "Tap the photo. The photo \u{201C}Packed, open\u{201D} can carry numbered dots, one for each thing. Tap a dot and that thing opens. \u{201C}Put numbered dots on it\u{201D} lets you place and drag them. After a new photo the app asks whether the dots still stand right.",
                       "Layout lines. The iPhone\u{2019}s camera shows faint lines for the three photos of a pouch. On both devices, Straighten turns, enlarges and moves a photo under the same lines.",
                       "Best before. A thing has a date, on its page under Care. The pouch says it a month before. Once it is over, the pouch is not ready.",
