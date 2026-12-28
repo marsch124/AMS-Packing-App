@@ -122,6 +122,7 @@ struct EDCFrame: View {
                 Text("EDC").font(.system(.headline, weight: .bold)).foregroundStyle(tint)
                     .accessibilityIdentifier("home-edc-heading")
                 Spacer(minLength: 8)
+                EmergencyDoor()
                 EDCIconButton(path: EDCMark.printer, label: "Print or scan the notebook", id: "edc-notebook", tint: tint, press: notebook)
                 EDCIconButton(path: EDCMark.pen, label: "Edit EDCs", id: "edc-edit-list", tint: tint, press: edit)
             }

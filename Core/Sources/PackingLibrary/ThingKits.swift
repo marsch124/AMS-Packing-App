@@ -405,7 +405,7 @@ extension Library {
     /// count as on it, and bring theirs).
     public func builtLines(_ trip: TripEvent) -> [Item] {
         var lines = buildTotalEntries(trip, templatesForTrips())
-        let kits = Set(kitIndex().contents.keys)
+        let kits = Set(kitIndex().contents.keys).union(edcPouches().map(\.id))      // a pouch once, too (0.142)
         if !kits.isEmpty {
             var seen = Set<String>()
             lines = lines.filter { line in

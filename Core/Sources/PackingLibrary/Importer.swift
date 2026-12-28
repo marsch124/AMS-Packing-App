@@ -169,6 +169,7 @@ public enum Importer {
             func text(_ k: String) -> String { desk[k]?.stringValue ?? "" }
             lib.setDeskDetails(DeskDetails(name: text("name"), phone: text("phone"), email: text("email"), address: text("address")))
         }
+        lib.takeEmergencyPrefs(prefs?["emergency"])                               // 0.142, EDCCards.swift
         // His kinds of thing (0.69).
         if let kinds = prefs?[Library.categoriesKey]?.arrayValue?.compactMap({ $0.stringValue }), !kinds.isEmpty {
             lib.setCategories(kinds)

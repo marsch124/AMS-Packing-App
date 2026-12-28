@@ -231,7 +231,9 @@ struct HomeScreen: View {
         .onChange(of: model.thingToOpen, initial: true) { _, id in
             guard let id else { return }
             model.thingToOpen = nil
-            if model.library.isBag(id) { whenFree { bagShown = BagPageId(id: id) } }
+            // A pouch (0.142): its printed label opens its own page.
+            if model.library.edcPouch(id: id) != nil { whenFree { pouch = Opened(id: id) } }
+            else if model.library.isBag(id) { whenFree { bagShown = BagPageId(id: id) } }
             else if model.library.items.contains(where: { $0.id == id }) { whenFree { thingShown = Opened(id: id) } }
         }
         // New Thing under the app icon or in the Dock's menu (0.105): a new, empty thing's page.

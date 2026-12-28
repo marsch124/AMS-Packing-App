@@ -1,4 +1,5 @@
 import XCTest
+import CoreImage
 
 /// Two tests to begin with, and one more added at a time.
 ///
@@ -125,6 +126,76 @@ final class AMSPackingUITests: XCTestCase {
         tap("notebook-scan")
         XCTAssertTrue(app.descendants(matching: .any)["scan-sent-0-paragon"].waitForExistence(timeout: 30), "the circled page was not sent")
         shot("edc-scan")
+    }
+
+    /// The rarer things of a pouch (0.142): the emergency page, on a trip as one line, the card, the page, and
+    /// a printed label read back from the screen and opened as a link. Invented names.
+    func testEDCCardsAndEmergency() {
+        let app = launch("-uiTestingEDC")
+        func any(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
+        func shot(_ n: String) { let a = XCTAttachment(screenshot: app.screenshot()); a.name = n; a.lifetime = .keepAlways; add(a) }
+        func tap(_ id: String) {
+            let b = app.buttons[id].firstMatch
+            XCTAssertTrue(b.waitForExistence(timeout: 10), "no \(id)")
+            for _ in 0..<4 where !b.isHittable { app.swipeUp() }
+            b.tap()
+        }
+        func write(_ id: String, _ words: String) {
+            let e = any(id); XCTAssertTrue(e.waitForExistence(timeout: 10), "no \(id)"); e.tap(); e.typeText(words)
+        }
+        func more(_ line: String) { tap("edc-more"); tap("edc-more-\(line)") }
+
+        XCTAssertTrue(app.buttons["edc-1"].waitForExistence(timeout: 20)); shot("home")
+        tap("edc-emergency")
+        XCTAssertTrue(any("emergency-empty").waitForExistence(timeout: 10)); shot("emergency-empty")
+        tap("emergency-edit"); tap("emergency-type")
+        write("emergency-name-0", "Kim Example")
+        tap("emergency-save"); XCTAssertTrue(any("emergency-needs").waitForExistence(timeout: 5), "a contact without a number was taken")
+        write("emergency-phone-0", "+46 70 000 00 00")
+        write("emergency-medical-text", "Allergic to nuts")
+        tap("emergency-aid-choose"); tap("emergency-aid-pick-0"); shot("emergency-edit"); tap("emergency-save")
+        XCTAssertTrue(any("emergency-medical").waitForExistence(timeout: 10))
+        XCTAssertTrue(any("emergency-contact-0").exists); XCTAssertTrue(any("emergency-aid-0").exists); shot("emergency")
+        tap("emergency-done")
+
+        tap("edc-1"); tap("edc-more"); XCTAssertTrue(app.buttons["edc-more-trip"].waitForExistence(timeout: 5)); shot("more")
+        tap("edc-more-trip"); tap("edc-trips-0-add")
+        XCTAssertTrue(any("edc-trips-0-on").waitForExistence(timeout: 5)); XCTAssertFalse(app.buttons["edc-trips-0-add"].exists); shot("trips")
+        tap("edc-trips-done")
+        more("card"); tap("edc-card-print"); XCTAssertTrue(any("edc-card-says").waitForExistence(timeout: 5), "no word that the phone number is missing")
+        tap("edc-card-details"); write("desk-phone", "+46 70 000 00 00"); write("desk-email", "kim@example.com"); tap("desk-save")
+        tap("edc-card-pouch-0")
+        XCTAssertTrue(any("edc-card-sheet-0").waitForExistence(timeout: 10)); shot("card"); tap("edc-card-done")
+        more("page"); XCTAssertTrue(any("edc-paper-sheet-0").waitForExistence(timeout: 10)); shot("page"); tap("edc-paper-done")
+        more("labels"); tap("edc-labels-large")
+        let sheet = any("edc-labels-sheet-0")
+        XCTAssertTrue(sheet.waitForExistence(timeout: 10)); sleep(1); shot("labels")
+        #if os(iOS)
+        app.swipeUp(); sleep(1)
+        let seen = CIImage(data: app.screenshot().pngRepresentation).flatMap { image in
+            CIDetector(ofType: CIDetectorTypeQRCode, context: nil, options: [CIDetectorAccuracy: CIDetectorAccuracyHigh])?.features(in: image)
+                .compactMap { ($0 as? CIQRCodeFeature)?.messageString }.first
+        }
+        XCTAssertTrue(seen?.uppercased().hasPrefix("AMSPACKING://T/") == true, "the label reads \(seen ?? "nothing")")
+        if let url = seen.flatMap(URL.init(string:)) {
+            XCUIDevice.shared.system.open(url)       // as the Camera does; app.open would start the app afresh
+            let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Open"]
+            if ask.waitForExistence(timeout: 3) { ask.tap() }
+            XCTAssertTrue(sheet.waitForNonExistence(timeout: 10), "the labels stayed over the pouch")
+        }
+        XCTAssertTrue(app.buttons["edc-thing-5"].waitForExistence(timeout: 10), "the label did not open its pouch"); shot("scanned")
+        #else
+        tap("edc-labels-done")
+        #endif
+        tap("edc-done")
+        self.tab(app, "events"); self.tap(app, id: "trip-row-0")
+        let part = any("trip-line-0-pouch").exists ? any("trip-line-0-pouch") : app.buttons.matching(NSPredicate(format: "identifier MATCHES %@", "trip-line-\\d+-pouch")).firstMatch
+        XCTAssertTrue(part.waitForExistence(timeout: 10), "no pouch on the trip")
+        for _ in 0..<12 where !part.isHittable { app.swipeUp() }
+        shot("trip-line")
+        part.tap(); XCTAssertTrue(app.buttons["edc-thing-5"].waitForExistence(timeout: 10), "the line did not open the pouch"); tap("edc-done")
+        self.tap(app, id: "trip-add-open")
+        XCTAssertTrue(app.buttons["trip-add-pouch-0"].waitForExistence(timeout: 5)); shot("trip-add")
     }
 
     /// A named screen or container. The SAME SwiftUI container is a Group to the Mac,

@@ -72,6 +72,7 @@ struct EDCScreen: View {
                         }
                         photos(p, tint)
                         gauges(s)
+                        HStack { Spacer(minLength: 0); EDCCardsDoor(pouchId: pouchId, tint: tint) }
                         list(rows, tint)
                         if !rows.isEmpty {
                             Text("\u{2298} leaves a thing behind, just this time. Ticks, charges and \u{2298} clear themselves 6 hours after your last tap.")

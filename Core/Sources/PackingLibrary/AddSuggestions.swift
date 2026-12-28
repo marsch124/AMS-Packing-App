@@ -92,11 +92,13 @@ extension Library {
     @discardableResult
     public mutating func addOwnThing(tripId: String, itemId: String) -> Item? {
         guard let thing = items.first(where: { $0.id == itemId }),
+              thing.extra[EDC_KEY] == nil || edcLine(tripId: tripId, pouchId: itemId) == nil,   // a pouch once (0.142)
               var line = addCustomLine(tripId: tripId, name: thing.name,
                                        container: thing.container, phase: thing.phase),
               let t = trips.firstIndex(where: { $0.id == tripId }),
               let e = trips[t].entries.lastIndex(where: { $0.id == line.id }) else { return nil }
         line.sourceItemId = thing.id
+        if thing.extra[EDC_KEY] != nil { line.id = Library.edcLineId(thing.id) }
         if !thing.category.isEmpty { line.category = thing.category }
         if !thing.swedish.isEmpty { line.swedish = thing.swedish }
         if !thing.itemType.isEmpty { line.itemType = thing.itemType }

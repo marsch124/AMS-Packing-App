@@ -54,6 +54,7 @@ extension Library {
         if let me = meta[Library.meKey]?.stringValue, !me.isEmpty { prefs[Library.meKey] = .string(me) }
         // His details for the lost-luggage desk (0.80, spec 07 part 18 C) — ours too.
         if let desk = meta[LOST_DESK_KEY], desk.objectValue?.isEmpty == false { prefs[LOST_DESK_KEY] = desk }
+        if let emergency = emergencyPrefs { prefs["emergency"] = emergency }      // 0.142, EDCCards.swift
         // His kinds of thing, once he changed them from a thing's page (0.69) — ours too.
         if let kinds = meta[Library.categoriesKey], kinds.arrayValue?.isEmpty == false { prefs[Library.categoriesKey] = kinds }
         // His activity areas, once he changed them (0.89) — ours too; the templates in one of

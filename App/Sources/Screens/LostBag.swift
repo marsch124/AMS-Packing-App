@@ -528,7 +528,7 @@ struct DeskDetailsScreen: View {
                 .accessibilityIdentifier("desk-title")
             KeyboardAwayScroll {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("What a baggage desk asks about you. Kept on your devices and in your backup, and shown only on a bag\u{2019}s Lost bag page.")
+                    Text("What a baggage desk asks about you. Kept on your devices and in your backup, and shown only on a bag\u{2019}s Lost bag page and on the card for lost and found.")
                         .font(.system(.footnote)).foregroundStyle(Theme.muted)
                         .fixedSize(horizontal: false, vertical: true)
                     labelled("Full name") {

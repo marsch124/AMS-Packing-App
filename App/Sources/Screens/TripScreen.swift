@@ -117,7 +117,7 @@ struct TripScreen: View {
     @State private var flashToken = 0
     /// Bumped to bring Before you go's To charge into view (a tapped "Charge tonight", 0.87).
     @State private var toCharge = 0
-    struct CheckedThing: Identifiable { let id: String }
+    struct CheckedThing: Identifiable { let id: String; var pouch = false }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     // His words (2026-09-25): "Where" → "Into" (the bag it goes into), and "From where" —
     // where it is kept at home — "so that I can pick all stuff from a specific location".
@@ -266,6 +266,7 @@ struct TripScreen: View {
         let shownLines = onlyUnticked ? placeLines.filter { !$0.checked && !isSetAside($0) } : placeLines
         // Its kits, read once for every line (0.70, TripKitLine.swift).
         let kits = model.library.kitLines(tripId: tripId)
+        let pouches = model.library.edcLines(tripId: tripId, today: Today.iso(clock))       // 0.142
         // Every bag's pockets, asked once for all the lines (0.69).
         let pockets = model.library.pocketsByBag()
         // Where each line comes from (0.74): its templates' icons, before its bag. Sorted by
@@ -601,6 +602,8 @@ struct TripScreen: View {
                                 }
                                 // A kit (0.70): what is missing from it, what is worth saying, what is inside.
                                 if let kit = kits[line.id] { kitParts(kit, line, n: n, trip: trip) }
+                                // An EDC pouch (0.142): how it stands; a tap opens it.
+                                if let p = pouches[line.id] { EDCTripPart(line: p, n: n) { checking = CheckedThing(id: p.pouch.id, pouch: true) } }
                                 // Which pocket (0.69): one short row of small pills under the line just
                                 // ticked — tap one, or ignore it.
                                 if pocketing == "\(g)|\(line.id)", line.checked, let choices = pockets[normName(line.container)], Library.asksPocket(choices) {
@@ -738,7 +741,9 @@ struct TripScreen: View {
                 }
                 .padding(.bottom, 16)
             }
-            .sheet(item: $checking) { c in ThingEditor(itemId: c.id).environmentObject(model) }
+            .sheet(item: $checking) { c in
+                if c.pouch { EDCScreen(pouchId: c.id).environmentObject(model) } else { ThingEditor(itemId: c.id).environmentObject(model) }
+            }
             // The Packing day's Pack (0.101, his ask of 26 Oct 2026 — a tap on Pack "only scrolls to the
             // list, nothing visible if already there"): the first line not packed yet comes to the
             // middle and its row is lit a moment, then fades — as iOS Settings lights the row a search
@@ -920,6 +925,7 @@ struct TripScreen: View {
     private var addPanel: some View {
         VStack(alignment: .leading, spacing: 8) {
             addSuggestions
+            if jsTrim(newName).isEmpty { EDCTripChips(tripId: tripId).environmentObject(model) }
             addRow
         }
         .needsLine($addNeeds, typed: newName, id: "trip-add-needs")
@@ -1546,6 +1552,12 @@ struct TripScreen: View {
     private func add() {
         let name = newName
         guard !jsTrim(name).isEmpty else { return }
+        if let p = model.library.edcPouch(named: name) {                                    // a pouch, once (0.142)
+            var on = false
+            model.change(named: "Add \(p.name)") { on = $0.addEDCToTrip(id: p.id, tripId: tripId) }
+            if on { newName = "" } else { addNeeds = "\(p.name) is already on this trip." }
+            return
+        }
         // A thing of his typed here brings what goes with it (0.101).
         model.change { lib in _ = lib.addCustomLine(tripId: tripId, name: name); lib.bringCompanions(tripId: tripId) }
         newName = ""
