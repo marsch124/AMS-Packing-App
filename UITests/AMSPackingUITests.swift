@@ -10516,6 +10516,8 @@ final class AMSPackingUITests: XCTestCase {
         XCTAssertTrue(disappears(app, "restore-detail", timeout: 5))
         XCTAssertTrue(waitUntil { self.words(things) == "10" }, "cancelling replaced something")
 
+        // The words above it changed: the button can now lie under the tab bar.
+        app.scrollViews["screen-settings"].firstMatch.swipeUp()
         tap(app, id: "backup-restore")
         XCTAssertTrue(appears(app, "restore-detail", timeout: 5))
         tap(app, id: "restore-confirm")
