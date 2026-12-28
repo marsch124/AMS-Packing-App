@@ -19,17 +19,6 @@ enum EDCCardsPage: String, Identifiable, CaseIterable {
     }
 }
 
-/// The five lines, for the pouch page's More.
-struct EDCCardsItems: View {
-    let open: (EDCCardsPage) -> Void
-    var body: some View {
-        ForEach(EDCCardsPage.allCases) { p in
-            if p == .emergency { Divider() }
-            Button(p.title) { open(p) }.accessibilityIdentifier("edc-more-\(p.rawValue)")
-        }
-    }
-}
-
 extension View {
     /// The page a line of More opened.
     func edcCards(_ page: Binding<EDCCardsPage?>, pouchId: String, model: LibraryModel) -> some View {

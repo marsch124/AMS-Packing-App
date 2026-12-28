@@ -45,6 +45,7 @@ final class EDCReminder: ObservableObject {
     }
 
     func reschedule(_ library: Library) {
+        EDCCareDay.shared.reschedule(library)
         #if os(iOS)
         // An empty library is one not read yet: what waits stays.
         guard !AMSPackingApp.testing, !library.isEmpty || !Self.isOn else { return }

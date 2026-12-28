@@ -126,6 +126,7 @@ struct EDCFrame: View {
     let edit: () -> Void
     let notebook: () -> Void
     let charge: () -> Void
+    let care: () -> Void
     @State private var seen: SyncWatch.Seen? = SyncWatch.last
     /// Set up pressed while iCloud is still bringing things in.
     @State private var asking = false
@@ -139,6 +140,7 @@ struct EDCFrame: View {
                     .accessibilityIdentifier("home-edc-heading")
                 Spacer(minLength: 4)
                 EDCChargeDoor(press: charge)
+                EDCCareDoor(press: care)
                 EDCIconButton(path: EDCMark.printer, label: "Print or scan the notebook", id: "edc-notebook", tint: tint, press: notebook)
                 EDCIconButton(path: EDCMark.pen, label: "Edit EDCs", id: "edc-edit-list", tint: tint, press: edit)
             }

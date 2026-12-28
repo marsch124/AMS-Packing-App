@@ -110,10 +110,13 @@ extension Library {
         return true
     }
 
-    private mutating func exampleThing(_ e: EDCExample, today: String, picture: (String) -> Data?) -> String? {
+    /// Not put aside, given away, a pouch or a reminder.
+    static func canBeExample(_ h: Item) -> Bool { !h.retired && !isGone(h) && h.extra[EDC_KEY] == nil && h.itemType != "reminder" }
+
+    mutating func exampleThing(_ e: EDCExample, today: String, picture: (String) -> Data?) -> String? {
         let have = items.first { normName($0.name) == normName(e.name) }
         // Put aside, given away, a pouch or a reminder: left alone.
-        if let h = have, h.retired || Library.isGone(h) || h.extra[EDC_KEY] != nil || h.itemType == "reminder" { return nil }
+        if let h = have, !Library.canBeExample(h) { return nil }
         guard let id = have?.id ?? addThing(name: e.name)?.id else { return nil }
         if thingPhotoIds(id: id).isEmpty, let jpeg = picture("thing-\(e.picture)"), let drawn = addThingPhoto(id: id, jpeg: jpeg) {
             _ = updateThing(id: id) { $0.extra[EDC_DRAWING_KEY] = .string(drawn.id) }

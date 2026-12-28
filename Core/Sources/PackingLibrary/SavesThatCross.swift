@@ -79,7 +79,8 @@ extension Library {
             guard case .object(var o)? = items.first(where: { $0.id == id })?.extra[EDC_KEY] else { return nil }
             if !Library.edcFresh(Library.edcLastTap(o)) { o = Library.edcCleared(o) }      // run out: nothing to lose
             if !Library.edcFresh(o["backAt"]?.stringValue ?? "") { o = Library.backCleared(o) }
-            for k in ["checkedAt", "tickedAt", "backAt", "lastGo", "left", "missingWas"] { o[k] = nil }      // moments, and what follows from the rest
+            for k in ["checkedAt", "tickedAt", "backAt", "lastGo", "left", "missingWas", "days"] { o[k] = nil }      // moments, and what follows from the rest
+            o["wishes"] = items.first { $0.id == id }?.extra[EDC_WISHES_KEY]
             return .object(o)
         case .battery(let id):
             guard let thing = items.first(where: { $0.id == id }) else { return nil }
@@ -119,7 +120,7 @@ extension Library {
             var before: [String: Item] = [:]
             for x in a.items { before[x.id] = x }
             for x in b.items where before[x.id] != x {
-                if before[x.id]?.extra[EDC_KEY] != x.extra[EDC_KEY] { check(.pouch(x.id)) }
+                if before[x.id]?.extra[EDC_KEY] != x.extra[EDC_KEY] || before[x.id]?.extra[EDC_WISHES_KEY] != x.extra[EDC_WISHES_KEY] { check(.pouch(x.id)) }
                 if let was = before[x.id], Library.batteryKeys.contains(where: { was.extra[$0] != x.extra[$0] }) { check(.battery(x.id)) }
                 if let was = before[x.id], was.extra[KIT_CONTENTS_KEY] == x.extra[KIT_CONTENTS_KEY],
                    was.extra[KIT_OUT_KEY] == x.extra[KIT_OUT_KEY] { continue }
@@ -196,8 +197,8 @@ extension Library {
             _ = setKit(kitId: id, contents: Library.listedContents(mine),
                        takenOut: Set(Library.kitIds(mine.extra[KIT_OUT_KEY])))
         case .pouch(let id):
-            guard let mine = page.items.first(where: { $0.id == id })?.extra[EDC_KEY], items.contains(where: { $0.id == id }) else { return }
-            _ = updateThing(id: id) { $0.extra[EDC_KEY] = mine }
+            guard let theirs = page.items.first(where: { $0.id == id }), let mine = theirs.extra[EDC_KEY], items.contains(where: { $0.id == id }) else { return }
+            _ = updateThing(id: id) { $0.extra[EDC_KEY] = mine; $0.extra[EDC_WISHES_KEY] = theirs.extra[EDC_WISHES_KEY] }
         case .battery(let id):
             guard let mine = page.items.first(where: { $0.id == id }), items.contains(where: { $0.id == id }) else { return }
             _ = updateThing(id: id) { it in for k in Library.batteryKeys { it.extra[k] = mine.extra[k] } }

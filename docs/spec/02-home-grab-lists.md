@@ -3149,3 +3149,82 @@ With nothing found it says how many pages are not read yet, and how many could n
 A page of an A6 is 37 × 52 mm; its icons are 3 mm.
 
 **Tests.** `NotebookTests` (12); screen test `testNotebookShelf` (`-uiTestingEDC`; there Print takes the number without a printer).
+
+### 18c. Things, photos and care (0.140, his picks 21, 22, 26, 29, 31, 32, 34, 36, 39 to 41, 44 to 47 of 28 Dec 2026)
+
+**Where it is kept.** No new kind of record. All keys are optional; older versions and AMS Inventory keep them unread.
+
+- On the pouch, in its `edc` object: `heads` (id, words, the things under it), `dots` (the photo's id and, for each thing, its place as a part of the picture's width and height), `days` (for each thing the day it was last ticked, first added or kept).
+- On the pouch: `edcWishes` (id, name, words, link, photo) and `edcCareDay` (from, at; the same on every pouch, the newest counts).
+- On a thing: `edcBroken` (words, day), `careSteps`, `careLog` ("2026-12-28 Oil the hinges").
+- Used again: `expiry` for Best before (the same date as Valid until), weight, brand, size, price, currency and shop.
+
+**Headings.** The list of things in the pouch stays plain, so 0.138 shows every thing without headings. A heading stands before the first of its things still in the pouch. A thing added goes last. A heading without things shows only in Edit. A heading or a thing that the other device added while Edit was open is kept. Only what is missing: a heading with nothing missing is not shown.
+
+**Examples.** Offered: the pouch's examples that are not in it, narrowed by what is typed. A thing of the same name in Your things is put in the pouch as it is and stays his.
+
+**Used up.** One open line on To buy for each thing; a line he typed with the same name counts. Nothing is written on the thing: "On To buy" is read from the open line.
+
+**Broken.** Out of the count, Charge tonight, Coming home and the care due. When every thing is broken the pouch says "All broken" and is not ready. A copy of a thing is not broken.
+
+**Not needed for a year.** Counted from the first tick or change after 0.140. A thing is asked about when it was not ticked in this pouch for a year. A pouch not used itself for a year is not asked about. Not shown on the pouch during a check. Keep starts the year again. Take out leaves the thing in Your things.
+
+**Dots.** At most one for each thing, numbered in the pouch's order. They hold for the photo they were placed on; after another photo the app asks: Keep them, Move them, Remove dots.
+
+**Layout lines.** Thirds. Over the iPhone's camera they are a guide, not the exact edge of the picture. A picture that was picked, or any photo on the Mac, has Straighten: turn up to 15 degrees either way, up to three times larger, drag. No empty corner can appear, and the picture keeps its shape.
+
+**Best before.** The last day is still good. Said 30 days before in orange. The day after it counts as care due: the pouch is not ready. In All care it has New date, not Done today.
+
+**All care.** Every care task and date of the things in any pouch, each thing once, by date; tasks never done come last, as no day is known. Done today marks that one task. The figure on the frame counts things. Not there while no thing in a pouch has care or a date. The care of the pouch itself is not in it.
+
+**Care day.** A Sunday, then every 13 weeks. He can choose any of the next 13 Sundays. The reminder is on the iPhone only, once, at 10:00, and not when nothing is due by the next care day. Tapped, it opens All care.
+
+**Care history.** The day is added at every Done today in the pouches or All care. Undo takes it back. Shown newest first, three at a time, together with the last day known from before and the days in the thing's service log.
+
+**Wishes.** The photo is also kept as a paper of the pouch, so clean-ups in 0.138 leave it alone. Bought makes a thing with the words as its note, the link as its shop link, and the photo; if a thing of that name exists, that one is used. Two pouches made one keep the wishes of both.
+
+**Undo.** Each of these is one step.
+
+### 18d. On a trip, on paper, and the emergency page (0.140, his picks 66, 70, 71, 72, 74 of 28 Dec 2026)
+
+#### A pouch on a trip
+- The line is the pouch's own thing on the trip, made by `addOwnThing` as any thing of his: `custom`, `sourceItemId` = the pouch's id. `kitContents` is never written; the pouch never becomes a kit.
+- The line's id is `edc-<pouch id>`, so a pouch put on the same trip on two devices is one record and one line.
+- Never twice: `addEDCToTrip` and `addOwnThing` refuse when a line has that `sourceItemId`, or has no source and the same name. A line set aside counts as being on the trip. Typing the pouch's name in + Add says "is already on this trip".
+- `edcLines(tripId:today:)` gives each pouch line its status and the names of its things that are lines of their own (set aside ones do not count). A reviewed trip shows no status, no "also a line of its own" and no word about weights: how it is now says nothing about then.
+- What is in it (`insideEDC`, read only): the cabin check, the date check, To buy and the weight read the pouch's things in use, not set aside, and what a kit in it holds. A thing counts once: not here when it, or the kit that holds it, is a line of its own not set aside; in two pouches on the trip, in the one it is in now, else the first. A thing in a kit that lies in one pouch and by itself in another counts in the kit, unless the kit is left behind.
+- Weight: each thing's weight times how many of it, added to the pouch's own. "Weight counted without: Pen" names up to three things with no weight, "and 2 more"; "The weight of what is in it is not known." when none has one. The first review keeps the grams on the line (`edcGrams`); a trip reviewed before 0.140 has none.
+- A new name follows (`renameEDCLines`) to its line on trips still ahead that is not ticked, not changed and has the old name.
+- Two records of the same `edc-` line, made before either device saw the other's: one line, ticked when either is.
+- A check reads the trip's pouches once (`edcOnTrip`) and hands them on; a trip with no pouch line does no more than that.
+- Two pouches merged: the line of the one that goes takes the name of the one that stays, by the same rule.
+- The trips offered: under way or coming up, soonest first.
+- The trip's tick and the pouch's own ticks never change each other.
+
+#### Paper
+- A4 (595 x 842 points), always light, drawn into one PDF; the pages on screen are drawn from that PDF. Print, Share, and on the Mac Save. Printed at its own size on the Mac; the iPhone's print page decides itself.
+- Card: 85.6 x 54 mm, 2 x 5 on a page. Labels: 40 x 18, 60 x 25 and 90 x 40 mm. The outer 10 mm stay empty.
+- The card's name, phone and mail are `meta["lostDesk"]` (spec 06), in his private synced store and his backup, never in the code. Without a phone number nothing is printed and the page says why. Languages and label size are kept on each device.
+- A shared page is written to a folder of its own under the temporary Share folder and removed a minute after the share is closed (at once when the Mac's share is cancelled). Each start of the app clears the whole Share folder.
+- A label with no pouch or thing: once the library is read the waiting code is dropped and the app says "This label's pouch or thing is not on this iPhone. If you have just printed it, scan again in a minute." (on the Mac: "this Mac"; the code does not tell which it was). While iCloud is still working it says that the pouch is not here yet, scan again.
+- A label printed on the other device a moment ago opens its thing before the code has come: with no thing holding the code, the one that would get it is meant.
+- Merging two things keeps the other's code in `labelCodesToo`; both labels open the one that stays, and no new label gets such a code.
+- A label's code is `AMSPACKING://T/<code>`, the link things already have; no new link was needed. The code is saved on the pouch before anything is printed.
+
+#### The emergency page
+- Its door on Home is the last line of the EDC frame, under the pouches at the right; Charge tonight keeps the frame's first line. In a pouch's More the lines stand in three groups: check, take or print, emergency.
+- Kept in `meta`, one record for each part, so it is in his private iCloud database and on both devices: `emergency.contact.<id>` {name, phone, order}, `emergency.medical` (his words), `emergency.aid` (the id of a thing or pouch).
+- A backup carries them in `prefs.emergency`. Restoring one without them keeps the page that is on the device. Older versions keep these records but do not show them, and a backup made by an older version leaves them out.
+- Save writes only what he changed since the page opened. Two devices changing two contacts keep both. When both changed the free words, every line of both stays; also when both wrote them before iCloud brought the other's (`mergeEDCTwins`: the newer one's lines first, the same on both devices).
+- The two rows of such a pair (also of a pouch's line) are never deleted, only written alike: two devices editing at the same moment could otherwise each delete the other's row, and the words with them. iCloud can bring the rows one after the other, so each device remembers what it last knew a pair to say (a number made from the words, not the words; `edcTwins` in its settings). A row that still says that is the old copy: the newest row is taken as it is, and a line removed or a pouch unticked on the other device stays so. With no such memory, or with more rows than it knew, the rows are merged; a pair taken away here is forgotten.
+- When the other device's save of the page replaces one made here, the app says that your emergency page was also changed there (`Block.emergency`). The order alone is not told.
+- A contact removed on the other device stays removed when only the order changed here; with its name or number changed here it stays.
+- An empty page, or one whose first aid kit is missing, says "iCloud is still working…" until iCloud is up to date.
+- While Edit holds changes, a label, a tapped reminder or a Shortcut waits: "Save or cancel first. Then it opens." It opens after Save or Cancel.
+- The number called: the digits, with a leading + (also in brackets). After + or 00 a "(0)" goes. It ends at the first comma, semicolon or letter. A "/" ends it too, except after an area code of up to 7 digits that at least 5 more follow ("0600/123 45 67" is one number); what starts with 0 or + after it is a second number. With a "/" the page always says what it calls. Words in front of the number are skipped.
+- A contact needs a name and a number with digits; Save says which is missing and writes nothing.
+- First aid kit: a pouch's things, or what a kit holds, or the names written in the thing. One that is gone or no longer in use is said on the page, on paper and in Edit.
+- 112 and the contacts call through `tel:`; the iPhone asks first. The Mac shows the numbers only.
+- Contacts are picked with the system's own page on the iPhone (no permission). On the Mac they are typed.
+
+More on a pouch (`edc-more`): Coming home, Check with another pouch, Take it on a trip, New task in PARAGON; About this pouch (Wish list, Weight, The pouch itself, Not needed for a year?); Print or share (card, labels, page); Emergency page.

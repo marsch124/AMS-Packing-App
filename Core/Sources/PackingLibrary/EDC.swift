@@ -82,15 +82,17 @@ public struct EDCRow: Equatable, Sendable, Identifiable {
     public var aside: Bool
     /// The OTHER pouch it is in now ("" = none).
     public var elsewhere: String
+    /// "Broken: the zip" ("" = no): out of the check until he says it is fixed (0.140).
+    public var broken = ""
 }
 
 public struct EDCStatus: Equatable, Sendable {
-    public var total = 0, packed = 0, batteries = 0, charged = 0, careDue = 0, aside = 0
+    public var total = 0, packed = 0, batteries = 0, charged = 0, careDue = 0, aside = 0, broken = 0
     public var allPacked: Bool { total > 0 && packed == total }
     public var ready: Bool { allPacked && charged == batteries && careDue == 0 }
     /// The few words on Home's button, before it is ready.
     public var words: String {
-        if total == 0 { return aside > 0 ? "All left behind" : "Nothing in it yet" }
+        if total == 0 { return aside > 0 ? "All left behind" : broken > 0 ? "All broken" : "Nothing in it yet" }
         if packed < total { return "\(packed) of \(total) packed" }
         if charged < batteries { return "\(batteries - charged) to charge" }
         if careDue > 0 { return "Care due" }
@@ -236,19 +238,22 @@ extension Library {
         return p.contents.compactMap { tid in
             guard let it = byId[tid] else { return nil }
             let now = it.extra[EDC_NOW_KEY]?.stringValue ?? ""
+            // Broken: nothing is asked of it (0.140).
+            let broken = Library.brokenWords(it)
+            if !broken.isEmpty { return EDCRow(item: it, packed: false, charged: nil, careDue: "", aside: false, elsewhere: "", broken: broken) }
             return EDCRow(item: it, packed: p.packed.contains(tid) && now == id,
                           charged: Library.hasBattery(it) ? p.charged.contains(tid) : nil,
-                          careDue: Library.careDueNow(it, today: today), aside: p.aside.contains(tid), elsewhere: pouches[now] ?? "")
+                          careDue: Library.edcDue(it, today: today), aside: p.aside.contains(tid), elsewhere: pouches[now] ?? "")
         }
     }
 
     public func edcStatus(id: String, today: String) -> EDCStatus { Library.edcStatus(edcRows(id: id, today: today)) }
 
     public static func edcStatus(_ all: [EDCRow]) -> EDCStatus {
-        let rows = all.filter { !$0.aside }
+        let rows = all.filter { !$0.aside && $0.broken.isEmpty }, broken = all.filter { !$0.broken.isEmpty }.count
         return EDCStatus(total: rows.count, packed: rows.filter(\.packed).count, batteries: rows.filter { $0.charged != nil }.count,
                   charged: rows.filter { $0.charged == true }.count, careDue: rows.filter { !$0.careDue.isEmpty }.count,
-                  aside: all.count - rows.count)
+                  aside: all.count - rows.count - broken, broken: broken)
     }
 
     /// The pouches a thing belongs to, and the one it is in now.
@@ -311,23 +316,10 @@ extension Library {
 
     /// Done today: every care task that is due now.
     public mutating func edcCareDone(thingId: String, today: String) {
-        guard let it = items.first(where: { $0.id == thingId }), !Library.careDueNow(it, today: today).isEmpty else { return }
-        let holding = edcPouches().filter { $0.contents.contains(thingId) }.map(\.id)
-        // Not right until now: the day it was right before is over.
-        for id in holding { settleEDC(id, today: today) }
-        if case .array(let rows)? = it.extra[INV_CARE_KEY], let tasks = Library.inventoryCare(it), tasks.count == rows.count {
-            var next = rows
-            for (n, t) in tasks.enumerated() where t.every > 0 {
-                let due = addDays(t.last, t.every)
-                if !due.isEmpty, due <= today, case .object(var o) = rows[n] { o["last"] = .string(today); next[n] = .object(o) }
-            }
-            _ = updateThing(id: thingId) { $0.extra[INV_CARE_KEY] = .array(next) }
-            // Packing's own schedule, when it is due too: the Care tab must not go on asking.
-            if let s = maintenanceStatus(it, today), s.scheduled, (s.days ?? 1) <= 0 { _ = logCare(itemId: thingId, on: today) }
-        } else {
-            _ = logCare(itemId: thingId, on: today)
-        }
-        for id in holding { settleEDC(id, today: today) }
+        guard let it = items.first(where: { $0.id == thingId }) else { return }
+        // Each task on its own, and its day kept: EDCCare.swift (0.140).
+        let lines = Library.careLines(it, today: today)
+        edcCareDone(thingId: thingId, tasks: lines.indices.filter { lines[$0].due }, today: today)
     }
 
     // MARK: How to use
@@ -412,6 +404,7 @@ extension Library {
         guard let p = edcPouch(id: id), !p.contents.contains(thingId), thingId != id,
               let it = items.first(where: { $0.id == thingId }), it.extra[EDC_KEY] == nil else { return false }
         change(id) { $0.contents.append(thingId) }
+        countDays(id, [thingId], today: today)
         settleEDC(id, today: today)
         return true
     }
@@ -420,7 +413,7 @@ extension Library {
 
     /// Tick: it is in this pouch now — and so no longer in another one. A charge ticked there comes along.
     public mutating func setEDCPacked(id: String, thingId: String, _ on: Bool, today: String) {
-        guard let p = edcPouch(id: id), p.contents.contains(thingId) else { return }
+        guard let p = edcPouch(id: id), p.contents.contains(thingId), !(on && items.contains { $0.id == thingId && $0.extra[EDC_BROKEN_KEY] != nil }) else { return }
         if on {
             var full = false
             for q in edcPouches() where q.id != id && (q.packed.contains(thingId) || q.charged.contains(thingId)) {
@@ -436,6 +429,7 @@ extension Library {
                 // He packs again: the coming home check before it is over. What is not back stays named.
                 $0.back = []; $0.backAt = ""; $0.missingWas = []
             }
+            countDays(id, [thingId], today: today)      // the last day it was needed here (0.140)
         } else {
             change(id) { $0.packed.remove(thingId); $0.tickedAt = nowISO(); $0.leftLast = $0.aside }
             leaveNow(thingId, pouch: id)

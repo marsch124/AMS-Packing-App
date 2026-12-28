@@ -48,6 +48,9 @@ struct HomeScreen: View {
     @State private var showingEDCs = false
     /// Charge tonight (0.139), by its button or a tapped evening reminder.
     @State private var showingCharge = false
+    /// All care (0.140), by its button or a tapped care day.
+    @State private var showingCare = false
+    @ObservedObject private var careDay = EDCCareDay.shared
     @ObservedObject private var evening = EDCReminder.shared
     @State private var showingNotebook = false
     /// "Which grab list?" — the Action button's menu, asked for through the model.
@@ -134,7 +137,7 @@ struct HomeScreen: View {
 
                 // EDC pouches (0.136).
                 EDCFrame(open: { pouch = Opened(id: $0) }, edit: { showingEDCs = true }, notebook: { showingNotebook = true },
-                         charge: { showingCharge = true })
+                         charge: { showingCharge = true }, care: { showingCare = true })
 
                 library
 
@@ -208,6 +211,12 @@ struct HomeScreen: View {
         .sheet(isPresented: $showingEDCs) { EDCListScreen().environmentObject(model) }
         .sheet(isPresented: $showingNotebook) { NotebookScreen().environmentObject(model) }
         .sheet(isPresented: $showingCharge) { EDCChargeScreen().environmentObject(model) }
+        .sheet(isPresented: $showingCare) { EDCCareScreen().environmentObject(model) }
+        .onChange(of: careDay.tapped, initial: true) { _, tapped in
+            guard tapped else { return }
+            careDay.tapped = false
+            if !showingCare { whenFree { showingCare = true } }
+        }
         .onChange(of: evening.tapped, initial: true) { _, tapped in
             guard tapped else { return }
             evening.tapped = false
@@ -406,10 +415,10 @@ struct HomeScreen: View {
         if EmergencyHold.typing { EmergencyHold.run { whenFree(open) }; return }          // 0.140
         // A page the window opened over its tab with ⌘N or Quick open (0.105, `RootPages`) makes way too.
         let busy = searching || showingGrabLists || opened != nil || grab != nil || menuShown || placeShown != nil
-            || thingShown != nil || bagShown != nil || creating || pouch != nil || showingEDCs || showingNotebook || showingCharge || RootPages.anyOpen
+            || thingShown != nil || bagShown != nil || creating || pouch != nil || showingEDCs || showingNotebook || showingCharge || showingCare || RootPages.anyOpen
         guard busy else { open(); return }
         searching = false; showingGrabLists = false; opened = nil; grab = nil; menuShown = false; placeShown = nil
-        thingShown = nil; bagShown = nil; creating = false; pouch = nil; showingEDCs = false; showingNotebook = false; showingCharge = false
+        thingShown = nil; bagShown = nil; creating = false; pouch = nil; showingEDCs = false; showingNotebook = false; showingCharge = false; showingCare = false
         RootPages.closeAll()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { open() }
     }

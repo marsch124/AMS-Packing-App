@@ -706,6 +706,8 @@ enum SampleLibrary {
         _ = lib.updateThing(id: light) { $0.extra[EDC_CHARGE_DAYS_KEY] = .array([.string(addDays(day, -130)), .string(addDays(day, -100))]); Library.setCable(&$0, "Micro-USB") }
         _ = lib.updateThing(id: bank) { Library.setCable(&$0, "USB-C"); Library.setLasts(&$0, "3 days") }
         _ = lib.updateThing(id: tool) { $0.maintenance = Maintenance(notes: "Oil the hinges", intervalDays: 90, lastDone: addDays(day, -97)) }
+        // 0.140: two of them have a weight; the care of the Multi-tool was done before.
+        for (id, g) in [(light, 95.0), (tool, 210)] { _ = lib.updateThing(id: id) { $0.weight = g } }
         for n in ["Flashlight", "Power bank", "Multi-tool", "USB-C cable", "Keys", "Pen"] { lib.addToEDC(id: p[1].id, thingId: thing(n), today: day) }
         for n in ["Power bank", "Notebook"] { lib.addToEDC(id: p[0].id, thingId: thing(n), today: day); lib.setEDCPacked(id: p[0].id, thingId: thing(n), true, today: day) }
         lib.setEDCCharged(id: p[0].id, thingId: bank, true, today: day)
