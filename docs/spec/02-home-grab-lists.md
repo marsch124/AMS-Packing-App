@@ -2874,15 +2874,19 @@ every pouch, off To buy and out of the library. While iCloud is still coming in,
 | Key | On | Meaning |
 |---|---|---|
 | `edcChargeDays` | a thing | the days it was ticked charged, `2026-12-24`; charged again that day after the tick had gone: `2026-12-24#2`. At most 1000 kept |
+| `edcChargeTick` | a thing | `{at, day, live}`: the moment and the entry of the tick that wrote the newest day; `live` false once that tick has cleared and the same charge was ticked again |
 | `edcCable` | a thing | USB-C, Lightning, Micro-USB, Own charger, Spare batteries, or his own words |
 | `edcLasts` | a thing | his note, "3 days" |
-| `edc.lastGo` | the pouch | the moment it last became ready; empty on a pouch of 0.138: its `checkedAt` |
+| `edc.lastGo` | the pouch | the moment it last became ready; read as the later of this and `checkedAt` (a device with 0.138 writes only that) |
 | `edc.back`, `edc.backAt` | the pouch | coming home: ticked back, and the last tap there (six hours, as `tickedAt`) |
 | `edc.missing` | the pouch | not back; never runs out |
+| `edc.missingWas` | the pouch | what was missing before the check under way began |
+| `edc.left` | the pouch | left behind on the last round: `aside` as it was after his last pack or ⊘ tap. No such key (0.138): `aside` as it lies |
 
 **The day of a charge** (`EDCCharge.swift`). A charge tick writes today once, when no pouch had the thing ticked charged; so one charge ticked in two
-pouches is one entry. When the last of those ticks is taken back by hand, the newest entry goes, if it is today's or yesterday's (a tick before
-midnight). Clearing after six hours, Start a new check and moving to another pouch write nothing. A list, not a date and a count: Undo, a merge of
+pouches is one entry. Ticked again within 16 hours of the tick
+that wrote the day (22:00, cleared overnight, 07:00) it is the same charge and writes nothing. When the last of the ticks is taken back by hand, the entry goes that this very tick wrote, if
+it is today's or yesterday's (a tick before midnight). A tick in a trip's To charge (`setCharged`, also inside a kit) does the same for any thing with a battery; pouches and trips under way count together. Clearing after six hours, Start a new check and moving to another pouch write nothing. A list, not a date and a count: Undo, a merge of
 look-alikes (the days of both) and both devices on the same day come out right. A copy of a thing starts without days. Resting: last day 90 or more
 days ago; no known day = not resting. Getting old: 300 different days, on the thing's page only; the count starts with 0.139.
 
@@ -2891,11 +2895,11 @@ left behind in all of them = not listed. Not charged = no charge tick in any pou
 yesterday". `edc-tonight-n` ticks it in every pouch that asks for it (that is a tap there: their six hours start anew) and off wherever it is ticked. One ticked on the page
 keeps its place; those charged before stand last. No battery in any pouch: no button on Home.
 
-**Evening reminder** (`EDCReminder.swift`, iPhone only, off at first; time 20:00, 7 days). The charge ticks are gone by the evening, so the rule goes by the day: an evening gets a
+**Evening reminder** (`EDCReminder.swift`, iPhone only, off at first; time 19:30, so not the minute of a trip's messages, 7 days). The charge ticks are gone by the evening, so the rule goes by the day: an evening gets a
 reminder when a battery's last charge is N or more days before it, or when it was never ticked charged. ⊘ counts if it still stands at that hour. The next 14 evenings are planned at
-once (`edc-charge-<day>`) and again at each change and each time the app comes to the front; without a tick it comes every evening. After 14 evenings
-without opening the app it stops. A charge ticked on the Mac counts once the iPhone's app has received it. Permission is asked only at switching on;
-refused is said beside the switch. Keys on the device: `ams.edc.reminder`, `ams.edc.reminderTime`, `ams.edc.reminderDays`. A tap opens Charge tonight.
+once (`edc-charge-<day>`) and again at each change and each time the app comes to the front; without a tick it comes every evening. What a trip's Charge tonight (spec 07 part 16) names that evening is left out, when this iPhone's trip messages are on. After 14 evenings
+without opening the app it stops; the line under the switch says so. A charge ticked on the Mac counts once the iPhone's app has received it. Permission is asked only at switching on;
+refused is said beside the switch. On but never asked (an iPhone set up from a backup): asked when the switch is next shown, and planned again. Keys on the device: `ams.edc.reminder`, `ams.edc.reminderTime`, `ams.edc.reminderDays`. A tap opens Charge tonight.
 The app's notification delegate now uses the completion-handler forms, answered on the main thread (the async ones crashed other apps at a tap).
 
 **The pouch's page.** The three figures stand above the list and do not scroll. `edc-only-missing` (this device, `ams.edc.onlyMissing`, all pouches) hides what is packed, charged and without care due, and
@@ -2903,17 +2907,22 @@ what is left behind; line numbers stay. `edc-last-go` when it is not ready now. 
 
 **Coming home** (`EDCComingHome.swift`, `EDCComingHomeScreen`, `edc-back-n`). Asked for: the pouch's things, without those now in another pouch and those left
 behind (⊘) on its last round, which are named. From the first tick everything unticked is `missing`, so nothing has to be finished. The pouch says "Not back: …" (`edc-not-back`, red).
-Six hours later the ticks are gone and `missing` stays: the page then lists only those, and ticking one starts no new check; Check everything again does. Packing a thing, in any pouch, also takes it off.
+Six hours later the ticks are gone and `missing` stays: the page then lists only those, and ticking one starts no new check; Check everything again (`edc-home-anew`) does; it is there while a check runs too, for a second homecoming. His only tick taken back
+ends the check and `missing` is as before. Packing a thing, in any pouch, also takes it off; a pack tap in this pouch ends its check.
 
 **Two pouches together** (`EDCTogether.swift`, `EDCTogetherScreen`, `both-…`). Stores nothing of its own. A thing in both is one line: packed or charged when it is in either, left behind only in both. A
-tick goes to the pouch it is in, else to the first one. So each pouch alone may still say that a shared thing is in the other one. The panel and sound come once, here.
+tick goes to the pouch it is in, else to the first one. So each pouch alone may still say that a shared thing is in the other one; under the panel
+(`both-shared-…`) stands which. Becoming right together writes `lastGo` on both. The panel and sound come once, here.
 
 **Sound** (`GoSound`, `ams.edc.goSound`, this device): Three rising notes, Two bells, Soft chime, Little fanfare, No sound; `EDCSettingsCard` in Settings, a tap plays it.
 
 **A task for PARAGON** (`ParagonTask.swift`, `ParagonTaskScreen`, `paragon-task-…`). One line in `capture-outbox.jsonl` in PARAGON's group: id, text, target inbox, `asTask` true, createdAt, no `files`. PARAGON (`CaptureItem`,
-`Vault.capture`) files it as `- [ ] words` in the Inbox when it is next in front. Not reachable or not written: said in the window, which stays open.
+`Vault.capture`) files it as `- [ ] words` in the Inbox when it is next in front. Not reachable or not written: said in the window, which stays open. A second press of Save writes no second line. Its colour is pink
+(`EDCLook.paragon`); violet is charging. The notebook's own PARAGON icon is still violet.
 
-**Tests.** `EDCChargeTests` (10); screen test `testEDCChargeTonightAndTogether`.
+**Two devices at once.** `Block.battery` (SavesThatCross): charge days, cable and lasts about lost to the other device's save are told, as a pouch's are. `edcChargeTick` is not.
+
+**Tests.** `EDCChargeTests` (15); screen test `testEDCChargeTonightAndTogether`.
 
 **Tests of 0.136.** `EDCTests` (5): the ready rule, the edit merge, photos and how-to, the waiting lists' format, a circled icon read from a
 blurred, turned scan. Screen test `testEDCPouchGoesToAllSystemsGo` (`-uiTestingEDC`).

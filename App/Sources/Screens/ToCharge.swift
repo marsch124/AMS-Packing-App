@@ -54,7 +54,9 @@ struct ToChargePart: View {
     private func line(_ row: ChargeRow) -> some View {
         let tint = AppSection.care.color
         return Button {
-            model.change { _ = $0.setCharged(!row.charged, tripId: tripId, lineId: row.lineId, contentId: row.contentId) }
+            model.change(named: "\(row.charged ? "Not charged" : "Charged"): \(row.name)") {
+                _ = $0.setCharged(!row.charged, tripId: tripId, lineId: row.lineId, contentId: row.contentId, today: Today.local)
+            }
         } label: {
             HStack(spacing: 10) {
                 TickCircle(on: row.charged, tint: tint, ring: row.charged ? nil : Theme.line).frame(width: 22, height: 22)

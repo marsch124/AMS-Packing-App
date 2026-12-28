@@ -165,11 +165,13 @@ final class AMSPackingUITests: XCTestCase {
         app.buttons["Check with another pouch"].tap(); tap("both-pick-0")
         XCTAssertTrue(app.buttons["both-thing-6"].waitForExistence(timeout: 10)); XCTAssertFalse(app.buttons["both-thing-7"].exists); shot("ch-together")
         tap("both-thing-2"); tap("edc-care-done"); tap("edc-thing-done")
-        XCTAssertTrue(any("both-go").waitForExistence(timeout: 10), "both right, yet no All Systems Go"); sleep(2); shot("ch-together-go")
+        XCTAssertTrue(any("both-go").waitForExistence(timeout: 10), "both right, yet no All Systems Go"); XCTAssertTrue(any("both-shared-Office").exists); sleep(2); shot("ch-together-go")
         tap("both-done")
         // Coming home: one ticked, the others are named on the pouch.
         tap("edc-more"); app.buttons["Coming home: everything back?"].tap()
-        tap("edc-back-0"); XCTAssertTrue(any("edc-home-missing").waitForExistence(timeout: 5)); shot("ch-back"); tap("edc-home-done")
+        tap("edc-back-0"); XCTAssertTrue(any("edc-home-missing").waitForExistence(timeout: 5)); shot("ch-back")
+        tap("edc-home-anew"); XCTAssertFalse(app.buttons["edc-back-0"].isSelected); tap("edc-back-0")
+        tap("edc-home-done")
         XCTAssertTrue(app.buttons["edc-not-back"].waitForExistence(timeout: 5)); shot("ch-notback")
         tap("edc-done")
         // The sounds, in Settings.

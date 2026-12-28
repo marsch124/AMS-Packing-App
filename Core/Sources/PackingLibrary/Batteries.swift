@@ -135,22 +135,27 @@ extension Library {
 
     /// Charged for this trip, or not — a line's own thing (`contentId` nil), or a thing inside
     /// the line's kit (as it is now, not taken out). Touches nothing but the mark: the line is
-    /// not ticked or unticked. False when there is nothing to mark.
+    /// not ticked or unticked. False when there is nothing to mark. The thing itself keeps the day (0.139,
+    /// EDCCharge.swift); `today`: this device's day.
     @discardableResult
-    public mutating func setCharged(_ on: Bool, tripId: String, lineId: String, contentId: String? = nil) -> Bool {
+    public mutating func setCharged(_ on: Bool, tripId: String, lineId: String, contentId: String? = nil, today: String = todayYMD()) -> Bool {
         guard let t = trips.firstIndex(where: { $0.id == tripId }),
               let e = trips[t].entries.firstIndex(where: { $0.id == lineId }) else { return false }
         let line = trips[t].entries[e]
         guard let contentId else {
+            let own = line.sourceItemId ?? "", was = line.extra[CHARGED_KEY]?.boolValue == true, stood = chargeStands(own, today: today)
             trips[t].entries[e].extra[CHARGED_KEY] = on ? JSONValue.bool(true) : JSONValue?.none
+            if was != on { chargeTicked(own, on, stood: stood, today: today) }
             return true
         }
         guard let kit = liveKitOnLine(line), kit.inside.contains(where: { $0.thing.id == contentId }) else { return false }
         let inside = kit.inside.map(\.thing.id)
         var done = Set(Library.kitIds(line.extra[KIT_CHARGED_KEY]))
+        let was = done.contains(contentId), stood = chargeStands(contentId, today: today)
         if on { done.insert(contentId) } else { done.remove(contentId) }
         let keep = inside.filter { done.contains($0) }
         trips[t].entries[e].extra[KIT_CHARGED_KEY] = keep.isEmpty ? JSONValue?.none : JSONValue(keep)
+        if was != on { chargeTicked(contentId, on, stood: stood, today: today) }
         return true
     }
 

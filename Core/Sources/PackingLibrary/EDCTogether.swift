@@ -28,6 +28,26 @@ extension Library {
         [a, b].filter { edcPouch(id: $0)?.contents.contains(thingId) == true }
     }
 
+    /// Things on both lists, by the pouch they are packed in: the other one, checked alone, still asks for them.
+    public struct EDCShared: Equatable, Sendable {
+        public var inside: EDCPouch, asks: EDCPouch, things: [Item]
+    }
+    public func edcShared(_ a: String, _ b: String, today: String) -> [EDCShared] {
+        [(a, b), (b, a)].compactMap { x, y in
+            guard let p = edcPouch(id: x), let q = edcPouch(id: y) else { return nil }
+            let there = edcRows(id: x, today: today).filter { $0.packed && q.contents.contains($0.id) && !q.aside.contains($0.id) }.map(\.item)
+            return there.isEmpty ? nil : EDCShared(inside: p, asks: q, things: there)
+        }
+    }
+
+    /// Both became right together: that is a last All Systems Go of each, though one alone may still ask for a
+    /// thing that is in the other.
+    public mutating func setTogetherGo(_ a: String, _ b: String, today: String) {
+        guard Library.edcStatus(edcTogether(a, b, today: today)).ready else { return }
+        let at = nowISO()
+        for id in [a, b] { change(id) { $0.lastGo = at } }
+    }
+
     /// A tick: into the pouch it is in already, else the first of the two that asks for it.
     public mutating func setTogetherPacked(_ a: String, _ b: String, thingId: String, _ on: Bool, today: String) {
         let mine = edcPouchesOf(thingId, a, b)

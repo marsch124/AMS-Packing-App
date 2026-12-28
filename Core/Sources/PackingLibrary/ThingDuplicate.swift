@@ -29,7 +29,7 @@ import PackingCore
 
 /// Extra keys a copy does not take: what is inside the original (a kit's contents, what is out, the
 /// check before a trip; an EDC pouch and where a thing is now; the days its battery was charged), and when a bag was last edited (a copy counts as edited when it was added).
-public let COPY_LEAVES = [KIT_CONTENTS_KEY, KIT_OUT_KEY, KIT_CHECK_KEY, BAG_EDITED_KEY, EDC_KEY, EDC_NOW_KEY, EDC_CHARGE_DAYS_KEY]
+public let COPY_LEAVES = [KIT_CONTENTS_KEY, KIT_OUT_KEY, KIT_CHECK_KEY, BAG_EDITED_KEY, EDC_KEY, EDC_NOW_KEY, EDC_CHARGE_DAYS_KEY, EDC_CHARGE_TICK_KEY]
 
 extension Library {
     /// "<name> 2", or the next number free among ALL his things (a bag is a thing, and two things

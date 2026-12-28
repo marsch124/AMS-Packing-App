@@ -7,11 +7,13 @@ import PackingCore
 // on the THING, in keys of its own, so the clearing never reaches it and 0.138 and AMS Inventory carry it on:
 //   edcChargeDays  ["2026-12-01", "2026-12-24", "2026-12-24#2"]   the days, oldest first; "#2": charged again
 //                                                                   that day, after the first tick had gone
+//   edcChargeTick  {at, day, live}   the tick that wrote the newest day, and whether that tick still stands
 //   edcCable       "USB-C"     which cable, or his own words
 //   edcLasts       "3 days"    his own note on how long it lasts
 // A list of days, not "last" and a count: Undo, a merge and two devices each put it right entry by entry.
 
 public let EDC_CHARGE_DAYS_KEY = "edcChargeDays"
+public let EDC_CHARGE_TICK_KEY = "edcChargeTick"
 public let EDC_CABLE_KEY = "edcCable"
 public let EDC_LASTS_KEY = "edcLasts"
 
@@ -82,37 +84,80 @@ extension Library {
     /// Two look-alikes made one: the days of both.
     static func mergeCharge(_ kept: inout Item, from old: Item) {
         guard !dayEntries(old).isEmpty else { return }
+        if let b = chargeTick(old), b.at > chargeTick(kept)?.at ?? "" { writeTick(b, on: &kept) }
         writeDays(unique(dayEntries(kept) + dayEntries(old)).sorted(), on: &kept)
     }
 
     // MARK: Ticking
 
+    /// Ticked again within this many hours it is the same charge: the tick had only cleared itself overnight.
+    static let edcSameCharge: TimeInterval = 16 * 3600
+
+    private struct ChargeTick { var at: String, day: String, live: Bool }
+    private static func chargeTick(_ it: Item) -> ChargeTick? {
+        guard case .object(let o)? = it.extra[EDC_CHARGE_TICK_KEY], let at = o["at"]?.stringValue, let day = o["day"]?.stringValue else { return nil }
+        return ChargeTick(at: at, day: day, live: o["live"]?.boolValue == true)
+    }
+    private static func writeTick(_ t: ChargeTick?, on it: inout Item) {
+        it.extra[EDC_CHARGE_TICK_KEY] = t.map { .object(["at": .string($0.at), "day": .string($0.day), "live": .bool($0.live)]) }
+    }
+
+    /// Ticked charged on a trip whose To charge is showing now.
+    private func tripCharged(_ thingId: String, today: String) -> Bool {
+        trips.contains { t in
+            Library.chargeWindow(t, today: today) && toCharge(tripId: t.id).contains { r in
+                r.charged && (r.contentId ?? t.entries.first { $0.id == r.lineId }?.sourceItemId) == thingId
+            }
+        }
+    }
+
+    /// One tick of a charge, in the pouches or on a trip, AFTER the tick itself changed: the thing's day follows.
+    /// `stood`: it was ticked before. Taken back everywhere, the day THIS tick wrote goes; an earlier one stays.
+    mutating func chargeTicked(_ thingId: String, _ on: Bool, stood: Bool, today: String) {
+        guard let it = items.first(where: { $0.id == thingId }) else { return }
+        let last = Library.chargeTick(it), now = PackingEnv.now()
+        if on {
+            let same = last.flatMap { Library.edcMoment($0.at) }.map { abs(now.timeIntervalSince($0)) <= Library.edcSameCharge } == true
+            if same {
+                if !stood, var t = last, t.live { t.live = false; _ = updateThing(id: thingId) { Library.writeTick(t, on: &$0) } }
+                return
+            }
+            _ = updateThing(id: thingId) { it in
+                var days = Library.dayEntries(it)
+                let n = days.filter { $0.hasPrefix(today) }.count
+                var entry = n == 0 ? today : "\(today)#\(n + 1)"
+                while days.contains(entry) { entry += "+" }
+                days.append(entry)
+                Library.writeDays(days, on: &it)
+                Library.writeTick(ChargeTick(at: nowISO(), day: entry, live: true), on: &it)
+            }
+        } else if let t = last, t.live, t.day.prefix(10) >= addDays(today, -1),
+                  !edcTickedCharged(thingId), !tripCharged(thingId, today: today) {
+            _ = updateThing(id: thingId) { it in
+                Library.writeDays(Library.dayEntries(it).filter { $0 != t.day }, on: &it)
+                Library.writeTick(nil, on: &it)
+            }
+        }
+    }
+
+    /// Ticked in a pouch, or on a trip, now?
+    func chargeStands(_ thingId: String, today: String) -> Bool { edcTickedCharged(thingId) || tripCharged(thingId, today: today) }
+
     /// Is it ticked charged in any pouch now?
     private func edcTickedCharged(_ thingId: String) -> Bool { edcPouches().contains { $0.charged.contains(thingId) } }
 
     /// Charged, or not, in these pouches at once: one charge, however many pouches ask for it. Taken back
-    /// everywhere, its day goes too — the newest one, and only today's or last night's.
+    /// everywhere, the day it wrote goes too (`chargeTicked`).
     public mutating func setEDCCharged(ids: [String], thingId: String, _ on: Bool, today: String) {
         let there = ids.filter { edcPouch(id: $0)?.contents.contains(thingId) == true }
         guard !there.isEmpty else { return }
-        let was = edcTickedCharged(thingId), at = nowISO()
+        let was = edcTickedCharged(thingId), stood = was || tripCharged(thingId, today: today), at = nowISO()
         for id in there {
             change(id) { if on { $0.charged.insert(thingId) } else { $0.charged.remove(thingId) }; $0.tickedAt = at }
             settleEDC(id, today: today)
         }
         guard was != edcTickedCharged(thingId) else { return }
-        _ = updateThing(id: thingId) { it in
-            var days = Library.dayEntries(it)
-            if on {
-                let n = days.filter { $0.hasPrefix(today) }.count
-                var entry = n == 0 ? today : "\(today)#\(n + 1)"
-                while days.contains(entry) { entry += "+" }
-                days.append(entry)
-            } else if let newest = days.last, newest.prefix(10) >= addDays(today, -1) {
-                days.removeLast()
-            }
-            Library.writeDays(days, on: &it)
-        }
+        chargeTicked(thingId, on, stood: stood, today: today)
     }
 
     /// Charge tonight's tick: in every pouch that asks for it. Off: wherever it is ticked.
@@ -143,11 +188,20 @@ extension Library {
 
     // MARK: The evening reminder
 
+    /// The names a trip's Charge tonight gives that evening ("and 2 more" names nobody).
+    private func tripChargeNames(evening: String) -> Set<String> {
+        Set(trips.filter { jsTrim($0.startDate) == addDays(evening, 1) }.flatMap { t in
+            chargeCard(tripId: t.id, today: evening).filter { !$0.charged }.prefix(CHARGE_TONIGHT_NAMES).map { normName($0.name) }
+        })
+    }
+
     /// What the evening of `day` (its reminder comes at `moment`) has to say: every battery whose last known
     /// charge is `after` days ago or longer, or that was never ticked charged. "" = no reminder that evening.
-    /// Ticks and \u{2298} are judged as they will stand THEN: they clear themselves meanwhile.
-    public func edcChargeNotice(day: String, at moment: Date, after: Int) -> String {
+    /// Ticks and \u{2298} are judged as they will stand THEN: they clear themselves meanwhile. `trips`: a trip's own
+    /// Charge tonight comes that evening (this device's messages are on), so what it names is left out here.
+    public func edcChargeNotice(day: String, at moment: Date, after: Int, trips named: Bool = false) -> String {
         let pouches = edcPouches()
+        let told = named ? tripChargeNames(evening: day) : []
         let limit = addDays(day, -max(1, after))
         var seen = Set<String>(), due: [String] = []
         for p in pouches {
@@ -160,6 +214,7 @@ extension Library {
                     // Ticked on a device that kept no day yet (0.138).
                     if pouches.contains(where: { $0.charged.contains(tid) && Library.edcFresh($0.tickedAt, at: moment) }) { continue }
                 } else if last > limit { continue }
+                if told.contains(normName(it.name)) { continue }
                 due.append("\(it.name) (\(p.name))")
             }
         }

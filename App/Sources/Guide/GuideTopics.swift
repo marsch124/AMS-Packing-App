@@ -278,7 +278,7 @@ extension HowItWorksScreen {
             L("The word Resting under a battery: not charged for three months. Plug with a cable: which cable it needs."),
             L("Red \u{201C}Not back\u{201D} on an EDC pouch: missing since you came home; tick it back, or pack it again."),
             L("Small pouch icons behind a name, on the page of two pouches: the pouches it belongs to."),
-            L("Cut stone: a task for PARAGON."),
+            L("Pink cut stone on a thing\u{2019}s page: a new task for PARAGON."),
             L("Green panel \u{201C}All Systems Go\u{201D}: everything in the pouch is packed and charged, and no care is due."),
             L("Four icons on a notebook page \u{2014} tray, plant, diamond, envelope: Hand Over, Seedboard, PARAGON, Mail; circle one to send the page there."),
             L("Numbered circle on a picture in this guide: the line with the same number explains it."),

@@ -43,6 +43,8 @@ enum EDCLook {
     static let goFill = Color(hex: 0x25804f)
     static let charge = Color(light: 0x6a48c9, dark: 0xa793ea)
     static let care = Color(light: 0xb4530f, dark: 0xef9a5a)
+    /// PARAGON's door and window (violet is charging).
+    static let paragon = Color(light: 0xa3246f, dark: 0xf08cc4), paragonFill = Color(hex: 0xa3246f)
 
     /// Something is missing. Red means nothing else here.
     static let alarm = Color(light: 0xc4282e, dark: 0xff7a7e)

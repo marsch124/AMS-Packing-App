@@ -43,6 +43,11 @@ struct EDCTogetherScreen: View {
                         Color.clear.frame(height: 0).id("top")
                         if two != nil, s.ready {
                             GoPanel(line: "Both pouches" + (s.aside > 0 ? " \u{00B7} \(s.aside) left behind" : ""), moves: celebrate, id: "both-go").id("go-\(run)")
+                            ForEach(library.edcShared(first, second, today: Today.local), id: \.inside.id) { s in
+                                Text("\(EDCLook.names(s.things)): in \(s.inside.short), so \(s.asks.short) alone still asks for \(s.things.count == 1 ? "it" : "them").")
+                                    .font(.system(.footnote)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
+                                    .accessibilityIdentifier("both-shared-\(s.inside.short)")
+                            }
                         }
                         Text("\(library.edcPouch(id: first)?.name ?? "") together with:").font(.system(.callout)).foregroundStyle(Theme.ink)
                         FlowRow(spacing: 6) {
@@ -67,6 +72,7 @@ struct EDCTogetherScreen: View {
         .sheet(item: $thing, onDismiss: {
             guard !rightBefore, two != nil, ready(model.library) else { return }
             celebrate = true; run += 1; GoSound.play()
+            model.change(undoable: false) { $0.setTogetherGo(first, second, today: Today.local) }
         }) { EDCThingScreen(thingId: $0.id, pouchId: first).environmentObject(model) }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("both-page")
@@ -121,7 +127,7 @@ struct EDCTogetherScreen: View {
         body(&next)
         let after = ready(next)
         if !before { celebrate = after; run += 1 }
-        guard model.change(named: name, body) else { celebrate = false; return }
+        guard model.change(named: name, { body(&$0); if !before { $0.setTogetherGo(first, second, today: Today.local) } }) else { celebrate = false; return }
         if !before, after { GoSound.play() }
     }
 }
@@ -175,8 +181,11 @@ struct EDCComingHomeScreen: View {
                         .background(RoundedRectangle(cornerRadius: 12).fill(Theme.card))
                         .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.line, lineWidth: 1))
                     }
-                    if onlyMissing {
-                        Button("Check everything again") { anew = true }
+                    if onlyMissing || c.running {
+                        Button("Check everything again") {
+                            if c.running { model.change(named: "Check everything again") { $0.endEDCBack(id: pouchId) } }
+                            anew = true; found = []
+                        }
                             .buttonStyle(SmallOutlineButtonStyle(tint: tint)).focusEffectDisabled()
                             .accessibilityIdentifier("edc-home-anew")
                     }

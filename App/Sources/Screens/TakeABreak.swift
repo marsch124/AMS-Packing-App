@@ -500,6 +500,8 @@ struct MovesOnSwitch: View {
             Task {
                 if want { _ = await PackingReminders.shared.askToShow() }
                 await TripMessages.shared.reschedule(model.library)
+                // It leaves out what a trip's Charge tonight names (0.139).
+                EDCReminder.shared.reschedule(model.library)
             }
         })) {
             VStack(alignment: .leading, spacing: 2) {
