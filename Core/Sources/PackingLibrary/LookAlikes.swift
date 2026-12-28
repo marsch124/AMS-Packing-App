@@ -115,9 +115,11 @@ extension Library {
             kept.photos = kept.photos + taken.filter { !kept.photos.contains($0) }
             if kept.thumb.isEmpty { kept.thumb = taken[0] }
         }
-        // Papers: both lists, each picture once, up to twelve.
+        // Papers: both lists, each picture once, up to twelve. A wish's photo is no paper: it always comes along.
         var papers = Library.papers(kept)
-        for p in Library.papers(old) where !papers.contains(where: { $0.id == p.id }) && papers.count < THING_PAPERS_MAX {
+        let wished = Set(Library.wishPhotoIds(kept))
+        for p in Library.papers(old) where !papers.contains(where: { $0.id == p.id })
+            && (wished.contains(p.id) || papers.filter { !wished.contains($0.id) }.count < THING_PAPERS_MAX) {
             papers.append(p)
         }
         Library.setPapers(&kept, papers)
@@ -197,7 +199,7 @@ extension Library {
         it.stats.skipped += o.stats.skipped
         if o.stats.lastReviewed > it.stats.lastReviewed { it.stats.lastReviewed = o.stats.lastReviewed }
         // Its marks (lent, parts, label code, shop, value today…): the kept thing's own win.
-        for (key, value) in o.extra where it.extra[key] == nil && key != PAPERS_KEY && key != NOT_SAME_KEY && key != EDC_EXAMPLE_KEY {
+        for (key, value) in o.extra where it.extra[key] == nil && key != PAPERS_KEY && key != NOT_SAME_KEY && key != EDC_EXAMPLE_KEY && key != EDC_BROKEN_KEY {
             it.extra[key] = value
         }
         // One of the two is his: so is what they become (0.137).

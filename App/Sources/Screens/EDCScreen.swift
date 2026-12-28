@@ -83,7 +83,7 @@ struct EDCScreen: View {
                         Color.clear.frame(height: 0).id("top")
                         if s.ready {
                             GoPanel(line: (p.checkedAt.isEmpty ? "All in its place" : EDCLook.checked(p.checkedAt))
-                                    + (s.aside > 0 ? " \u{00B7} \(s.aside) left behind" : ""), moves: celebrate).id("go-\(run)")
+                                    + s.without, moves: celebrate).id("go-\(run)")
                                 .transition(.opacity)
                         } else if !p.lastGo.isEmpty {
                             Text("Last All Systems Go: \(EDCLook.moment(p.lastGo))").font(.system(.footnote)).foregroundStyle(Theme.muted)
@@ -94,6 +94,7 @@ struct EDCScreen: View {
                         photos(p, tint)
                         tools(rows, tint)
                         list(rows, tint)
+                        notNeeded
                         if !rows.isEmpty {
                             Text("\u{2298} leaves a thing behind, just this time. Ticks, charges and \u{2298} clear themselves 6 hours after your last tap. \(EDCScreen.holdWords) a thing that is used up or broken.")
                                 .font(.system(.footnote)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
@@ -214,13 +215,17 @@ struct EDCScreen: View {
         }
     }
 
-    /// Said quietly, only when there is something (0.140): a date within a month, and what a year did not need.
+    /// Said quietly, only when there is something (0.140): a date within a month.
     @ViewBuilder private func quietLines(_ rows: [EDCRow]) -> some View {
         let soon = rows.filter { $0.broken.isEmpty && !Library.dateSoon($0.item, today: Today.local).isEmpty }.sorted { $0.item.expiry < $1.item.expiry }
         if !soon.isEmpty {
             Text("Runs out soon: \(EDCLook.names(soon.map(\.item)))").font(.system(.footnote, weight: .semibold)).foregroundStyle(EDCLook.care)
                 .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("edc-soon")
         }
+    }
+
+    /// What a year did not need. Under the list: it goes with the first tick, and no line may move under his finger.
+    @ViewBuilder private var notNeeded: some View {
         let year = model.library.edcNotNeeded(id: pouchId, today: Today.local)
         if !year.isEmpty {
             Button { window = .year } label: {
@@ -417,8 +422,10 @@ struct EDCEditScreen: View {
     @State private var asking = false
     @State private var carried: ReorderDrag?
     @State private var heights: [String: CGFloat] = [:]
+    /// Typed under "A new heading", not added yet: Save adds it.
+    @State private var heading = ""
 
-    private var changed: Bool { loaded && ([name, icon, colour] != start || rows != opened) }
+    private var changed: Bool { loaded && ([name, icon, colour] != start || rows != opened || !jsTrim(heading).isEmpty) }
 
     var body: some View {
         let tint = EDCLook.tint(colour)
@@ -488,7 +495,7 @@ struct EDCEditScreen: View {
                         .reorderStep(r.id, into: $heights)
                         .reorderLift(carried, key: r.id, tint: tint)
                     }
-                    EDCNewHeading(tint: EDCScreen.fill(colour)) { rows.append(Row(id: PackingEnv.makeId(), name: $0, isHead: true)) }
+                    EDCNewHeading(words: $heading, tint: EDCScreen.fill(colour)) { rows.append(Row(id: PackingEnv.makeId(), name: $0, isHead: true)) }
                     remove.padding(.top, 12)
                 }
                 .padding(.horizontal, 16).padding(.bottom, 24)
@@ -563,6 +570,7 @@ struct EDCEditScreen: View {
     private func save() {
         guard changed else { dismiss(); return }
         var said = ""
+        let rows = rows + (jsTrim(heading).isEmpty ? [] : [Row(id: PackingEnv.makeId(), name: jsTrim(heading), isHead: true)])
         let kept = model.change(named: "Edit \(name)") {
             said = $0.saveEDC(id: pouchId, name: name, icon: icon, colour: colour, lines: rows, opened: opened, today: Today.local)
         }
@@ -746,7 +754,13 @@ struct EDCPhotoScreen: View {
         .padding(16)
         .takesDroppedPhoto(room: true, tint: tint) { keep($0) }
         .sheet(item: $thing) { EDCThingScreen(thingId: $0.id, pouchId: pouchId).environmentObject(model) }
-        .background { Color.clear.sheet(item: $straighten) { EDCStraighten(photo: $0.photo, tint: tint, fill: EDCScreen.fill(p?.colour ?? "")) { keep($0); return problem.isEmpty } } }
+        .background { Color.clear.sheet(item: $straighten) { s in EDCStraighten(photo: s.photo, tint: tint, fill: EDCScreen.fill(p?.colour ?? "")) { jpeg in
+            guard model.library.edcPouch(id: pouchId)?.photos[role] == s.photo.id else {
+                return "The photo was changed on your other device. Press Cancel and look at the new one first."
+            }
+            keep(jpeg)
+            return problem
+        } } }
         .background(Theme.bg.ignoresSafeArea())
         #if os(macOS)
         .frame(minWidth: 480, minHeight: 480)

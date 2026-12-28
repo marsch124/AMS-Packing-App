@@ -108,12 +108,33 @@ extension Library {
                 $0.extra[INV_CARE_KEY] = .array(rows)
                 $0.extra[CARE_LOG_KEY] = .array(Library.unique(log).sorted().map { .string($0) })
             }
-            // Packing's own schedule, when it is due too: the Care tab must not go on asking.
-            if let s = maintenanceStatus(it, today), s.scheduled, (s.days ?? 1) <= 0 { _ = logCare(itemId: thingId, on: today) }
+            // Packing's own schedule, when it is due too: the Care tab must not go on asking. Not while another
+            // task here is still due: then the care is not done yet.
+            let open = items.first { $0.id == thingId }.map { Library.careLines($0, today: today).contains(where: \.due) } == true
+            if !open, let s = maintenanceStatus(it, today), s.scheduled, (s.days ?? 1) <= 0 { _ = logCare(itemId: thingId, on: today) }
         } else {
             _ = logCare(itemId: thingId, on: today)
         }
         for id in holding { settleEDC(id, today: today) }
+    }
+
+    /// Around a change of a thing's date or care on another page: `was` = `edcDue` before it. Its pouches are right,
+    /// or not any more, as after Done today.
+    public mutating func edcDueChanged(thingId: String, was: String, today: String) {
+        guard let it = items.first(where: { $0.id == thingId }), Library.edcDue(it, today: today) != was else { return }
+        for p in edcPouches() where p.contents.contains(thingId) {
+            // It was not right with this one due: the day it was right before is over.
+            if !was.isEmpty, !p.aside.contains(thingId), it.extra[EDC_BROKEN_KEY] == nil { change(p.id) { $0.checkedAt = "" } }
+            settleEDC(p.id, today: today)
+        }
+    }
+
+    /// Best before, a new day or none ("").
+    public mutating func setBestBefore(thingId: String, _ day: String, today: String) {
+        guard let it = items.first(where: { $0.id == thingId }) else { return }
+        let was = Library.edcDue(it, today: today)
+        _ = updateThing(id: thingId) { $0.expiry = day }
+        edcDueChanged(thingId: thingId, was: was, today: today)
     }
 
     // MARK: All care (40)

@@ -289,7 +289,7 @@ extension HowItWorksScreen {
             L("Orange words \u{201C}Best before 12 Jan\u{201D}: the date is within a month. \u{201C}Past its best before date\u{201D}: care is due."),
             L("\u{201C}Broken: the zip\u{201D}: out of the check until it is fixed. Its circle is grey and there is no Charge and no ⊘."),
             L("\u{201C}On To buy\u{201D}: a line for it is open on To buy."),
-            L("Small grey heading in a pouch: yours. Its ring fills as the things under it are right. Green with a tick: all right, and folded."),
+            L("Small grey heading in a pouch: yours. Its ring fills as the things under it are right. Green with a tick: all right, and folded. A broken thing keeps it open."),
             L("Orange care sign with a number on the EDC frame: how many things have care due. Green: nothing is due."),
             L("A pouch\u{2019}s icon under a line on a trip: this line is a pouch. The words beside it say how it stands; a tap opens it."),
             L("A green tick beside those words: the pouch is ready (All Systems Go). It is not the trip\u{2019}s own tick."),

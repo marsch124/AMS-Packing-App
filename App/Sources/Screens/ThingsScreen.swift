@@ -1650,6 +1650,7 @@ struct ThingEditor: View {
             // Its own "Only on some trips" (0.73); `updateThing` below brings trips ahead along.
             if opened.map({ only != $0.limits }) ?? true { lib.setThingLimits(id: itemId, only, follow: false) }
             let careChanged = opened.map { every != $0.careEvery || notes != jsTrim($0.careNotes) } ?? true
+            let due = lib.items.first { $0.id == itemId }.map { Library.edcDue($0, today: Today.local) } ?? ""
             _ = lib.updateThing(id: itemId) { thing in
                 // Only the fields changed on the page (0.93): place, kind, bag, pocket, When, owner,
                 // condition, weight, maker, colour, notes, liquid, restricted, battery, expiry.
@@ -1664,6 +1665,7 @@ struct ThingEditor: View {
                     thing.maintenance = normalizeMaintenance(care)
                 }
             }
+            lib.edcDueChanged(thingId: itemId, was: due, today: Today.local)      // its EDC pouches: right again, or not (0.140)
             // On or off a template only where he ticked it here (0.93): one the other device
             // put it on meanwhile stays.
             for t in lib.templatesForThings() where opened.map({ lists.contains(t.id) != $0.onLists.contains(t.id) }) ?? true {

@@ -203,6 +203,7 @@ final class AMSPackingUITests: XCTestCase {
         XCTAssertTrue(app.buttons["edc-all-care"].waitForExistence(timeout: 20)); shot("th-home")
         // A heading, written in Edit and dragged above Keys and Pen.
         tap("edc-1"); tap("edc-edit"); type("edc-edit-heading-name", "In the front\n")
+        type("edc-edit-heading-name", "Spare")                 // not added: Save adds it, last
         let grip = any("edc-edit-grip-6"), keys = any("edc-edit-grip-4")
         if !grip.isHittable { app.swipeUp() }
         grip.press(forDuration: 0.6, thenDragTo: keys, withVelocity: .slow, thenHoldForDuration: 0.4); shot("th-edit")

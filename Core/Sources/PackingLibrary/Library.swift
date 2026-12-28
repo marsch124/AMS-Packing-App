@@ -624,7 +624,7 @@ extension Library {
                              out: Set(Library.kitIds(k.extra[KIT_OUT_KEY])))
         }
         items.removeAll { $0.id == id }
-        dropPhotos(of: photoRefs(thing) + Library.paperIds(thing))   // its papers go with it (0.119)
+        dropPhotos(of: photoRefs(thing) + Library.paperIds(thing) + Library.wishPhotoIds(thing))   // its papers go with it (0.119), a pouch's wishes (0.140)
         return true
     }
 

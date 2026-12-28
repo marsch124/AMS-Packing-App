@@ -5,13 +5,14 @@ import PackingCore
 //
 // Nothing here is a new kind of record. In the pouch's own `edc` key, beside its list (0.138 and AMS Inventory
 // keep them unread, and `contents` stays the plain list of things, so every version shows them all):
-//   heads   [{id, words, things}]     his small headings; `things` = what stood under it, the first one is its place
+//   heads   [{id, words, things}]     his small headings; `things` = what stood under it; the topmost one still there is its place
 //   dots    {photo, list: [{id, x, y}]}   the numbered dots on "Packed, open"; x and y are parts of the picture
 //   days    {thing: "2026-12-28"}     the day it was last ticked here, put in, or answered with Keep
 // On a thing of its own:
 //   edcWishes  (the pouch)  [{id, name, words, link, photo, at}]
 //   edcBroken  (a thing)    {words, day}
 // A wish's photo is ALSO kept as a paper of the pouch, so 0.138's "photos nothing shows" never offers it either.
+// It is not shown among the papers, and does not count as one (Papers.swift).
 
 public let EDC_WISHES_KEY = "edcWishes"
 public let EDC_BROKEN_KEY = "edcBroken"
@@ -76,13 +77,13 @@ extension Library {
         .object(["id": .string(h.id), "words": .string(h.words), "things": .array(h.things.map { .string($0) })])
     }
 
-    /// His list, group by group. A heading stands before the first of its things still in the pouch; one that
+    /// His list, group by group. A heading stands before the topmost of its things still in the pouch; one that
     /// has none left stands before the next heading, or last. A thing belongs to the heading above it.
     static func edcGroups(contents: [String], heads: [EDCHead]) -> [EDCGroup] {
         let at = Dictionary(contents.enumerated().map { ($1, $0) }, uniquingKeysWith: { a, _ in a })
         var places: [Int] = [], next = contents.count
         for h in heads.reversed() {
-            let p = h.things.first { at[$0] != nil }.flatMap { at[$0] } ?? next
+            let p = h.things.compactMap { at[$0] }.min() ?? next
             places.insert(p, at: 0); next = p
         }
         var out = [EDCGroup(head: nil, things: [])]
@@ -91,6 +92,16 @@ extension Library {
             if i < contents.count { out[out.count - 1].things.append(contents[i]) }
         }
         return out.filter { $0.head != nil || !$0.things.isEmpty }
+    }
+
+    /// The headings with what stands under each of them NOW, before a thing comes or goes: so none jumps when its
+    /// first thing leaves. `adding` goes under the last one, as he sees it.
+    mutating func keepHeads(_ id: String, adding: String? = nil) {
+        let was = Library.edcHeads(items.first { $0.id == id })
+        guard !was.isEmpty else { return }
+        var heads = edcGroups(id: id).compactMap { g in g.head.map { EDCHead(id: $0.id, words: $0.words, things: g.things) } }
+        if let adding { heads[heads.count - 1].things.append(adding) }
+        if heads != was { writePouch(id, "heads", .array(heads.map(Library.headJSON))) }
     }
 
     public func edcGroups(id: String) -> [EDCGroup] {
@@ -124,6 +135,9 @@ extension Library {
                 if l.isHead { heads.append(EDCHead(id: l.id, words: jsTrim(l.name), things: [])) }
                 else if !heads.isEmpty { heads[heads.count - 1].things.append(l.id) }
             }
+            // Put in on the other device meanwhile: it stands last.
+            let mine = Set(lines.map(\.id))
+            if !heads.isEmpty { heads[heads.count - 1].things += (next.edcPouch(id: id)?.contents ?? []).filter { !mine.contains($0) } }
             let known = Set((lines + opened).filter(\.isHead).map(\.id))
             heads += Library.edcHeads(next.items.first { $0.id == id }).filter { !known.contains($0.id) }
             if !heads.isEmpty || Library.edcObject(next.items.first { $0.id == id })["heads"] != nil {
@@ -154,11 +168,12 @@ extension Library {
         return edcExamples.first { normName($0.key) == n || normName(String($0.key.dropFirst(4))) == n }?.value.things
     }
 
-    /// One example into the pouch, as `fillEDC` puts all of them.
+    /// One example into the pouch. A thing of his by that name is only put in: nothing is written on it.
     @discardableResult
     public mutating func addEDCExample(id: String, name: String, today: String, picture: (String) -> Data?) -> Bool {
-        guard let e = edcExampleChoices(id: id).first(where: { $0.example.name == name })?.example,
-              let thing = exampleThing(e, today: today, picture: picture) else { return false }
+        guard let c = edcExampleChoices(id: id).first(where: { $0.example.name == name }) else { return false }
+        let his = c.mine ? items.first { normName($0.name) == normName(name) }?.id : nil
+        guard let thing = his ?? exampleThing(c.example, today: today, picture: picture) else { return false }
         return addToEDC(id: id, thingId: thing, today: today)
     }
 
@@ -189,9 +204,15 @@ extension Library {
     public mutating func setBroken(thingId: String, words: String, today: String) {
         guard let it = items.first(where: { $0.id == thingId }), it.extra[EDC_KEY] == nil else { return }
         let since = Library.brokenDay(it)
-        foundAgain(thingId)
         let holding = edcPouches().filter { $0.contents.contains(thingId) }.map(\.id)
-        for id in holding { change(id) { $0.packed.remove(thingId); $0.charged.remove(thingId); $0.aside.remove(thingId) } }
+        for id in holding {
+            change(id) { p in
+                p.packed.remove(thingId); p.charged.remove(thingId); p.aside.remove(thingId)
+                // Not looked for on coming home either. Was it the only tick there, that check is over.
+                p.missing.remove(thingId); p.missingWas.remove(thingId)
+                if p.back.remove(thingId) != nil, p.back.isEmpty { p.missing = p.missingWas; p.missingWas = []; p.backAt = "" }
+            }
+        }
         _ = updateThing(id: thingId) {
             $0.extra[EDC_NOW_KEY] = nil
             $0.extra[EDC_BROKEN_KEY] = .object(["words": .string(jsTrim(words)), "day": .string(since.isEmpty ? today : since)])
@@ -241,6 +262,7 @@ extension Library {
     public mutating func takeOutOfEDC(id: String, thingId: String, today: String) {
         guard edcPouch(id: id)?.contents.contains(thingId) == true else { return }
         if items.first(where: { $0.id == thingId })?.extra[EDC_NOW_KEY]?.stringValue == id { _ = updateThing(id: thingId) { $0.extra[EDC_NOW_KEY] = nil } }
+        keepHeads(id)
         change(id) { $0.contents.removeAll { $0 == thingId } }
         settleEDC(id, today: today)
     }
@@ -255,21 +277,26 @@ extension Library {
         }
         /// Heaviest first; the pouch itself is one of them when its weight is known.
         public var known: [Line]
-        /// No weight written on them.
+        /// No weight written on them, what a case holds too.
         public var unknown: [Item]
         public var total: Double { known.reduce(0) { $0 + $1.grams } }
     }
 
-    /// Everything on its list, left behind or not, and the pouch itself. One that holds things counts with them.
+    /// Everything on its list, left behind or not, and the pouch itself. One that holds things counts with them,
+    /// but each thing once: one that is on the list as well has its own line.
     public func edcWeight(id: String, today: String) -> EDCWeight {
         guard let pouch = items.first(where: { $0.id == id }) else { return EDCWeight(known: [], unknown: []) }
         func grams(_ it: Item) -> Double { it.weight.isFinite ? max(0, it.weight) * max(1, effectiveQty(it, 0)) : 0 }
-        func all(_ it: Item) -> Double {
+        let list = [pouch] + edcRows(id: id, today: today).map(\.item)
+        var counted = Set(list.map(\.id)), lines: [EDCWeight.Line] = [], unknown = list.filter { grams($0) <= 0 }
+        for it in list {
             let out = Set(Library.kitIds(it.extra[KIT_OUT_KEY]))
-            return grams(it) + Library.listedContents(it).filter { !out.contains($0) }.reduce(0) { sum, c in sum + (items.first { $0.id == c }.map(grams) ?? 0) }
+            let inside = Library.listedContents(it).filter { !out.contains($0) && counted.insert($0).inserted }
+                .compactMap { c in items.first { $0.id == c && !$0.retired && !Library.isGone($0) } }
+            unknown += inside.filter { grams($0) <= 0 }
+            lines.append(EDCWeight.Line(item: it, grams: inside.reduce(grams(it)) { $0 + grams($1) }))
         }
-        let lines = ([pouch] + edcRows(id: id, today: today).map(\.item)).map { EDCWeight.Line(item: $0, grams: all($0)) }
-        return EDCWeight(known: lines.filter { $0.grams > 0 }.stableSorted(by: { $0.grams > $1.grams }), unknown: lines.filter { $0.grams <= 0 }.map(\.item))
+        return EDCWeight(known: lines.filter { $0.grams > 0 }.stableSorted(by: { $0.grams > $1.grams }), unknown: unknown)
     }
 
     // MARK: - Dots on the photo (31)
@@ -357,10 +384,6 @@ extension Library {
         if w.id.isEmpty { w.id = PackingEnv.makeId() }
         let before = w.photo
         if let jpeg, !jpeg.isEmpty {
-            // Its old photo makes room first.
-            guard Library.papers(pouch).filter({ $0.id != before }).count < THING_PAPERS_MAX else {
-                return "This pouch holds \(THING_PAPERS_MAX) papers and wish photos already. Remove one first."
-            }
             let photo = PhotoRecord(id: PackingEnv.makeId(), data: "data:image/jpeg;base64,\(jpeg.base64EncodedString())", createdAt: nowISO())
             photos.append(photo); w.photo = photo.id
         } else if noPhoto { w.photo = "" }
@@ -392,6 +415,9 @@ extension Library {
         let have = items.first { normName($0.name) == normName(w.name) }
         if let h = have, h.retired || Library.isGone(h) || h.extra[EDC_KEY] != nil || h.itemType == "reminder" {
             return "You have \u{201C}\(h.name)\u{201D} already, and it is not in use. Give the wish another name first."
+        }
+        if let h = have, h.extra[EDC_BROKEN_KEY] != nil {
+            return "Your \(h.name) is marked broken. Press Fixed, or give the wish another name."
         }
         guard let thing = have?.id ?? addThing(name: w.name)?.id else { return "Give it a name first." }
         _ = updateThing(id: thing) { it in
