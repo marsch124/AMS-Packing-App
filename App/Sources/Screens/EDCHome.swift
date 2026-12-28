@@ -222,6 +222,10 @@ struct EDCFrame: View {
                         Text(words).font(.system(.footnote, weight: go ? .semibold : .regular)).lineLimit(1).minimumScaleFactor(0.75)
                     }
                     .foregroundStyle(go ? EDCLook.go : Theme.muted)
+                    // What it leaves out, on a line of its own: beside it there is no room.
+                    if go, !s.without.isEmpty {
+                        Text(s.without.dropFirst(3)).font(.system(.footnote)).foregroundStyle(Theme.ink).lineLimit(1).minimumScaleFactor(0.75)
+                    }
                 }
                 Spacer(minLength: 0)
             }
@@ -234,7 +238,7 @@ struct EDCFrame: View {
         .buttonStyle(.plain).focusEffectDisabled()
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isButton)
-        .accessibilityLabel("\(p.name), \(words)")
+        .accessibilityLabel("\(p.name), \(s.fullWords)")
         .accessibilityIdentifier("edc-\(n)")
     }
 }

@@ -92,6 +92,8 @@ public struct EDCStatus: Equatable, Sendable {
     public var without: String { (aside > 0 ? " \u{00B7} \(aside) left behind" : "") + (broken > 0 ? " \u{00B7} \(broken) broken" : "") }
     public var allPacked: Bool { total > 0 && packed == total }
     public var ready: Bool { allPacked && charged == batteries && careDue == 0 }
+    /// With what All Systems Go leaves out.
+    public var fullWords: String { ready ? words + without : words }
     /// The few words on Home's button, before it is ready.
     public var words: String {
         if total == 0 { return aside > 0 ? "All left behind" : broken > 0 ? "All broken" : "Nothing in it yet" }

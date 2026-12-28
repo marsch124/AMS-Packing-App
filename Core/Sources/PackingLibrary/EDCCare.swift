@@ -35,7 +35,7 @@ extension Library {
     /// Thirteen weeks: three months, and always a Sunday.
     static let careDayEvery = 91
 
-    private static func shortDay(_ ymd: String, _ today: String) -> String {
+    static func shortDay(_ ymd: String, _ today: String) -> String {
         let w = dayWords(ymd)
         return ymd.prefix(4) == today.prefix(4) ? String(w.dropLast(5)) : w
     }

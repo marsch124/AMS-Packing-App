@@ -175,6 +175,28 @@ final class EDCCardsTests: XCTestCase {
         XCTAssertNil(line?.status); XCTAssertEqual(line?.alsoWords, ""); XCTAssertEqual(line?.weightWords, "")
     }
 
+    /// Broken: the pouch does not ask for it, so the trip does not weigh or check it. To buy still knows it.
+    func testWhatIsBrokenIsSaidAndNotTakenAlong() {
+        var (lib, city, passport, trip) = made()
+        let bank = lib.addThing(name: "Power bank")!.id
+        _ = lib.updateThing(id: bank) { $0.weight = 200; $0.expiry = "2026-12-01" }
+        lib.addToEDC(id: city, thingId: bank, today: today)
+        lib.addEDCToTrip(id: city, tripId: trip)
+        func inside(_ broken: Bool) -> Set<String> {
+            Set(lib.insideEDC(lib.trips[0].entries[0], on: lib.edcOnTrip(lib.trips[0]), index: lib.kitIndex(), broken: broken).compactMap(\.sourceItemId))
+        }
+        XCTAssertTrue(inside(false).contains(bank)); XCTAssertTrue(lib.dateCheck(tripId: trip, todayISO: today).contains { $0.line.name.hasPrefix("Power bank") })
+        _ = lib.updateThing(id: bank) { $0.extra[EDC_BROKEN_KEY] = .object(["words": .string("the switch"), "day": .string(today)]) }
+        XCTAssertFalse(inside(false).contains(bank)); XCTAssertTrue(inside(true).contains(bank)); XCTAssertTrue(inside(false).contains(passport))
+        XCTAssertFalse(lib.dateCheck(tripId: trip, todayISO: today).contains { $0.line.name.hasPrefix("Power bank") })
+        // The first aid kit says it, and the date that is over.
+        lib.meta[Library.aidKey] = .string(city)
+        XCTAssertEqual(lib.emergencyAid(today: today)?.things.last, "Power bank (broken: the switch, past its best before date, \(Library.shortDay("2026-12-01", today)))")
+        // A copy gets no printed label of the original.
+        _ = lib.updateThing(id: city) { $0.extra[LABEL_CODE_KEY] = .string("abc") }
+        XCTAssertNil(lib.duplicateThing(id: city)?.extra[LABEL_CODE_KEY])
+    }
+
     func testARestoreWithoutAnEmergencyPageKeepsTheOneHere() {
         let (file, _, _, _) = made()
         var here = Library(); here.meta["emergency.medical"] = "Asthma"

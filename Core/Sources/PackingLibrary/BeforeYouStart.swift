@@ -160,7 +160,7 @@ extension Library {
             let src = line.sourceItemId.flatMap { $0.isEmpty ? nil : $0 }
             let own = src.flatMap { s in items.first { $0.id == s } }
             rows.append((line.id, own.map { jsTrim($0.name).isEmpty ? line.name : $0.name } ?? line.name, own))
-            for c in insideLines(line, index: kits) + insideEDC(line, on: pouches, index: kits) {
+            for c in insideLines(line, index: kits) + insideEDC(line, on: pouches, index: kits, broken: true) {
                 rows.append((c.id, c.name, c.sourceItemId.flatMap { s in items.first { $0.id == s } }))
             }
             for row in rows {

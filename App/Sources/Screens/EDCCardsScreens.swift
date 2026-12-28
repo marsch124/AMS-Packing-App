@@ -156,14 +156,14 @@ struct EDCTripPart: View {
                 HStack(spacing: 5) {
                     IconMark(path: EDCLook.icon(line.pouch.icon), size: 20).foregroundStyle(tint)
                     if ready { IconMark(path: EDCMark.tick, size: 13, weight: 2.6).foregroundStyle(EDCLook.go) }
-                    Text(line.status?.words ?? "Open the pouch").foregroundStyle(ready ? EDCLook.go : tint)
+                    Text(line.status?.fullWords ?? "Open the pouch").foregroundStyle(ready ? EDCLook.go : tint)
                     IconMark(path: EDCMark.chevron, size: 13, weight: 2.2).foregroundStyle(Theme.faint)
                 }
                 .font(.system(.footnote, weight: .semibold))
                 .frame(minHeight: Metrics.chip).contentShape(Rectangle())
             }
             .buttonStyle(.plain).focusEffectDisabled()
-            .accessibilityLabel("Open \(line.pouch.name), \(line.status?.words ?? "")")
+            .accessibilityLabel("Open \(line.pouch.name), \(line.status?.fullWords ?? "")")
             .accessibilityIdentifier("trip-line-\(n)-pouch")
             if !line.also.isEmpty {
                 Text(line.alsoWords).font(.system(.footnote)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
@@ -176,7 +176,7 @@ struct EDCTripPart: View {
         }
         .padding(.leading, Metrics.mark + 8).padding(.bottom, 4)
         // The lazy list keeps a row's old face otherwise.
-        .id("pouch|\(line.status?.words ?? "")|\(line.alsoWords)|\(line.weightWords)")
+        .id("pouch|\(line.status?.fullWords ?? "")|\(line.alsoWords)|\(line.weightWords)")
     }
 }
 
@@ -535,6 +535,13 @@ private struct EDCPagePaper: View {
         .frame(width: EDCSheet.page.width, height: EDCSheet.page.height, alignment: .topLeading)
     }
 
+    /// Broken, or what is due: the care first, then a date that is over.
+    private func note(_ r: EDCRow) -> String {
+        if !r.broken.isEmpty { return r.broken }
+        let care = Library.careDueNow(r.item, today: day)
+        return r.careDue.split(separator: "\n").map { $0 == care ? "Care: \($0)" : String($0) }.joined(separator: " \u{00B7} ")
+    }
+
     private func line(_ r: EDCRow) -> some View {
         let qty = jsTrim(r.item.qty)
         return HStack(spacing: 12) {
@@ -547,7 +554,8 @@ private struct EDCPagePaper: View {
             }
             VStack(alignment: .leading, spacing: 1) {
                 Text(r.item.name).font(.system(size: 13, weight: .medium)).foregroundStyle(EDCInk.ink).lineLimit(1).minimumScaleFactor(0.6)
-                if !r.careDue.isEmpty { Text("Care: \(r.careDue)").font(.system(size: 10, weight: .semibold)).foregroundStyle(EDCInk.care).lineLimit(1) }
+                let note = note(r)
+                if !note.isEmpty { Text(note).font(.system(size: 10, weight: .semibold)).foregroundStyle(EDCInk.care).lineLimit(1).minimumScaleFactor(0.6) }
             }
             Spacer(minLength: 8)
             if !qty.isEmpty, qty != "1" { Text("\u{00D7} \(qty)").font(.system(size: 13, weight: .semibold)).foregroundStyle(EDCInk.ink) }

@@ -120,14 +120,17 @@ extension Library {
     /// What is in a pouch's line, as lines for the checks (`insideLines` does it for a kit); not what is left behind this
     /// time. A thing counts once on a trip: not here when it, or the kit that holds it, is a line of its own; in two pouches
     /// on the trip, in the one it is in now, else in the first.
-    func insideEDC(_ l: Item, on: EDCOnTrip, index: KitIndex) -> [Item] {
+    /// Nor what is marked broken: the pouch does not ask for it, so it is taken not to come along. `broken`: with it, for what
+    /// there is to buy.
+    func insideEDC(_ l: Item, on: EDCOnTrip, index: KitIndex, broken: Bool = false) -> [Item] {
         guard let mine = on.pouch[l.id] else { return [] }
         return mine.contents.flatMap { id -> [Item] in
-            guard !mine.aside.contains(id), let t = on.things[id], !t.retired, !Library.isGone(t), !on.own(t) else { return [] }
+            guard !mine.aside.contains(id), let t = on.things[id], !t.retired, !Library.isGone(t), !on.own(t),
+                  broken || Library.brokenWords(t).isEmpty else { return [] }
             let holding = on.packed.filter { $0.contents.contains(id) && !$0.aside.contains(id) }.map(\.id)
             let now = t.extra[EDC_NOW_KEY]?.stringValue ?? ""
             guard (holding.contains(now) ? now : holding.first) == mine.id else { return [] }
-            if let kit = index.holder[id], let k = on.things[kit], on.own(k) || on.packed.contains(where: { $0.contents.contains(kit) && !$0.aside.contains(kit) && !$0.aside.contains(id) }),
+            if let kit = index.holder[id], let k = on.things[kit], on.own(k) || (broken || Library.brokenWords(k).isEmpty) && on.packed.contains(where: { $0.contents.contains(kit) && !$0.aside.contains(kit) && !$0.aside.contains(id) }),
                index.contents[kit]?.contains(where: { $0.thing.id == id && !$0.takenOut }) == true { return [] }
             var c = l
             c.id = "\(l.id)|\(id)"; c.name = "\(t.name), in \(mine.name)"; c.sourceItemId = id
@@ -486,8 +489,15 @@ extension Library {
         if it.retired || Library.isGone(it) {
             return EmergencyAid(name: it.name, place: "", things: [], gone: "\(it.name) is not in use any more.")
         }
-        var things = edcRows(id: id, today: today).map(\.item.name)
-        if things.isEmpty { things = kitContents(kitId: id).filter { !$0.takenOut }.map(\.thing.name) }
+        // What does not work, or is too old, is said beside its name: never dropped, never shown as if it were good.
+        func named(_ t: Item) -> String {
+            let broken = Library.brokenWords(t)
+            let not = [broken.isEmpty ? "" : "b" + broken.dropFirst(), Library.datePast(t, today: today) ? "past its best before date, \(Library.shortDay(t.expiry, today))" : ""]
+                .filter { !$0.isEmpty }.joined(separator: ", ")
+            return not.isEmpty ? t.name : "\(t.name) (\(not))"
+        }
+        var things = edcRows(id: id, today: today).map { named($0.item) }
+        if things.isEmpty { things = kitContents(kitId: id).filter { !$0.takenOut }.map { named($0.thing) } }
         if things.isEmpty { things = it.sub }
         let now = edcsOf(thingId: id).now
         let place = [edcPouch(id: now).map { "Now in \($0.name)" } ?? "", jsTrim(it.storage).isEmpty ? "" : "Kept at home: \(jsTrim(it.storage))"]

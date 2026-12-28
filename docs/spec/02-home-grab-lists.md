@@ -3225,8 +3225,17 @@ A page of an A6 is 37 × 52 mm; its icons are 3 mm.
 - While Edit holds changes, a label, a tapped reminder or a Shortcut waits: "Save or cancel first. Then it opens." It opens after Save or Cancel.
 - The number called: the digits, with a leading + (also in brackets). After + or 00 a "(0)" goes. It ends at the first comma, semicolon or letter. A "/" ends it too, except after an area code of up to 7 digits that at least 5 more follow ("0600/123 45 67" is one number); what starts with 0 or + after it is a second number. With a "/" the page always says what it calls. Words in front of the number are skipped.
 - A contact needs a name and a number with digits; Save says which is missing and writes nothing.
-- First aid kit: a pouch's things, or what a kit holds, or the names written in the thing. One that is gone or no longer in use is said on the page, on paper and in Edit.
+- First aid kit: a pouch's things, or what a kit holds, or the names written in the thing. One that is gone or no longer in use is said on the page, on paper and in Edit. A broken thing, or one past its best before date, is named with that in brackets.
 - 112 and the contacts call through `tel:`; the iPhone asks first. The Mac shows the numbers only.
 - Contacts are picked with the system's own page on the iPhone (no permission). On the Mac they are typed.
 
 More on a pouch (`edc-more`): Coming home, Check with another pouch, Take it on a trip, New task in PARAGON; About this pouch (Wish list, Weight, The pouch itself, Not needed for a year?); Print or share (card, labels, page); Emergency page.
+
+Where the two halves meet (0.140):
+- A broken thing in a pouch does not count on a trip: not in the weight, the airport check or the dates. Before you start still names it when it is on To buy.
+- All Systems Go says what it leaves out everywhere: on the pouch, on Home's tile (a line of its own) and under the pouch's line on a trip.
+- The shared page says "Broken: ..." or, on one line, the care that is due and a best before date that is over. It has no headings: the things stand in the same order.
+- A copy of a thing does not take over the code of its printed label.
+- Remove EDC says that the wish list comes back when the thing is made an EDC again, and that the headings go. Until then the wish photos are among the thing's papers.
+- Two things made one: the kept one stands under the first heading that had either. Two pouches made one: what the kept pouch had stays where it stood.
+- Done on the Care tab settles the pouches as Done today does. Done before its time never ticks off Packing's own schedule.
