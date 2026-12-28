@@ -2,7 +2,7 @@ import SwiftUI
 import PackingCore
 import PackingLibrary
 
-// The rarer things of a pouch (0.142): on a trip, the card for lost and found, labels with a code, the
+// The rarer things of a pouch (0.140): on a trip, the card for lost and found, labels with a code, the
 // pouch as a page, and the emergency page. All behind one door on its page.
 
 enum EDCCardsPage: String, Identifiable, CaseIterable {
@@ -201,10 +201,14 @@ struct EDCTripPart: View {
                 Text(line.alsoWords).font(.system(.footnote)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("trip-line-\(n)-pouch-also")
             }
+            if !line.weightWords.isEmpty {
+                Text(line.weightWords).font(.system(.footnote)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("trip-line-\(n)-pouch-weight")
+            }
         }
         .padding(.leading, Metrics.mark + 8).padding(.bottom, 4)
         // The lazy list keeps a row's old face otherwise.
-        .id("pouch|\(line.status?.words ?? "")|\(line.alsoWords)")
+        .id("pouch|\(line.status?.words ?? "")|\(line.alsoWords)|\(line.weightWords)")
     }
 }
 

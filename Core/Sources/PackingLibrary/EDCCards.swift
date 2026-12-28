@@ -2,7 +2,7 @@ import Foundation
 import CoreGraphics
 import PackingCore
 
-// 0.142 (his picks 66, 70, 71, 72 and 74 of 28 Dec 2026): a pouch on a trip, the card for lost and
+// 0.140 (his picks 66, 70, 71, 72 and 74 of 28 Dec 2026): a pouch on a trip, the card for lost and
 // found, labels with a code, the pouch as a page, and the emergency page.
 
 // MARK: - 66. A pouch on a trip
@@ -15,6 +15,16 @@ public struct EDCTripLine: Equatable, Sendable {
     public var status: EDCStatus?
     /// Things in the pouch that are lines of their own on this trip too. Only said.
     public var also: [String]
+    /// What has no weight yet, so the bag's weight goes without it. Only said.
+    public var noWeight: [String] = []
+    /// All of the things in it have none.
+    public var noneWeighed = false
+    public var weightWords: String {
+        if noneWeighed { return "The weight of what is in it is not known." }
+        if noWeight.isEmpty { return "" }
+        let more = noWeight.count - 3
+        return "Weight counted without: " + noWeight.prefix(3).joined(separator: ", ") + (more > 0 ? " and \(more) more" : "")
+    }
     public var alsoWords: String { also.isEmpty ? "" : "Also a line of its own: \(also.joined(separator: ", "))" }
 }
 
@@ -58,13 +68,146 @@ extension Library {
         guard !pouches.isEmpty, let trip = trips.first(where: { $0.id == tripId }) else { return [:] }
         var things: [String: Item] = [:]
         for it in items where things[it.id] == nil { things[it.id] = it }
+        let kits = kitIndex()
         var out: [String: EDCTripLine] = [:]
         for l in trip.entries where !isSetAside(l) {
             guard let p = pouches.first(where: { p in things[p.id].map { Library.line(l, is: $0) } ?? false }) else { continue }
+            // Been and reviewed: what is in it now says nothing about then.
+            if Library.isReviewed(trip) { out[l.id] = EDCTripLine(pouch: p, status: nil, also: []); continue }
             let own = p.contents.compactMap { things[$0] }.filter { t in trip.entries.contains { !isSetAside($0) && Library.line($0, is: t) } }
-            out[l.id] = EDCTripLine(pouch: p, status: Library.isReviewed(trip) ? nil : edcStatus(id: p.id, today: today), also: own.map(\.name))
+            var line = EDCTripLine(pouch: p, status: edcStatus(id: p.id, today: today), also: own.map(\.name))
+            let inside = insideEDC(l, trip: trip, index: kits).compactMap { $0.sourceItemId.flatMap { things[$0] } }
+            line.noWeight = inside.filter { !($0.weight > 0) }.map(\.name)
+            line.noneWeighed = !inside.isEmpty && line.noWeight.count == inside.count
+            out[l.id] = line
         }
         return out
+    }
+}
+
+// What is in a pouch counts for the airport, the dates and the weight. Read only: no line is made, nothing is written.
+extension Library {
+    private func edcPouch(on l: Item) -> EDCPouch? {
+        edcPouches().first { p in items.first { $0.id == p.id }.map { Library.line(l, is: $0) } ?? false }
+    }
+
+    /// What is in a pouch's line, as lines for the checks (`insideLines` does it for a kit). A thing counts once on a trip:
+    /// not here when it, or the kit that holds it, is a line of its own; in two pouches on the trip, in the one it is in
+    /// now, else in the first.
+    func insideEDC(_ l: Item, trip: TripEvent, index: KitIndex) -> [Item] {
+        guard let mine = edcPouch(on: l) else { return [] }
+        let today = Library.localToday(), on = trip.entries.filter { !isSetAside($0) }
+        let pouches = on.compactMap { edcPouch(on: $0) }
+        func own(_ t: Item) -> Bool { on.contains { Library.line($0, is: t) } }
+        return edcRows(id: mine.id, today: today).map(\.item).flatMap { t -> [Item] in
+            let holding = pouches.filter { $0.contents.contains(t.id) }.map(\.id), now = edcsOf(thingId: t.id).now
+            guard !own(t), (holding.contains(now) ? now : holding.first) == mine.id else { return [] }
+            if let kit = index.holder[t.id], let k = items.first(where: { $0.id == kit }), own(k) || mine.contents.contains(kit),
+               index.contents[kit]?.contains(where: { $0.thing.id == t.id && !$0.takenOut }) == true { return [] }
+            var c = l
+            c.id = "\(l.id)|\(t.id)"; c.name = "\(t.name), in \(mine.name)"; c.sourceItemId = t.id
+            c.restricted = t.restricted; c.liquid = t.liquid; c.expiry = t.expiry; c.category = t.category; c.retired = t.retired
+            c.extra[BATTERY_KEY] = Library.hasBattery(t) ? .bool(true) : nil
+            return [c] + insideLines(c, index: index)
+        }
+    }
+
+    /// The grams of what is in a pouch's line.
+    private func edcGrams(_ l: Item, trip: TripEvent, index: KitIndex) -> Double {
+        insideEDC(l, trip: trip, index: index).reduce(0) { sum, c in
+            guard let t = items.first(where: { $0.id == c.sourceItemId }), t.weight.isFinite, t.weight > 0 else { return sum }
+            return sum + t.weight * effectiveQty(t, 0)
+        }
+    }
+
+    /// A trip's lines, each pouch with what is in it: now, and on a reviewed trip as it was at the review.
+    func withEDCWeights(_ lines: [Item], trip: TripEvent) -> [Item] {
+        guard !edcPouches().isEmpty else { return lines }
+        let index = kitIndex(), been = Library.isReviewed(trip)
+        return lines.map { l in
+            guard edcPouch(on: l) != nil else { return l }
+            var out = l
+            out.weight += been ? l.extra[EDC_GRAMS_KEY]?.finiteNumber ?? 0 : edcGrams(l, trip: trip, index: index)
+            return out
+        }
+    }
+
+    /// The first review: each pouch's line keeps what the things in it weighed.
+    mutating func keepEDCWeights(trip t: Int) {
+        guard !Library.kitsKept(trips[t]), !edcPouches().isEmpty else { return }
+        let index = kitIndex(), trip = trips[t]
+        for e in trip.entries.indices where edcPouch(on: trip.entries[e]) != nil {
+            trips[t].entries[e].extra[EDC_GRAMS_KEY] = .number(edcGrams(trip.entries[e], trip: trip, index: index))
+        }
+    }
+
+    /// A pouch renamed: its line on trips still ahead, where it is not ticked, not changed and still has the old name.
+    mutating func renameEDCLines(id: String, from old: String) {
+        guard let it = items.first(where: { $0.id == id }), it.extra[EDC_KEY] != nil, it.name != old else { return }
+        let today = Library.localToday()
+        for t in trips.indices where tripStillAhead(trips[t], today: today) {
+            for e in trips[t].entries.indices {
+                let l = trips[t].entries[e]
+                guard l.sourceItemId == id, l.name == old, !l.checked, !l.edited else { continue }
+                trips[t].entries[e].name = it.name
+                trips[t].updatedAt = nowISO()
+            }
+        }
+    }
+}
+
+/// On a reviewed trip's pouch line: the grams of what was in it.
+let EDC_GRAMS_KEY = "edcGrams"
+
+// MARK: - Twins: made on two devices before either saw the other's
+
+extension Library {
+    static func isEDCTwin(_ id: RecordID) -> Bool {
+        id.table == .entries ? id.key.contains("|edc-") : id.table == .meta && id.key == medicalKey
+    }
+
+    /// Not chosen between but merged, the same on both devices (`settleDuplicates`): the words of the emergency page keep
+    /// every line of each, a pouch's line on a trip is packed when either says so. nil: no such record.
+    static func mergeEDCTwins(_ twins: [StoredRecord]) -> StoredRecord? {
+        let ordered = twins.sorted { $0.beats($1) }
+        guard var out = ordered.first, isEDCTwin(out.id) else { return nil }
+        if out.table == .meta {
+            out.json = .string(ordered.dropFirst().reduce(out.json.stringValue ?? "") { bothTexts($0, $1.json.stringValue ?? "") })
+        } else if let packed = ordered.first(where: { $0.json["checked"]?.boolValue == true }), var o = out.json.objectValue {
+            o["checked"] = .bool(true)
+            o[TICKED_AT_KEY] = o[TICKED_AT_KEY] ?? packed.json[TICKED_AT_KEY]
+            out.json = .object(o)
+        }
+        return out
+    }
+
+    static func textLines(_ t: String) -> [String] { t.split(whereSeparator: \.isNewline).map { jsTrim(String($0)) }.filter { !$0.isEmpty } }
+
+    /// Every line of both, the first one's first. The same lines: as he wrote it.
+    static func bothTexts(_ a: String, _ b: String) -> String {
+        let have = textLines(a), new = textLines(b).filter { !have.contains($0) }
+        return new.isEmpty ? a : (have + new).joined(separator: "\n")
+    }
+}
+
+// MARK: - A label whose pouch was merged into another, or is gone
+
+/// The codes of the look-alikes merged into a thing: their printed labels go on opening it.
+public let LABEL_CODES_TOO_KEY = "labelCodesToo"
+
+extension Library {
+    static func labelCodesToo(_ it: Item) -> [String] { (it.extra[LABEL_CODES_TOO_KEY]?.arrayValue ?? []).compactMap(\.stringValue) }
+
+    static func mergeLabelCodes(_ it: inout Item, from o: Item) {
+        let own = labelCode(it)
+        let all = unique(labelCodesToo(it) + [labelCode(o)] + labelCodesToo(o)).filter { !$0.isEmpty && $0 != own }
+        it.extra[LABEL_CODES_TOO_KEY] = all.isEmpty ? nil : JSONValue(all)
+    }
+
+    /// Said when a label opens nothing.
+    public static func labelGoneWords(stillComing: Bool) -> String {
+        stillComing ? "This label\u{2019}s pouch is not here yet: iCloud is still working. Scan it again in a while."
+                    : "This label\u{2019}s pouch or thing is not in the app any more."
     }
 }
 
@@ -150,10 +293,31 @@ public struct EmergencyContact: Equatable, Sendable, Identifiable {
     public init(id: String = PackingEnv.makeId(), name: String = "", phone: String = "", order: Double = 0) {
         self.id = id; self.name = name; self.phone = phone; self.order = order
     }
-    /// What the iPhone dials: the digits, and a + in front.
-    public var dial: String {
-        let p = jsTrim(phone), digits = p.filter { $0.isASCII && $0.isNumber }
-        return digits.isEmpty ? "" : (p.hasPrefix("+") ? "+" : "") + digits
+    /// What the iPhone dials.
+    public var dial: String { EmergencyContact.dial(phone) }
+    /// Said beside the number when that is not simply what he typed.
+    public var dialWords: String {
+        let typed = String(phone.unicodeScalars.filter { ("0"..."9").contains($0) || $0 == "+" || CharacterSet.letters.contains($0) || ",;*#".unicodeScalars.contains($0) })
+        return dial.isEmpty || typed == dial ? "" : "Calls \(dial)"
+    }
+
+    /// One number out of what is typed: "+46 (0)70 000 00 00" loses its (0), "(+46) 70" keeps its +, and it ends where a second
+    /// number or words begin. A "/" after an area code ("0664/123 45 67") is part of the number.
+    static func dial(_ typed: String) -> String {
+        var s = Substring(typed)
+        // "Tel. +46": words in front are no number. (So are the unseen marks Contacts puts there.)
+        while let c = s.first, !(c.isASCII && c.isNumber), c != "+", c != "(" { s = s.dropFirst() }
+        if let end = s.firstIndex(where: { $0 == "," || $0 == ";" || $0.isLetter }) { s = s[..<end] }
+        func digits(_ t: Substring) -> String { t.filter { $0.isASCII && $0.isNumber } }
+        if let slash = s.firstIndex(of: "/") {
+            let next = s[s.index(after: slash)...], second = next.firstIndex(of: "/") ?? next.endIndex
+            s = digits(s[..<slash]).count <= 7 && digits(next[..<second]).count >= 5 ? s[..<second] : s[..<slash]
+        }
+        let plus = s.first { $0 == "+" || ($0.isASCII && $0.isNumber) } == "+"
+        var text = String(s)
+        if plus || digits(s).hasPrefix("00") { text = text.replacingOccurrences(of: "\\(\\s*0\\s*\\)", with: "", options: .regularExpression) }
+        let number = digits(Substring(text))
+        return number.isEmpty ? "" : (plus ? "+" : "") + number
     }
 }
 
@@ -174,11 +338,15 @@ public struct EmergencyAid: Equatable, Sendable {
     public var things: [String]
     /// "First aid kit: Red pouch"; a thing called First aid kit says it already.
     public var title: String { normName(name).contains("first aid") ? name : "First aid kit: \(name)" }
-    public init(name: String, place: String, things: [String]) { self.name = name; self.place = place; self.things = things }
+    /// The one he picked is gone or not in use: said, never silently left out. "" = it is there.
+    public var gone = ""
+    public init(name: String, place: String, things: [String], gone: String = "") {
+        self.name = name; self.place = place; self.things = things; self.gone = gone
+    }
 }
 
 extension Library {
-    private static let contactKey = EMERGENCY_META + "contact.", medicalKey = EMERGENCY_META + "medical", aidKey = EMERGENCY_META + "aid"
+    static let contactKey = EMERGENCY_META + "contact.", medicalKey = EMERGENCY_META + "medical", aidKey = EMERGENCY_META + "aid"
 
     public func emergency() -> EmergencyInfo {
         var contacts: [EmergencyContact] = []
@@ -210,6 +378,8 @@ extension Library {
         for (n, c) in list.enumerated() {
             let key = Library.contactKey + c.id, was = before[c.id]
             guard was == nil || moved || was?.name != c.name || was?.phone != c.phone else { continue }
+            // Removed on the other device meanwhile: a new order does not bring it back. What he typed in it here does.
+            if meta[key] == nil, let was, was.name == c.name, was.phone == c.phone { continue }
             // Keys of a newer version stay, and a field the other device changed meanwhile.
             var o = meta[key]?.objectValue ?? [:]
             if was?.name != c.name || o["name"] == nil { o["name"] = .string(c.name) }
@@ -222,8 +392,7 @@ extension Library {
         let mine = jsTrim(typed.medical), was = jsTrim(opened.medical), now = jsTrim(emergency().medical)
         if mine != was {
             // Changed on the other device too while the page was open: every line of both. Here nothing may get lost.
-            func lines(_ t: String) -> [String] { t.split(whereSeparator: \.isNewline).map { jsTrim(String($0)) } }
-            let text = now == was ? mine : (lines(now) + lines(mine).filter { !lines(now).contains($0) }).filter { !$0.isEmpty }.joined(separator: "\n")
+            let text = now == was ? mine : Library.bothTexts(now, mine)
             meta[Library.medicalKey] = text.isEmpty ? nil : .string(text)
         }
         if typed.aid != opened.aid { meta[Library.aidKey] = typed.aid.isEmpty ? nil : .string(typed.aid) }
@@ -231,10 +400,16 @@ extension Library {
     }
 
     /// What is in the first aid kit he picked: a pouch's things, what a thing holds, or the names written in it.
-    /// nil = none picked, or it is not in use any more.
+    /// nil = none picked.
     public func emergencyAid(today: String) -> EmergencyAid? {
         let id = emergency().aid
-        guard !id.isEmpty, let it = items.first(where: { $0.id == id }), !it.retired, !Library.isGone(it) else { return nil }
+        guard !id.isEmpty else { return nil }
+        guard let it = items.first(where: { $0.id == id }) else {
+            return EmergencyAid(name: "First aid kit", place: "", things: [], gone: "The one chosen is not in the app any more.")
+        }
+        if it.retired || Library.isGone(it) {
+            return EmergencyAid(name: it.name, place: "", things: [], gone: "\(it.name) is not in use any more.")
+        }
         var things = edcRows(id: id, today: today).map(\.item.name)
         if things.isEmpty { things = kitContents(kitId: id).filter { !$0.takenOut }.map(\.thing.name) }
         if things.isEmpty { things = it.sub }
@@ -252,6 +427,22 @@ extension Library {
                 return q.isEmpty ? it.extra[EDC_KEY] != nil || kits.isKit(it.id) : normName(it.name).contains(q)
             }
             .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+    }
+
+    /// The page as `Block.emergency` compares it: contact by contact, the words line by line, not the order.
+    var emergencyValue: JSONValue {
+        let e = emergency()
+        return .object(["contacts": .object(Dictionary(e.contacts.map { ($0.id, .object(["name": .string($0.name), "phone": .string($0.phone)])) },
+                                                       uniquingKeysWith: { a, _ in a })),
+                        "medical": JSONValue(Library.textLines(e.medical)), "aid": .string(e.aid)])
+    }
+
+    /// A restore of a backup that holds nothing of the emergency page leaves the one that is here.
+    func keepingEmergency(of current: Library) -> Library {
+        guard emergencyPrefs == nil else { return self }
+        var lib = self
+        lib.takeEmergencyPrefs(current.emergencyPrefs)
+        return lib
     }
 
     /// For a backup, and out of one.

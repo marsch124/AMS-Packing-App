@@ -598,8 +598,9 @@ extension Library {
               !items.contains(where: { $0.id != id && normName($0.name) == normName(clean) }) else { return false }
         // A BAG is found by its name everywhere — carry the new name through, from
         // whichever screen it is renamed (his choice, 2026-09-26: all trips too).
-        let wasBag = bags().first { $0.id == id }
+        let wasBag = bags().first { $0.id == id }, old = items[n].name
         items[n].name = clean
+        renameEDCLines(id: id, from: old)    // a pouch (0.140)
         if let bag = wasBag, bag.name != clean { renameBagEverywhere(from: bag.name, to: clean) }
         followThing(id: id)                  // its open lines on trips still ahead (his I.7)
         return true
@@ -653,7 +654,9 @@ extension Library {
         guard let n = items.firstIndex(where: { $0.id == id }) else { return false }
         var it = items[n]
         apply(&it)
+        let old = items[n].name
         items[n] = coerceItem(it)
+        renameEDCLines(id: id, from: old)    // a pouch (0.140)
         // …and on to the trips still ahead, where nothing is decided yet (his I.7).
         followThing(id: id)
         return true

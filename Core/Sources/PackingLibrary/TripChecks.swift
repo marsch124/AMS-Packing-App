@@ -122,7 +122,7 @@ extension Library {
         for line in trip.entries where line.itemType != "reminder" && !isSetAside(line) && Library.inABag(line) {
             let thing = thingNow(line)
             // What is inside a kit goes where the kit goes (ThingKits).
-            let inside = insideLines(line, index: kits)
+            let inside = insideLines(line, index: kits) + insideEDC(line, trip: trip, index: kits)
             guard isCabin(container: line.container) else {
                 // The hold: only a battery is stopped there.
                 if Library.hasBattery(thing) { batteries.append(CabinFlag(line: line, thingId: thingToOpen(line), why: .battery)) }
@@ -155,7 +155,7 @@ extension Library {
             var l = line
             let t = thingNow(line)
             l.expiry = t.expiry; l.category = t.category; l.retired = t.retired
-            return [l] + insideLines(line, index: kits)
+            return [l] + insideLines(line, index: kits) + insideEDC(line, trip: trip, index: kits)
         }
         let byId = Dictionary(trip.entries.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         func flags(_ found: [ExpiringEntry], document: Bool) -> [DateFlag] {

@@ -5,7 +5,7 @@ import PackingLibrary
 import ContactsUI
 #endif
 
-// The emergency page (0.142, his pick 74): 112, his contacts, what a helper must know, and what is in the
+// The emergency page (0.140, his pick 74): 112, his contacts, what a helper must know, and what is in the
 // first aid kit. Everything is in his own library, so it opens without the internet. What is empty is not shown.
 
 enum EmergencyLook {
@@ -13,6 +13,40 @@ enum EmergencyLook {
     static let fill = Color(hex: 0xc4282e)
     static let tint = Color(light: 0xc4282e, dark: 0xff7a7e)
     static let number = "112"
+    /// Gold and brown: violet is Charge, green is All Systems Go.
+    static let medical = Color(light: 0x806200, dark: 0xe3bf4d), aid = Color(light: 0x7a4e2d, dark: 0xd0a27c)
+}
+
+/// While Edit holds something he has typed, what comes from outside (a label, a tapped reminder, a Shortcut) waits
+/// until he has saved or cancelled: opening it would close the page and lose his words.
+@MainActor
+enum EmergencyHold {
+    static var typing = false
+    private static var waiting: [() -> Void] = []
+
+    static func run(_ go: @escaping () -> Void) {
+        guard typing else { go(); return }
+        waiting.append(go)
+        SaveNote.shared.show("Save or cancel first. Then it opens.", id: "emergency-waits", seconds: 5)
+    }
+    /// Edit has closed.
+    static func release() {
+        typing = false
+        let all = waiting; waiting = []
+        guard !all.isEmpty else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { for go in all { run(go) } }
+    }
+}
+
+extension SyncWatch {
+    /// Is iCloud still bringing his things to this device? Not looked yet counts as yes.
+    @MainActor static func stillComing(_ model: LibraryModel, _ seen: Seen?) -> Bool {
+        guard on(model) else { return false }
+        guard let seen else { return true }
+        guard seen.on else { return false }
+        let light = SyncCheck.light(usesICloud: true, check: seen.check, now: seen.now, awake: awake)
+        return light != .inSync && light != .off
+    }
 }
 
 /// The door in Home's EDC frame: the whole word where it fits.
@@ -40,6 +74,7 @@ struct EmergencyScreen: View {
     @State private var editing = false
     @State private var problem = ""
     @State private var paper: EDCPaper?
+    @State private var seen: SyncWatch.Seen? = SyncWatch.last
 
     private struct Facts: Equatable { var info: EmergencyInfo; var aid: EmergencyAid? }
 
@@ -73,14 +108,14 @@ struct EmergencyScreen: View {
                         }
                     }
                     if !facts.info.medical.isEmpty {
-                        heading("Allergies and medicines", EDCLook.charge)
+                        heading("Allergies and medicines", EmergencyLook.medical)
                         EDCCardsBox {
                             Text(facts.info.medical).font(.system(.body)).foregroundStyle(Theme.ink).textSelection(.enabled)
                                 .fixedSize(horizontal: false, vertical: true).padding(.vertical, 6).accessibilityIdentifier("emergency-medical")
                         }
                     }
                     if let aid = facts.aid {
-                        heading(aid.title, EDCLook.go).accessibilityIdentifier("emergency-aid")
+                        heading(aid.title, EmergencyLook.aid).accessibilityIdentifier("emergency-aid")
                         EDCCardsBox {
                             if !aid.place.isEmpty {
                                 Text(aid.place).font(.system(.footnote, weight: .semibold)).foregroundStyle(Theme.muted).padding(.vertical, 4)
@@ -88,8 +123,16 @@ struct EmergencyScreen: View {
                             ForEach(Array(aid.things.enumerated()), id: \.offset) { n, t in
                                 Text(t).font(.system(.callout)).foregroundStyle(Theme.ink).padding(.vertical, 3).accessibilityIdentifier("emergency-aid-\(n)")
                             }
-                            if aid.things.isEmpty { Text("Nothing is written in it yet.").font(.system(.callout)).foregroundStyle(Theme.muted).padding(.vertical, 4) }
+                            if !aid.gone.isEmpty {
+                                Text("\(aid.gone) Press Edit to choose another.").font(.system(.callout, weight: .semibold)).foregroundStyle(EDCLook.care)
+                                    .fixedSize(horizontal: false, vertical: true).padding(.vertical, 5).accessibilityIdentifier("emergency-aid-gone")
+                            } else if aid.things.isEmpty { Text("Nothing is written in it yet.").font(.system(.callout)).foregroundStyle(Theme.muted).padding(.vertical, 4) }
                         }
+                    }
+                    if facts.info.isEmpty || facts.aid?.gone.isEmpty == false, SyncWatch.stillComing(model, seen) {
+                        Text("iCloud is still working. What you wrote on your other device may not be here yet: wait before you write it again.")
+                            .font(.system(.footnote, weight: .semibold)).foregroundStyle(EDCLook.care).fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("emergency-still-coming")
                     }
                     if facts.info.isEmpty {
                         Text("Press Edit to add who to call, allergies and medicines, and your first aid kit.")
@@ -103,6 +146,7 @@ struct EmergencyScreen: View {
             }
         }
         .background(Theme.bg.ignoresSafeArea())
+        .task { if SyncWatch.on(model) { await SyncWatch.keepLooking(model) { seen = $0 } } }
         .onChange(of: facts, initial: true) { _, f in paper = EDCPaper.make("Emergency", EmergencyScreen.pages(f)) }
         .sheet(isPresented: $editing) { EmergencyEditScreen().environmentObject(model) }
         .accessibilityElement(children: .contain)
@@ -138,12 +182,15 @@ struct EmergencyScreen: View {
         let words = HStack(spacing: 8) {
             Text(c.name).font(.system(.body, weight: .medium)).foregroundStyle(Theme.ink).multilineTextAlignment(.leading)
             Spacer(minLength: 8)
-            Text(c.phone).font(.system(.body, weight: .semibold)).foregroundStyle(AppSection.home.color).multilineTextAlignment(.trailing)
+            VStack(alignment: .trailing, spacing: 0) {
+                Text(c.phone).font(.system(.body, weight: .semibold)).foregroundStyle(AppSection.home.color).multilineTextAlignment(.trailing)
+                if !c.dialWords.isEmpty { Text(c.dialWords).font(.system(.footnote)).foregroundStyle(Theme.muted) }
+            }
         }
         .frame(minHeight: Metrics.row).contentShape(Rectangle())
         #if os(iOS)
         Button { call(c.dial) } label: { words }
-            .buttonStyle(.plain).accessibilityLabel("Call \(c.name), \(c.phone)").accessibilityIdentifier("emergency-contact-\(n)")
+            .buttonStyle(.plain).accessibilityLabel("Call \(c.name), \(c.dial)").accessibilityIdentifier("emergency-contact-\(n)")
         #else
         words.textSelection(.enabled).accessibilityElement(children: .combine).accessibilityIdentifier("emergency-contact-\(n)")
         #endif
@@ -201,6 +248,7 @@ private struct EmergencyPaper: View {
             }
             if let aid {
                 part(aid.title) {
+                    if !aid.gone.isEmpty { Text(aid.gone).font(.system(size: 12)) }
                     if !aid.place.isEmpty { Text(aid.place).font(.system(size: 11, weight: .semibold)).foregroundStyle(EDCInk.grey) }
                     let half = (aid.things.count + 1) / 2
                     HStack(alignment: .top, spacing: 20) {
@@ -263,7 +311,13 @@ struct EmergencyEditScreen: View {
             KeyboardAwayScroll {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Call for me").font(.system(.headline)).foregroundStyle(blue)
-                    ForEach(Array(typed.contacts.enumerated()), id: \.element.id) { n, c in row(n, c.id) }
+                    ForEach(Array(typed.contacts.enumerated()), id: \.element.id) { n, c in
+                        row(n, c.id)
+                        if !c.dialWords.isEmpty {
+                            Text(c.dialWords).font(.system(.footnote)).foregroundStyle(Theme.muted)
+                                .frame(maxWidth: .infinity, alignment: .trailing).accessibilityIdentifier("emergency-dials-\(n)")
+                        }
+                    }
                     HStack(spacing: 8) {
                         Button("Type a contact") {
                             let c = EmergencyContact(); typed.contacts.append(c); focus = c.id
@@ -274,13 +328,13 @@ struct EmergencyEditScreen: View {
                             .buttonStyle(SmallOutlineButtonStyle(tint: blue)).focusEffectDisabled().accessibilityIdentifier("emergency-pick")
                         #endif
                     }
-                    Text("Allergies and medicines").font(.system(.headline)).foregroundStyle(EDCLook.charge).padding(.top, 6)
+                    Text("Allergies and medicines").font(.system(.headline)).foregroundStyle(EmergencyLook.medical).padding(.top, 6)
                     TextEditor(text: $typed.medical).font(.system(.body)).scrollContentBackground(.hidden)
                         .frame(height: 96).padding(6)
                         .background(RoundedRectangle(cornerRadius: 10).fill(Theme.card))
                         .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.line, lineWidth: 1))
                         .accessibilityIdentifier("emergency-medical-text")
-                    Text("First aid kit").font(.system(.headline)).foregroundStyle(EDCLook.go).padding(.top, 6)
+                    Text("First aid kit").font(.system(.headline)).foregroundStyle(EmergencyLook.aid).padding(.top, 6)
                     HStack(spacing: 8) {
                         Text(aidName).font(.system(.callout)).foregroundStyle(typed.aid.isEmpty ? Theme.muted : Theme.ink).lineLimit(2)
                             .accessibilityIdentifier("emergency-aid-name")
@@ -290,7 +344,7 @@ struct EmergencyEditScreen: View {
                                 .buttonStyle(SmallOutlineButtonStyle(tint: Theme.muted)).focusEffectDisabled().accessibilityIdentifier("emergency-aid-none")
                         }
                         Button("Choose") { choosing = true }
-                            .buttonStyle(SmallOutlineButtonStyle(tint: EDCLook.go)).focusEffectDisabled().accessibilityIdentifier("emergency-aid-choose")
+                            .buttonStyle(SmallOutlineButtonStyle(tint: EmergencyLook.aid)).focusEffectDisabled().accessibilityIdentifier("emergency-aid-choose")
                     }
                     Text("What you leave empty is not shown. It all stays in your own iCloud.")
                         .font(.system(.footnote)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true).padding(.top, 6)
@@ -302,6 +356,8 @@ struct EmergencyEditScreen: View {
         .background(Theme.bg.ignoresSafeArea())
         .onAppear { if opened == nil { typed = model.library.emergency(); opened = typed } }
         .asksBeforeDiscarding(changed) { dismiss() }
+        .onChange(of: changed) { _, now in EmergencyHold.typing = now }
+        .onDisappear { EmergencyHold.release() }
         .sheet(isPresented: $choosing) { EmergencyAidPicker { typed.aid = $0 }.environmentObject(model) }
         #if os(iOS)
         .background { ContactPick(shown: $picking) { name, phone in typed.contacts.append(EmergencyContact(name: name, phone: phone)) } }
@@ -314,7 +370,7 @@ struct EmergencyEditScreen: View {
 
     private var aidName: String {
         guard !typed.aid.isEmpty else { return "None chosen" }
-        guard let it = model.library.items.first(where: { $0.id == typed.aid }) else { return "The one you chose is gone. Choose another." }
+        guard let it = model.library.items.first(where: { $0.id == typed.aid }) else { return "The one you chose is not in the app any more. Choose another." }
         return it.retired || Library.isGone(it) ? "\(it.name) is not in use any more. Choose another." : it.name
     }
 
@@ -375,7 +431,7 @@ private struct EmergencyAidPicker: View {
         let found = model.library.emergencyAidChoices(matching: query)
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("First aid kit").font(.system(.title3, weight: .bold)).foregroundStyle(EDCLook.go)
+                Text("First aid kit").font(.system(.title3, weight: .bold)).foregroundStyle(EmergencyLook.aid)
                 Spacer()
                 Button("Cancel") { dismiss() }
                     .buttonStyle(BarCancelStyle(tint: AppSection.home.color)).focusEffectDisabled().keyboardShortcut(.cancelAction).accessibilityIdentifier("emergency-aid-cancel")

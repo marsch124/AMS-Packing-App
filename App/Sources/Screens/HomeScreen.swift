@@ -231,7 +231,7 @@ struct HomeScreen: View {
         .onChange(of: model.thingToOpen, initial: true) { _, id in
             guard let id else { return }
             model.thingToOpen = nil
-            // A pouch (0.142): its printed label opens its own page.
+            // A pouch (0.140): its printed label opens its own page.
             if model.library.edcPouch(id: id) != nil { whenFree { pouch = Opened(id: id) } }
             else if model.library.isBag(id) { whenFree { bagShown = BagPageId(id: id) } }
             else if model.library.items.contains(where: { $0.id == id }) { whenFree { thingShown = Opened(id: id) } }
@@ -393,6 +393,7 @@ struct HomeScreen: View {
     /// not present a second window from a view while another is up or still closing,
     /// so until 5 Oct 2026 such a request could open nothing.
     private func whenFree(_ open: @escaping () -> Void) {
+        if EmergencyHold.typing { EmergencyHold.run { whenFree(open) }; return }          // 0.140
         // A page the window opened over its tab with ⌘N or Quick open (0.105, `RootPages`) makes way too.
         let busy = searching || showingGrabLists || opened != nil || grab != nil || menuShown || placeShown != nil
             || thingShown != nil || bagShown != nil || creating || pouch != nil || showingEDCs || showingNotebook || RootPages.anyOpen

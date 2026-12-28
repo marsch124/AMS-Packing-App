@@ -88,7 +88,8 @@ public struct StoredRecord: Equatable, Sendable {
 /// such twins mean both devices changed the list before either had stored it, each starting
 /// from the original list — so each twin is one edit of it, and both edits are kept
 /// (`Library.mergeGrabTwins`). The survivor then holds what neither twin held; `planTwins` puts
-/// it into every twin and deletes none, the same on both devices.
+/// it into every twin and deletes none, the same on both devices. So are twins of the emergency page's words and of a
+/// pouch's line on a trip (0.140, `Library.mergeEDCTwins`).
 public func settleDuplicates(_ records: [StoredRecord]) -> (kept: [StoredRecord], dropped: [StoredRecord]) {
     var best: [RecordID: StoredRecord] = [:]
     var order: [RecordID] = []
@@ -96,11 +97,11 @@ public func settleDuplicates(_ records: [StoredRecord]) -> (kept: [StoredRecord]
     var twins: [RecordID: [StoredRecord]] = [:]
     for r in records {
         guard let have = best[r.id] else { best[r.id] = r; order.append(r.id); continue }
-        if Library.isGrabRow(r.id) { twins[r.id, default: [have]].append(r) }
+        if Library.isGrabRow(r.id) || Library.isEDCTwin(r.id) { twins[r.id, default: [have]].append(r) }
         if r.beats(have) { dropped.append(have); best[r.id] = r } else { dropped.append(r) }
     }
     for (id, all) in twins where all.contains(where: { !$0.sameContent(as: all[0]) }) {
-        best[id] = Library.mergeGrabTwins(all) ?? best[id]
+        best[id] = Library.mergeEDCTwins(all) ?? Library.mergeGrabTwins(all) ?? best[id]
     }
     return (order.compactMap { best[$0] }, dropped)
 }

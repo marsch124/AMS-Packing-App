@@ -6,7 +6,7 @@ import PackingLibrary
 import PDFKit
 #endif
 
-// What the EDC pages print (0.142): A4 pages drawn into one PDF, always light, shown as they print, with
+// What the EDC pages print (0.140): A4 pages drawn into one PDF, always light, shown as they print, with
 // Print and Share, and on the Mac Save.
 
 @MainActor
@@ -63,6 +63,43 @@ struct EDCPaper {
     }
 }
 
+extension ShareFiles {
+    /// What a share an earlier time left behind (0.140): his phone number and allergies do not stay in a temporary folder.
+    static func clearOnce() { _ = cleared }
+    private static let cleared: Void = {
+        try? FileManager.default.removeItem(at: FileManager.default.temporaryDirectory.appendingPathComponent("Share", isDirectory: true))
+    }()
+
+    /// A file for one share, in a folder of its own, to be taken away after it.
+    static func once(_ data: Data, name: String) -> URL? {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("Share/\(UUID().uuidString)", isDirectory: true)
+        let url = folder.appendingPathComponent(name.replacingOccurrences(of: "/", with: "-"))
+        do {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try data.write(to: url, options: .atomic)
+            return url
+        } catch { return nil }
+    }
+    static func done(_ url: URL) { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+}
+
+#if os(macOS)
+/// Hears when the Mac's share is over: its file goes, a minute later for an app that still reads it.
+private final class ShareWatch: NSObject, NSSharingServicePickerDelegate, NSSharingServiceDelegate {
+    private let url: URL
+    private static var on: [URL: ShareWatch] = [:]
+    init(_ url: URL) { self.url = url; super.init(); ShareWatch.on[url] = self }
+    private func over(after seconds: Double) {
+        let url = url
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { ShareFiles.done(url); ShareWatch.on[url] = nil }
+    }
+    func sharingServicePicker(_ picker: NSSharingServicePicker, delegateFor service: NSSharingService) -> NSSharingServiceDelegate? { self }
+    func sharingServicePicker(_ picker: NSSharingServicePicker, didChoose service: NSSharingService?) { if service == nil { over(after: 0) } }
+    func sharingService(_ service: NSSharingService, didShareItems items: [Any]) { over(after: 60) }
+    func sharingService(_ service: NSSharingService, didFailToShareItems items: [Any], error: Error) { over(after: 0) }
+}
+#endif
+
 /// Ink on paper: the same by day and by night.
 enum EDCInk {
     static let ink = Color(red: 0.09, green: 0.14, blue: 0.16), grey = Color(red: 0.37, green: 0.44, blue: 0.47)
@@ -99,6 +136,7 @@ struct EDCPaperButtons: View {
     @State private var says = ""
     #if os(iOS)
     @State private var sharing: File?
+    @State private var shared: URL?
     private struct File: Identifiable { let url: URL; var id: String { url.path } }
     #else
     @State private var anchor = ShareAnchorBox()
@@ -117,7 +155,10 @@ struct EDCPaperButtons: View {
         }
         .onChange(of: needs) { says = "" }
         #if os(iOS)
-        .sheet(item: $sharing) { ShareSheet(url: $0.url).presentationDetents([.medium, .large]) }
+        // Gone a minute after the share: an app that took it may still read it.
+        .sheet(item: $sharing, onDismiss: { if let url = shared { DispatchQueue.main.asyncAfter(deadline: .now() + 60) { ShareFiles.done(url) } } }) {
+            ShareSheet(url: $0.url).presentationDetents([.medium, .large])
+        }
         #else
         .fileExporter(isPresented: Binding(get: { saving != nil }, set: { if !$0 { saving = nil } }), document: saving,
                       contentType: .pdf, defaultFilename: (paper?.name ?? "Page").replacingOccurrences(of: "/", with: "-")) { r in
@@ -135,11 +176,14 @@ struct EDCPaperButtons: View {
     private var print: some View { button("Print", EDCMark.printer, !shareFirst, "print") { says = $0.print() } }
     private var share: some View {
         button("Share", "M12 15V4.5M8 8.5l4-4 4 4M6.5 11.5H5.5v8h13v-8h-1", shareFirst, "share") { p in
-            guard let url = ShareFiles.write(p.data, name: "\(p.name).pdf") else { says = "Not shared. Try again."; return }
+            guard let url = ShareFiles.once(p.data, name: "\(p.name).pdf") else { says = "Not shared. Try again."; return }
             #if os(iOS)
-            sharing = File(url: url)
+            shared = url; sharing = File(url: url)
             #else
-            if let view = anchor.view { NSSharingServicePicker(items: [url]).show(relativeTo: view.bounds, of: view, preferredEdge: .minY) }
+            guard let view = anchor.view else { ShareFiles.done(url); says = "Not shared. Try again."; return }
+            let picker = NSSharingServicePicker(items: [url])
+            picker.delegate = ShareWatch(url)
+            picker.show(relativeTo: view.bounds, of: view, preferredEdge: .minY)
             #endif
         }
         #if os(macOS)

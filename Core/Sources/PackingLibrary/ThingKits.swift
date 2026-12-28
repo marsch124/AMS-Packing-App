@@ -213,7 +213,7 @@ extension Library {
 
     /// A trip's lines weighed as `linesWithKitWeights` weighs them, kits as the trip has them.
     public func linesWithKitWeights(trip: TripEvent) -> [Item] {
-        linesWithKitWeights(trip.entries, kept: Library.kitsKept(trip))
+        withEDCWeights(linesWithKitWeights(trip.entries, kept: Library.kitsKept(trip)), trip: trip)   // and pouches (0.140)
     }
 
     static func contentsWeight(_ contents: [KitContent]) -> Double {
@@ -405,7 +405,7 @@ extension Library {
     /// count as on it, and bring theirs).
     public func builtLines(_ trip: TripEvent) -> [Item] {
         var lines = buildTotalEntries(trip, templatesForTrips())
-        let kits = Set(kitIndex().contents.keys).union(edcPouches().map(\.id))      // a pouch once, too (0.142)
+        let kits = Set(kitIndex().contents.keys).union(edcPouches().map(\.id))      // a pouch once, too (0.140)
         if !kits.isEmpty {
             var seen = Set<String>()
             lines = lines.filter { line in
@@ -515,6 +515,7 @@ extension Library {
             guard let kit = liveKitOnLine(trips[t].entries[e], index: idx) else { continue }
             trips[t].entries[e].extra[KIT_THEN_KEY] = Library.keptJSON(kit.contents)
         }
+        keepEDCWeights(trip: t)                 // 0.140
         trips[t].extra[KITS_KEPT_KEY] = .bool(true)
     }
 

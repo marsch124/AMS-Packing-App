@@ -128,7 +128,7 @@ final class AMSPackingUITests: XCTestCase {
         shot("edc-scan")
     }
 
-    /// The rarer things of a pouch (0.142): the emergency page, on a trip as one line, the card, the page, and
+    /// The rarer things of a pouch (0.140): the emergency page, on a trip as one line, the card, the page, and
     /// a printed label read back from the screen and opened as a link. Invented names.
     func testEDCCardsAndEmergency() {
         let app = launch("-uiTestingEDC")
@@ -172,7 +172,7 @@ final class AMSPackingUITests: XCTestCase {
         XCTAssertTrue(sheet.waitForExistence(timeout: 10)); sleep(1); shot("labels")
         #if os(iOS)
         app.swipeUp(); sleep(1)
-        let seen = CIImage(data: app.screenshot().pngRepresentation).flatMap { image in
+        let seen: String? = CIImage(data: app.screenshot().pngRepresentation).flatMap { image in
             CIDetector(ofType: CIDetectorTypeQRCode, context: nil, options: [CIDetectorAccuracy: CIDetectorAccuracyHigh])?.features(in: image)
                 .compactMap { ($0 as? CIQRCodeFeature)?.messageString }.first
         }
@@ -196,6 +196,24 @@ final class AMSPackingUITests: XCTestCase {
         part.tap(); XCTAssertTrue(app.buttons["edc-thing-5"].waitForExistence(timeout: 10), "the line did not open the pouch"); tap("edc-done")
         self.tap(app, id: "trip-add-open")
         XCTAssertTrue(app.buttons["trip-add-pouch-0"].waitForExistence(timeout: 5)); shot("trip-add")
+        #if os(iOS)
+        // A label scanned while he is typing on the emergency page waits for Save; one of a pouch that is gone says so.
+        guard let url = seen.flatMap(URL.init(string:)), let none = URL(string: "AMSPACKING://T/ZZZZ") else { return }
+        func scan(_ url: URL) {
+            XCUIDevice.shared.system.open(url)
+            let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Open"]
+            if ask.waitForExistence(timeout: 3) { ask.tap() }
+        }
+        tap("trip-add-close"); self.tap(app, id: "trip-done"); self.tab(app, "home")
+        tap("edc-emergency"); tap("emergency-edit"); write("emergency-name-0", " Two")
+        scan(url)
+        XCTAssertTrue(any("emergency-waits").waitForExistence(timeout: 5), "nothing says that the label waits"); shot("emergency-waits")
+        XCTAssertTrue(app.buttons["emergency-save"].exists, "the label closed his unsaved page")
+        tap("emergency-save")
+        XCTAssertTrue(app.buttons["edc-thing-5"].waitForExistence(timeout: 10), "the label did not open its pouch after Save")
+        scan(none)
+        XCTAssertTrue(any("label-gone").waitForExistence(timeout: 6), "a label of nothing said nothing"); shot("label-gone")
+        #endif
     }
 
     /// A named screen or container. The SAME SwiftUI container is a Group to the Mac,

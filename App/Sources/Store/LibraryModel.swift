@@ -27,6 +27,14 @@ final class LibraryModel: ObservableObject {
     }
     /// A thing's (or bag's) label code read while the library was still loading (0.126).
     private var labelWaiting: String?
+    /// The library is read and has no such label (0.140): said, and not waited for any longer.
+    private func settleLabel() {
+        guard labelWaiting != nil, state == .ready || state == .empty else { return }
+        labelWaiting = nil
+        let coming = SyncWatch.last == nil ? usesICloud && library.isEmpty : SyncWatch.stillComing(self, SyncWatch.last)
+        // At a cold start the window is not there yet.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { SaveNote.shared.show(Library.labelGoneWords(stillComing: coming), id: "label-gone", seconds: 6) }
+    }
     /// A page's copy of the library (0.92, `PageDraft`): its changes stay in memory — never
     /// stored, never synced — until the page's Save hands them to the real library.
     let isDraft: Bool
@@ -110,6 +118,7 @@ final class LibraryModel: ObservableObject {
         store.onRemoteChange = { [weak self] in
             MainActor.assumeIsolated { self?.reload() }
         }
+        ShareFiles.clearOnce()
         reload()
     }
 
@@ -143,6 +152,7 @@ final class LibraryModel: ObservableObject {
             if fresh != library { library = fresh }
             fresh.installLiveChoices()
             state = fresh.isEmpty ? .empty : .ready
+            settleLabel()
             // Things whose condition the table stored as its LABEL (before 0.62) get
             // the condition's id, which everything else reads. Written once; the
             // same answer on every device, so two devices doing it at once agree.
@@ -326,7 +336,7 @@ final class LibraryModel: ObservableObject {
         // A thing's printed label (0.124): AMSPACKING://T/<code> opens that thing.
         // A label scanned at a cold start can arrive before the things have loaded (0.126): it waits for them.
         if let code = ThingLink.code(in: url) {
-            if let it = library.thingWithLabel(code) { thingToOpen = it.id } else { labelWaiting = code }
+            if let it = library.thingWithLabel(code) { thingToOpen = it.id } else { labelWaiting = code; settleLabel() }
         }
     }
 

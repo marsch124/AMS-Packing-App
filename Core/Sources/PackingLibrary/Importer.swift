@@ -169,7 +169,7 @@ public enum Importer {
             func text(_ k: String) -> String { desk[k]?.stringValue ?? "" }
             lib.setDeskDetails(DeskDetails(name: text("name"), phone: text("phone"), email: text("email"), address: text("address")))
         }
-        lib.takeEmergencyPrefs(prefs?["emergency"])                               // 0.142, EDCCards.swift
+        lib.takeEmergencyPrefs(prefs?["emergency"])                               // 0.140, EDCCards.swift
         // His kinds of thing (0.69).
         if let kinds = prefs?[Library.categoriesKey]?.arrayValue?.compactMap({ $0.stringValue }), !kinds.isEmpty {
             lib.setCategories(kinds)
@@ -363,7 +363,7 @@ extension Importer {
     /// What a restore stores: exactly what the file holds — and the devices' check-ins
     /// of the library it replaces, which are about the devices, not about his things.
     public static func restoring(_ file: Library, over current: Library) -> Library {
-        file.keepingDeviceNotes(of: current)
+        file.keepingDeviceNotes(of: current).keepingEmergency(of: current)
     }
 }
 

@@ -34,6 +34,8 @@ public enum Block: Hashable, Comparable, Sendable {
     case choices(String)
     /// His kinds of thing.
     case kinds
+    /// The emergency page (0.140).
+    case emergency
 
     var sortKey: String {
         switch self {
@@ -42,6 +44,7 @@ public enum Block: Hashable, Comparable, Sendable {
         case .kit(let id): return "3|" + id
         case .choices(let kind): return "4|" + kind
         case .kinds: return "5|"
+        case .emergency: return "8|"
         case .pouch(let id): return "6|" + id
         }
     }
@@ -79,6 +82,8 @@ extension Library {
             return .array(Library.shownRows(shared, kind).map(\.json))
         case .kinds:
             return JSONValue(categories())
+        case .emergency:
+            return emergencyValue
         }
     }
 
@@ -122,6 +127,7 @@ extension Library {
         }
         if a.phases != b.phases { check(.choices("phases")) }
         if a.meta[Library.categoriesKey] != b.meta[Library.categoriesKey] { check(.kinds) }
+        if a.emergencyPrefs != b.emergencyPrefs { check(.emergency) }
         return out
     }
 
@@ -186,6 +192,9 @@ extension Library {
             shared.append(contentsOf: page.shared.filter { $0.kind == kind })
         case .kinds:
             meta[Library.categoriesKey] = page.meta[Library.categoriesKey]
+        case .emergency:
+            meta = meta.filter { !$0.key.hasPrefix(EMERGENCY_META) }
+            takeEmergencyPrefs(page.emergencyPrefs)
         }
     }
 
@@ -214,6 +223,8 @@ extension Library {
             }
         case .kinds:
             return "Your kinds of thing"
+        case .emergency:
+            return "Your emergency page"
         }
     }
 

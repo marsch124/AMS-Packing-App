@@ -3,7 +3,7 @@ import CoreGraphics
 import PackingCore
 @testable import PackingLibrary
 
-/// A pouch on a trip, the printed sheets, the emergency page (0.142). Invented data only: this repository is public.
+/// A pouch on a trip, the printed sheets, the emergency page (0.140). Invented data only: this repository is public.
 final class EDCCardsTests: XCTestCase {
     let today = "2026-12-28"
     override func setUp() { PackingEnv.freeze(at: "2026-12-28T09:00:00.000Z") }
@@ -84,5 +84,135 @@ final class EDCCardsTests: XCTestCase {
         // Stored, and in a backup.
         XCTAssertEqual(Library(records: lib.records()).emergency(), lib.emergency())
         XCTAssertEqual(try Importer.read(lib.backupData()).library.emergency(), lib.emergency())
+    }
+
+    // MARK: The second reviewer's points (0.140)
+
+    func testTwinsOfTheEmergencyWordsAndOfAPouchLineAreMerged() {
+        func twin(_ t: Table, _ key: String, _ json: JSONValue, _ at: Double, parent: String = "") -> StoredRecord {
+            StoredRecord(table: t, key: key, parent: parent, json: json, updatedAt: Date(timeIntervalSince1970: at))
+        }
+        let words = [twin(.meta, "emergency.medical", "Allergic to nuts\nAsthma", 1), twin(.meta, "emergency.medical", "Asthma\nBlood thinner", 2)]
+        for order in [words, words.reversed()] {
+            XCTAssertEqual(settleDuplicates(order).kept.map(\.json), ["Asthma\nBlood thinner\nAllergic to nuts"])
+        }
+        let lines = [twin(.entries, "trip|edc-c", ["id": "edc-c", "checked": true, "tickedAt": "2026-12-28T08:00:00.000Z"], 1, parent: "trip"),
+                     twin(.entries, "trip|edc-c", ["id": "edc-c", "note": "mine"], 2, parent: "trip")]
+        for order in [lines, lines.reversed()] {
+            XCTAssertEqual(settleDuplicates(order).kept.map(\.json), [["id": "edc-c", "note": "mine", "checked": true, "tickedAt": "2026-12-28T08:00:00.000Z"]])
+        }
+    }
+
+    func testAnEmergencyPageWrittenOverByTheOtherDeviceIsTold() {
+        var before = Library(), recent = RecentSaves()
+        before.meta["emergency.medical"] = "Asthma"
+        var mine = before, theirs = before
+        mine.meta["emergency.medical"] = "Asthma\nAllergic to nuts"; theirs.meta["emergency.medical"] = "Asthma\nBlood thinner"
+        XCTAssertEqual(Library.blocksChanged(before, mine), [.emergency])
+        recent.note(before: before, after: mine)
+        XCTAssertEqual(recent.arrived(theirs), [.emergency])
+        XCTAssertEqual(theirs.words(for: .emergency), "Your emergency page")
+        recent.note(before: before, after: mine)
+        theirs.meta["emergency.medical"] = "Asthma\nBlood thinner\nAllergic to nuts"
+        XCTAssertEqual(recent.arrived(theirs), [], "told though nothing was lost")
+    }
+
+    func testTheNumberThatIsDialled() {
+        let cases = ["+46 (0)70 000 00 00": "+46700000000", "(+46) 70 000 00 00": "+46700000000", "+46 ( 0 ) 70-000 00 00": "+46700000000",
+                     "0046 (0)70 000 00 00": "0046700000000", "(070) 000 00 00": "0700000000", "(0)70 000 00 00": "0700000000",
+                     "070 000 00 00, 070 000 00 01": "0700000000", "070 000 00 00; work": "0700000000", "070 000 00 00 / 070 000 00 01": "0700000000",
+                     "070 000 00 00 ext 5": "0700000000", "Tel. +46 70 000 00 00": "+46700000000", "\u{202A}+46 70 000 00 00\u{202C}": "+46700000000",
+                     "0600/123 45 67": "06001234567", "112/911": "112", "112": "112", "ask Robin": ""]
+        for (typed, dial) in cases { XCTAssertEqual(EmergencyContact(phone: typed).dial, dial, typed) }
+        XCTAssertEqual(EmergencyContact(phone: "+46 (0)70 000 00 00").dialWords, "Calls +46700000000")
+        for plain in ["+46 70-000 00 00", "(+46) 70 000 00 00", "0600/123 45 67", ""] { XCTAssertEqual(EmergencyContact(phone: plain).dialWords, "", plain) }
+    }
+
+    func testAFirstAidKitThatIsGoneIsSaid() {
+        var (lib, city, passport, _) = made()
+        XCTAssertNil(lib.emergencyAid(today: today))
+        lib.meta["emergency.aid"] = .string(passport)
+        _ = lib.updateThing(id: passport) { $0.retired = true }
+        XCTAssertEqual(lib.emergencyAid(today: today)?.gone, "Passport is not in use any more.")
+        lib.deleteThing(id: passport)
+        XCTAssertEqual(lib.emergencyAid(today: today)?.gone, "The one chosen is not in the app any more.")
+        lib.meta["emergency.aid"] = .string(city)
+        XCTAssertEqual(lib.emergencyAid(today: today)?.gone, "")
+    }
+
+    func testWhatIsInAPouchCountsForTheAirportTheDatesAndTheWeight() {
+        var (lib, city, passport, trip) = made()
+        let bag = lib.addBag(name: "Suitcase")!
+        let bank = lib.addThing(name: "Power bank")!.id
+        _ = lib.updateThing(id: bank) { Library.setBattery(&$0, true); $0.weight = 200; $0.qty = "2" }
+        _ = lib.updateThing(id: passport) { $0.expiry = "2027-01-09"; $0.weight = 50 }
+        _ = lib.updateThing(id: city) { $0.weight = 100; $0.container = bag.name }
+        lib.addToEDC(id: city, thingId: bank, today: today)
+        // In a second pouch on the trip as well: still once.
+        let office = lib.edcPouches()[0].id
+        lib.addToEDC(id: office, thingId: bank, today: today)
+        lib.trips[0].transport = "Plane"
+        lib.addEDCToTrip(id: city, tripId: trip); lib.addEDCToTrip(id: office, tripId: trip)
+        for n in lib.trips[0].entries.indices { lib.trips[0].entries[n].container = bag.name }
+        let kept = lib
+        XCTAssertEqual(lib.cabinCheck(tripId: trip).map(\.line.name), ["Power bank, in EDC City"])
+        XCTAssertEqual(lib.dateCheck(tripId: trip, todayISO: today).map(\.line.name), ["Passport, in EDC City"])
+        func grams() -> Double? { lib.weighedBags(tripId: trip).first { $0.load.container == bag.name }?.load.grams }
+        XCTAssertEqual(grams(), 100 + 50 + 400)
+        XCTAssertEqual(lib.edcLines(tripId: trip, today: today)["edc-\(city)"]?.weightWords, "Weight counted without: Pen")
+        XCTAssertEqual(lib, kept, "reading wrote something")
+        // Its own line too: its own line counts, once.
+        lib.addOwnThing(tripId: trip, itemId: passport)
+        lib.trips[0].entries[2].container = bag.name
+        XCTAssertEqual(grams(), 550)
+        XCTAssertEqual(lib.dateCheck(tripId: trip, todayISO: today).map(\.line.name), ["Passport"])
+        // Been and reviewed: the weight of then, and not a word about now.
+        lib.saveReview(tripId: trip, unused: [], missed: [], when: "2027-01-11T09:00:00.000Z")
+        _ = lib.updateThing(id: bank) { $0.weight = 900 }
+        XCTAssertEqual(grams(), 550)
+        let line = lib.edcLines(tripId: trip, today: today)["edc-\(city)"]
+        XCTAssertNil(line?.status); XCTAssertEqual(line?.alsoWords, ""); XCTAssertEqual(line?.weightWords, "")
+    }
+
+    func testARestoreWithoutAnEmergencyPageKeepsTheOneHere() {
+        let (file, _, _, _) = made()
+        var here = Library(); here.meta["emergency.medical"] = "Asthma"
+        XCTAssertEqual(Importer.restoring(file, over: here).emergency().medical, "Asthma")
+        var newer = file; newer.meta["emergency.medical"] = "Allergic to nuts"
+        XCTAssertEqual(Importer.restoring(newer, over: here).emergency().medical, "Allergic to nuts")
+    }
+
+    func testARenamedPouchRenamesItsOpenLinesAhead() {
+        var (lib, city, _, trip) = made()
+        lib.addEDCToTrip(id: city, tripId: trip)
+        var others = [lib.trips[0], lib.trips[0], lib.trips[0]]
+        others[0].id = "ticked"; others[0].entries[0].checked = true
+        others[1].id = "edited"; others[1].entries[0].edited = true
+        others[2].id = "been"; others[2].startDate = "2026-11-01"; others[2].endDate = "2026-11-02"
+        lib.trips += others
+        XCTAssertTrue(lib.renameThing(id: city, to: "Town pouch"))
+        XCTAssertEqual(lib.trips.map { $0.entries[0].name }, ["Town pouch", "EDC City", "EDC City", "EDC City"])
+    }
+
+    func testAMergedPouchKeepsTheOtherLabelsCode() {
+        var (lib, city, _, _) = made()
+        let office = lib.edcPouches()[0].id
+        let gone = lib.giveThingLabelCode(id: office)!, own = lib.giveThingLabelCode(id: city)!
+        XCTAssertTrue(lib.mergeThing(keep: city, from: office))
+        XCTAssertEqual(lib.thingWithLabel(gone)?.id, city)
+        XCTAssertEqual(lib.thingWithLabel(own)?.id, city)
+        XCTAssertNil(lib.thingWithLabel("ZZZZ"))
+        XCTAssertNotEqual(Library.labelGoneWords(stillComing: true), Library.labelGoneWords(stillComing: false))
+    }
+
+    func testANewOrderDoesNotBringBackARemovedContact() {
+        var lib = Library()
+        let all = ["a", "b", "c"].enumerated().map { EmergencyContact(id: $1, name: $1.uppercased(), phone: "11\($0)", order: Double($0)) }
+        XCTAssertEqual(lib.saveEmergency(EmergencyInfo(contacts: all), opened: EmergencyInfo()), "")
+        let opened = lib.emergency()
+        lib.meta["emergency.contact.b"] = nil                    // removed on the other device
+        var typed = opened; typed.contacts.reverse()
+        XCTAssertEqual(lib.saveEmergency(typed, opened: opened), "")
+        XCTAssertEqual(lib.emergency().contacts.map(\.id), ["c", "a"])
     }
 }

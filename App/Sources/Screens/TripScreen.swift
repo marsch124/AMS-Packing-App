@@ -266,7 +266,7 @@ struct TripScreen: View {
         let shownLines = onlyUnticked ? placeLines.filter { !$0.checked && !isSetAside($0) } : placeLines
         // Its kits, read once for every line (0.70, TripKitLine.swift).
         let kits = model.library.kitLines(tripId: tripId)
-        let pouches = model.library.edcLines(tripId: tripId, today: Today.iso(clock))       // 0.142
+        let pouches = model.library.edcLines(tripId: tripId, today: Today.iso(clock))       // 0.140
         // Every bag's pockets, asked once for all the lines (0.69).
         let pockets = model.library.pocketsByBag()
         // Where each line comes from (0.74): its templates' icons, before its bag. Sorted by
@@ -602,7 +602,7 @@ struct TripScreen: View {
                                 }
                                 // A kit (0.70): what is missing from it, what is worth saying, what is inside.
                                 if let kit = kits[line.id] { kitParts(kit, line, n: n, trip: trip) }
-                                // An EDC pouch (0.142): how it stands; a tap opens it.
+                                // An EDC pouch (0.140): how it stands; a tap opens it.
                                 if let p = pouches[line.id] { EDCTripPart(line: p, n: n) { checking = CheckedThing(id: p.pouch.id, pouch: true) } }
                                 // Which pocket (0.69): one short row of small pills under the line just
                                 // ticked — tap one, or ignore it.
@@ -1552,7 +1552,7 @@ struct TripScreen: View {
     private func add() {
         let name = newName
         guard !jsTrim(name).isEmpty else { return }
-        if let p = model.library.edcPouch(named: name) {                                    // a pouch, once (0.142)
+        if let p = model.library.edcPouch(named: name) {                                    // a pouch, once (0.140)
             var on = false
             model.change(named: "Add \(p.name)") { on = $0.addEDCToTrip(id: p.id, tripId: tripId) }
             if on { newName = "" } else { addNeeds = "\(p.name) is already on this trip." }

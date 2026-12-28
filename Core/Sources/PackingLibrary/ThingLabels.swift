@@ -30,7 +30,7 @@ extension Library {
         guard let it = items.first(where: { $0.id == id }) else { return nil }
         let have = Library.labelCode(it)
         if !have.isEmpty { return have }
-        let taken = Set(items.map(Library.labelCode).filter { !$0.isEmpty })
+        let taken = Set(items.flatMap { [Library.labelCode($0)] + Library.labelCodesToo($0) }.filter { !$0.isEmpty })
         var n = Int(Library.fnv1a(id) % 1_679_616)
         for _ in 0..<1_679_616 {
             let c = Library.base36(n, width: 4)
@@ -52,6 +52,7 @@ extension Library {
     /// The thing a label's code names.
     public func thingWithLabel(_ code: String) -> Item? {
         items.first { Library.labelCode($0).uppercased() == code.uppercased() }
+            ?? items.first { Library.labelCodesToo($0).contains(code.uppercased()) }     // of one merged into it (0.140)
     }
 }
 

@@ -6,7 +6,9 @@ import PackingLibrary
 
 /// The frame of the app: one screen at a time, and the tab bar under it.
 struct RootView: View {
-    @State private var section: AppSection = .home
+    @State private var tab: AppSection = .home
+    /// A tab asked for from outside waits for the emergency page's Edit, as the page it opens does (0.140).
+    private var section: AppSection { get { tab } nonmutating set { EmergencyHold.run { tab = newValue } } }
     @EnvironmentObject var model: LibraryModel
     @Environment(\.scenePhase) private var scenePhase
     /// The window's undo manager (0.105): on the iPhone it holds his steps for shake to undo (`SystemUndo`).
@@ -50,7 +52,7 @@ struct RootView: View {
     private var frame: some View {
         #if os(macOS)
         HStack(spacing: 0) {
-            SideBar(section: $section)
+            SideBar(section: $tab)
             Theme.line.frame(width: 1)
             SectionScreen(section: section, go: { section = $0 })
                 .frame(maxWidth: RootView.column)
@@ -60,7 +62,7 @@ struct RootView: View {
         #else
         SectionScreen(section: section, go: { section = $0 })
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .safeAreaInset(edge: .bottom, spacing: 0) { TabBar(section: $section) }
+            .safeAreaInset(edge: .bottom, spacing: 0) { TabBar(section: $tab) }
         #endif
     }
 

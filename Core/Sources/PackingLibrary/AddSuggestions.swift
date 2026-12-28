@@ -92,7 +92,7 @@ extension Library {
     @discardableResult
     public mutating func addOwnThing(tripId: String, itemId: String) -> Item? {
         guard let thing = items.first(where: { $0.id == itemId }),
-              thing.extra[EDC_KEY] == nil || edcLine(tripId: tripId, pouchId: itemId) == nil,   // a pouch once (0.142)
+              thing.extra[EDC_KEY] == nil || edcLine(tripId: tripId, pouchId: itemId) == nil,   // a pouch once (0.140)
               var line = addCustomLine(tripId: tripId, name: thing.name,
                                        container: thing.container, phase: thing.phase),
               let t = trips.firstIndex(where: { $0.id == tripId }),
