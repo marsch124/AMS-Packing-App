@@ -94,7 +94,7 @@ struct CareCalendarView: View {
                 ForEach(Array(due.enumerated()), id: \.element.item.id) { n, row in
                     CareRow(row: row, n: 900 + n) {
                         let id = row.item.itemId ?? row.item.id
-                        model.change { _ = $0.logCare(itemId: id, on: today) }
+                        model.change { $0.logCareAndSettle(itemId: id, on: today) }
                     }
                 }
                 if due.isEmpty {

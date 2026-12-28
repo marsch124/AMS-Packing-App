@@ -121,7 +121,7 @@ struct CareScreen: View {
                             ForEach(section.rows, id: \.item.id) { row in
                                 CareRow(row: row, n: order.firstIndex(of: row.item.id) ?? 0, last: row.item.id == last) {
                                     let id = row.item.itemId ?? row.item.id
-                                    model.change { _ = $0.logCare(itemId: id, on: today) }
+                                    model.change { $0.logCareAndSettle(itemId: id, on: today) }
                                 }
                             }
                         }

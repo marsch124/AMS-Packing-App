@@ -77,6 +77,15 @@ extension Library {
         .object(["id": .string(h.id), "words": .string(h.words), "things": .array(h.things.map { .string($0) })])
     }
 
+    /// Each thing under one heading only: two made one can be listed twice, and the lower heading would jump up.
+    static func headsOnce(_ it: inout Item) {
+        let was = edcHeads(it)
+        var seen = Set<String>()
+        let once = was.map { h in EDCHead(id: h.id, words: h.words, things: h.things.filter { seen.insert($0).inserted }) }
+        guard once != was else { return }
+        var o = edcObject(it); o["heads"] = .array(once.map(headJSON)); it.extra[EDC_KEY] = .object(o)
+    }
+
     /// His list, group by group. A heading stands before the topmost of its things still in the pouch; one that
     /// has none left stands before the next heading, or last. A thing belongs to the heading above it.
     static func edcGroups(contents: [String], heads: [EDCHead]) -> [EDCGroup] {
@@ -441,7 +450,7 @@ extension Library {
     // MARK: - Two look-alikes made one
 
     /// What `mergeEDC` does not know: headings, dots, days, wishes, and the days its care was done.
-    static func mergeEDCThings(_ kept: inout Item, from old: Item) {
+    static func mergeEDCThings(_ kept: inout Item, from old: Item, had: [String]) {
         let log = unique(careLog(kept) + careLog(old)).sorted()
         if !log.isEmpty { kept.extra[CARE_LOG_KEY] = .array(log.map { .string($0) }) }
         let mine = edcWishes(kept)
@@ -449,7 +458,8 @@ extension Library {
         if !wishes.isEmpty { setWishes(&kept, wishes) }
         guard old.extra[EDC_KEY] != nil, kept.extra[EDC_KEY] != nil else { return }
         var o = edcObject(kept)
-        let a = edcHeads(kept), b = edcHeads(old)
+        // What this pouch had already stays where it stood here.
+        let a = edcHeads(kept), b = edcHeads(old).map { h in EDCHead(id: h.id, words: h.words, things: h.things.filter { !had.contains($0) }) }
         if !b.isEmpty { o["heads"] = .array((a + b.filter { h in !a.contains { $0.id == h.id } }).map(headJSON)) }
         if o["dots"] == nil { o["dots"] = edcObject(old)["dots"] }
         let days = edcDays(kept).merging(edcDays(old)) { max($0, $1) }

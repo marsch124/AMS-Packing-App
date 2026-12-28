@@ -260,6 +260,35 @@ final class EDCThingsTests: XCTestCase {
         XCTAssertEqual(w.unknown.map(\.name), ["EDC Office", "Cream", "Comb", "Nib"])
     }
 
+    func testMergedThingsAndPouchesKeepTheirHeadings() {
+        var m = made()
+        func headings(_ id: String, _ first: [String], _ second: [String], _ a: String, _ b: String) {
+            m.lib.writePouch(id, "heads", .array([(a, first), (b, second)].map { w, t in
+                .object(["id": .string(w), "words": .string(w), "things": .array(t.map { .string($0) })]) }))
+        }
+        func shown(_ id: String) -> [String] { m.lib.edcGroups(id: id).map { "\($0.head?.words ?? "-"):\($0.things.map { item(m.lib, $0).name }.joined(separator: ","))" } }
+        headings(m.office, [m.pen, m.lamp], [m.cream, m.comb], "Write", "Wash")
+        XCTAssertTrue(m.lib.mergeThing(keep: m.pen, from: m.comb))
+        XCTAssertEqual(shown(m.office), ["Write:Pen,Lamp", "Wash:Cream"])
+        // Two pouches made one: the Pen, in both, stays where it stood in the one that is kept.
+        let map = m.lib.addThing(name: "Map")!.id
+        m.lib.addToEDC(id: m.city, thingId: map, today: today)
+        headings(m.city, [m.pen], [map], "Pocket", "Paper")
+        XCTAssertTrue(m.lib.mergeThing(keep: m.office, from: m.city))
+        XCTAssertEqual(shown(m.office).filter { !$0.hasSuffix(":") }, ["Write:Pen,Lamp", "Wash:Cream", "Paper:Map"])
+    }
+
+    /// Done on the Care tab: the pouch gets its time, as after Done today.
+    func testCareDoneElsewhereSettlesThePouch() {
+        var m = made()
+        _ = m.lib.updateThing(id: m.pen) { $0.maintenance = Maintenance(notes: "Clean it", intervalDays: 30, lastDone: "2026-11-01") }
+        m.lib.setEDCPacked(id: m.city, thingId: m.pen, true, today: today)
+        XCTAssertFalse(m.lib.edcStatus(id: m.city, today: today).ready)
+        m.lib.logCareAndSettle(itemId: m.pen, on: today)
+        XCTAssertTrue(m.lib.edcStatus(id: m.city, today: today).ready)
+        XCTAssertEqual(m.lib.edcPouch(id: m.city)?.checkedAt.isEmpty, false)
+    }
+
     func testPackingsScheduleWaitsForTheLastTaskThatIsDue() {
         var m = made()
         func task(_ id: String) -> JSONValue { .object(["id": .string(id), "what": .string(id), "everyDays": .number(30), "last": .string("2026-11-01")]) }
@@ -268,6 +297,10 @@ final class EDCThingsTests: XCTestCase {
         XCTAssertEqual(item(m.lib, m.lamp).maintenance?.lastDone, "2026-11-01")
         m.lib.edcCareDone(thingId: m.lamp, tasks: [1], today: today)
         XCTAssertEqual(item(m.lib, m.lamp).maintenance?.lastDone, today)
+        // Done before its time: nothing was due, so Packing's own, overdue, is not said to be done.
+        _ = m.lib.updateThing(id: m.lamp) { $0.maintenance = Maintenance(notes: "Look after it", intervalDays: 30, lastDone: "2026-11-01") }
+        m.lib.edcCareDone(thingId: m.lamp, tasks: [0], today: today)
+        XCTAssertEqual(item(m.lib, m.lamp).maintenance?.lastDone, "2026-11-01")
     }
 
     func testAWishPhotoIsNoPaperAndGoesWithThePouch() {
@@ -279,6 +312,7 @@ final class EDCThingsTests: XCTestCase {
         XCTAssertTrue(m.lib.mergeThing(keep: m.city, from: m.office))
         let photo = m.lib.edcWishes(id: m.city)[0].photo
         XCTAssertTrue(Library.paperIds(item(m.lib, m.city)).contains(photo), "full of papers, and it still came along")
+        m.lib.removeEDC(id: m.city); XCTAssertTrue(m.lib.thingPapers(id: m.city).contains { $0.paper.id == photo }, "no pouch any more: shown among its papers")
         XCTAssertTrue(m.lib.deleteThing(id: m.city)); XCTAssertFalse(m.lib.photos.contains { $0.id == photo })
     }
 

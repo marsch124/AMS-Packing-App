@@ -72,7 +72,9 @@ extension Library {
 
     /// Without the photos of a pouch's wish list, which lie among them (0.140, EDCThings.swift).
     static func shownPapers(_ it: Item?) -> [Paper] {
-        let wished = Set(it.map(wishPhotoIds) ?? [])
+        // No pouch any more: nothing else shows them, so they are among the papers again.
+        guard let it, it.extra[EDC_KEY] != nil else { return papers(it) }
+        let wished = Set(wishPhotoIds(it))
         return papers(it).filter { !wished.contains($0.id) }
     }
 

@@ -531,7 +531,7 @@ struct EDCEditScreen: View {
         if asking {
             VStack(alignment: .leading, spacing: 8) {
                 Text("Remove this EDC?").font(.system(.body, weight: .semibold)).foregroundStyle(Theme.ink)
-                Text("It leaves Home. The pouch, its photos and everything in it stay in Your things.")
+                Text("It leaves Home. The pouch, its photos and everything in it stay in Your things. Its wish list comes back if you make it an EDC again.")
                     .font(.system(.subheadline)).foregroundStyle(Theme.ink).fixedSize(horizontal: false, vertical: true)
                 HStack {
                     Button("Keep it") { asking = false }

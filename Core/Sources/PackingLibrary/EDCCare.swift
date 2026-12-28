@@ -98,6 +98,7 @@ extension Library {
         for id in holding { settleEDC(id, today: today) }
         if case .array(var rows)? = it.extra[INV_CARE_KEY], let list = Library.inventoryCare(it) {
             var log = Library.careLog(it)
+            let lines = Library.careLines(it, today: today), wasDue = tasks.contains { lines.indices.contains($0) && lines[$0].due }
             for n in tasks where rows.indices.contains(n) && list.indices.contains(n) {
                 guard case .object(var o) = rows[n] else { continue }
                 // The day before this one too: Inventory keeps only the last.
@@ -109,9 +110,9 @@ extension Library {
                 $0.extra[CARE_LOG_KEY] = .array(Library.unique(log).sorted().map { .string($0) })
             }
             // Packing's own schedule, when it is due too: the Care tab must not go on asking. Not while another
-            // task here is still due: then the care is not done yet.
+            // task here is still due: then the care is not done yet. Nor when this one was done before its time.
             let open = items.first { $0.id == thingId }.map { Library.careLines($0, today: today).contains(where: \.due) } == true
-            if !open, let s = maintenanceStatus(it, today), s.scheduled, (s.days ?? 1) <= 0 { _ = logCare(itemId: thingId, on: today) }
+            if wasDue, !open, let s = maintenanceStatus(it, today), s.scheduled, (s.days ?? 1) <= 0 { _ = logCare(itemId: thingId, on: today) }
         } else {
             _ = logCare(itemId: thingId, on: today)
         }
@@ -127,6 +128,13 @@ extension Library {
             if !was.isEmpty, !p.aside.contains(thingId), it.extra[EDC_BROKEN_KEY] == nil { change(p.id) { $0.checkedAt = "" } }
             settleEDC(p.id, today: today)
         }
+    }
+
+    /// Done on the Care tab: its pouches are right again, or not, as after Done today.
+    public mutating func logCareAndSettle(itemId: String, on today: String) {
+        let due = items.first { $0.id == itemId }.map { Library.edcDue($0, today: today) }
+        _ = logCare(itemId: itemId, on: today)
+        if let due { edcDueChanged(thingId: itemId, was: due, today: today) }
     }
 
     /// Best before, a new day or none ("").

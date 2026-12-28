@@ -94,8 +94,9 @@ extension Library {
         Library.fillGaps(&kept, from: old)
         Library.mergeLabelCodes(&kept, from: old)
         Library.mergeCharge(&kept, from: old)
+        let had = Library.edcPouch(kept)?.contents ?? []
         Library.mergeEDC(&kept, from: old)
-        Library.mergeEDCThings(&kept, from: old)
+        Library.mergeEDCThings(&kept, from: old, had: had)
         // Photos: its own first, then the other's, up to two; the rest are let go below.
         // An example's drawing never takes the place of a real photo (0.137).
         let drawings = [kept, old].compactMap { $0.extra[EDC_DRAWING_KEY]?.stringValue }
@@ -168,6 +169,9 @@ extension Library {
                 Library.writeKit(&items[n], contents: once, out: Set(Library.kitIds(it.extra[KIT_OUT_KEY])))
             }
         }
+
+        // Once under a pouch's headings too: under the first that lists it, where it stands now.
+        for n in items.indices where items[n].extra[EDC_KEY] != nil { Library.headsOnce(&items[n]) }
 
         // 5. Photos and papers of the other thing that nothing shows any more go.
         dropPhotos(of: photoRefs(old) + Library.paperIds(old))
