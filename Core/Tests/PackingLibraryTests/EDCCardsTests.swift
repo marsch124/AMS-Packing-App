@@ -189,6 +189,13 @@ final class EDCCardsTests: XCTestCase {
         _ = lib.updateThing(id: bank) { $0.extra[EDC_BROKEN_KEY] = .object(["words": .string("the switch"), "day": .string(today)]) }
         XCTAssertFalse(inside(false).contains(bank)); XCTAssertTrue(inside(true).contains(bank)); XCTAssertTrue(inside(false).contains(passport))
         XCTAssertFalse(lib.dateCheck(tripId: trip, todayISO: today).contains { $0.line.name.hasPrefix("Power bank") })
+        // In a case that is in the pouch too: the case does not bring it back.
+        var cased = lib
+        let box = cased.addThing(name: "Tech case")!.id
+        Library.writeKit(&cased.items[cased.items.firstIndex { $0.id == box }!], contents: [bank], out: [])
+        cased.addToEDC(id: city, thingId: box, today: today)
+        let there = cased.insideEDC(cased.trips[0].entries[0], on: cased.edcOnTrip(cased.trips[0]), index: cased.kitIndex()).compactMap(\.sourceItemId)
+        XCTAssertTrue(there.contains(box)); XCTAssertFalse(there.contains(bank))
         // The first aid kit says it, and the date that is over.
         lib.meta[Library.aidKey] = .string(city)
         XCTAssertEqual(lib.emergencyAid(today: today)?.things.last, "Power bank (broken: the switch, past its best before date, \(Library.shortDay("2026-12-01", today)))")

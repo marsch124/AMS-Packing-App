@@ -208,11 +208,13 @@ struct EmergencyScreen: View {
         // What is long goes on: the first aid kit in columns of its own page when it does not fit beside the rest.
         let lines = f.info.medical.split(whereSeparator: \.isNewline).reduce(0) { $0 + 1 + $1.count / 70 }
         let used = 190 + f.info.contacts.count * 26 + lines * 18
-        let rows = ((f.aid?.things.count ?? 0) + 1) / 2
+        // A name with "broken" or an old date beside it takes two lines: never cut off.
+        let long = f.aid?.things.filter { $0.count > 45 }.count ?? 0
+        let rows = ((f.aid?.things.count ?? 0) + 1) / 2 + long
         let fits = f.aid == nil || used + 70 + rows * 18 < 700
         var out = [AnyView(EmergencyPaper(info: f.info, aid: fits ? f.aid : nil, top: true))]
         if !fits, let aid = f.aid {
-            let each = 72, n = max(1, (aid.things.count + each - 1) / each)
+            let each = long > 0 ? 36 : 72, n = max(1, (aid.things.count + each - 1) / each)
             for k in 0..<n {
                 let some = Array(aid.things.dropFirst(k * each).prefix(each))
                 out.append(AnyView(EmergencyPaper(info: EmergencyInfo(), aid: EmergencyAid(name: aid.name, place: aid.place, things: some), top: false)))
@@ -255,7 +257,7 @@ private struct EmergencyPaper: View {
                         ForEach(0..<2, id: \.self) { side in
                             VStack(alignment: .leading, spacing: 4) {
                                 let some = Array(side == 0 ? aid.things.prefix(half) : aid.things.dropFirst(half))
-                                ForEach(some.indices, id: \.self) { n in Text(some[n]).font(.system(size: 12)).lineLimit(1).minimumScaleFactor(0.6) }
+                                ForEach(some.indices, id: \.self) { n in Text(some[n]).font(.system(size: 12)).lineLimit(2).minimumScaleFactor(0.6).fixedSize(horizontal: false, vertical: true) }
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                         }

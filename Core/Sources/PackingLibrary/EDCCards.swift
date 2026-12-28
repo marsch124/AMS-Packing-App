@@ -136,10 +136,10 @@ extension Library {
             c.id = "\(l.id)|\(id)"; c.name = "\(t.name), in \(mine.name)"; c.sourceItemId = id
             c.restricted = t.restricted; c.liquid = t.liquid; c.expiry = t.expiry; c.category = t.category; c.retired = t.retired
             c.extra[BATTERY_KEY] = Library.hasBattery(t) ? .bool(true) : nil
-            // Of a kit in the pouch: neither what is a line of its own, nor what he left behind.
+            // Of a kit in the pouch: neither what is a line of its own, nor what he left behind, nor what is broken.
             return [c] + insideLines(c, index: index).filter { k in
                 guard let kid = k.sourceItemId, let thing = on.things[kid] else { return true }
-                return !on.own(thing) && !mine.aside.contains(kid)
+                return !on.own(thing) && !mine.aside.contains(kid) && (broken || Library.brokenWords(thing).isEmpty)
             }
         }
     }
