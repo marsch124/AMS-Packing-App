@@ -72,7 +72,8 @@ extension Library {
         case .pouch(let id):
             guard case .object(var o)? = items.first(where: { $0.id == id })?.extra[EDC_KEY] else { return nil }
             if !Library.edcFresh(Library.edcLastTap(o)) { o = Library.edcCleared(o) }      // run out: nothing to lose
-            o["checkedAt"] = nil; o["tickedAt"] = nil      // moments, not something he chose
+            if !Library.edcFresh(o["backAt"]?.stringValue ?? "") { o = Library.backCleared(o) }
+            for k in ["checkedAt", "tickedAt", "backAt", "lastGo"] { o[k] = nil }      // moments, not something he chose
             return .object(o)
         case .choices(let kind):
             if kind == "phases" { return .array((phases.isEmpty ? DEFAULT_PHASES : phases).map(\.json)) }

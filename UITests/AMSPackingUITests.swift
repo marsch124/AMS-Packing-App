@@ -127,6 +127,58 @@ final class AMSPackingUITests: XCTestCase {
         shot("edc-scan")
     }
 
+    /// EDC, 0.139: Charge tonight, a battery's cable, only what is missing, a PARAGON task, two pouches
+    /// together to All Systems Go, and coming home.
+    func testEDCChargeTonightAndTogether() {
+        let app = launch("-uiTestingEDC")
+        func shot(_ n: String) { let a = XCTAttachment(screenshot: app.screenshot()); a.name = n; a.lifetime = .keepAlways; add(a) }
+        func any(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
+        func tap(_ id: String) {
+            let b = app.buttons[id].firstMatch
+            XCTAssertTrue(b.waitForExistence(timeout: 10), "no \(id)")
+            for _ in 0..<4 where !b.isHittable { app.swipeUp() }
+            b.tap()
+        }
+        // Charge tonight: the Flashlight is resting, the Power bank charged already.
+        XCTAssertTrue(app.buttons["edc-charge-tonight"].waitForExistence(timeout: 20))
+        shot("ch-home")
+        tap("edc-charge-tonight"); XCTAssertTrue(app.buttons["edc-tonight-1"].waitForExistence(timeout: 10)); shot("ch-tonight")
+        app.switches["edc-reminder"].firstMatch.switches.firstMatch.tap()
+        XCTAssertTrue(any("edc-reminder-next").waitForExistence(timeout: 5)); shot("ch-reminder")
+        tap("edc-tonight-1"); XCTAssertTrue(app.buttons["edc-tonight-1"].isSelected)
+        tap("edc-tonight-thing-0"); XCTAssertTrue(app.buttons["edc-battery-edit"].waitForExistence(timeout: 10)); shot("ch-thing")
+        tap("edc-battery-edit"); tap("edc-cable-6")
+        let own = app.textFields["edc-cable-own"]; XCTAssertTrue(own.waitForExistence(timeout: 5)); own.tap(); own.typeText("The short grey one")
+        shot("ch-cable"); tap("edc-battery-save")
+        XCTAssertTrue(app.buttons["edc-battery-save"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(any("edc-battery-cable").label.contains("grey"), any("edc-battery-cable").label)
+        tap("edc-thing-task"); XCTAssertTrue(app.buttons["paragon-task-save"].waitForExistence(timeout: 10)); sleep(1); shot("ch-task")
+        tap("paragon-task-save"); XCTAssertTrue(any("edc-task-sent").waitForExistence(timeout: 5))
+        tap("edc-thing-done"); tap("edc-charge-done")
+        // City: only what is missing hides the four that are right; the care that is due stays.
+        tap("edc-1"); XCTAssertTrue(app.buttons["edc-thing-0"].waitForExistence(timeout: 10)); shot("ch-pouch")
+        app.switches["edc-only-missing"].firstMatch.switches.firstMatch.tap()
+        XCTAssertTrue(app.buttons["edc-thing-4"].waitForNonExistence(timeout: 5)); XCTAssertTrue(app.buttons["edc-thing-2"].exists); shot("ch-missing")
+        app.switches["edc-only-missing"].firstMatch.switches.firstMatch.tap()
+        // Together with Office: the Power bank is there once, packed in Office.
+        tap("edc-more"); XCTAssertTrue(app.buttons["Check with another pouch"].waitForExistence(timeout: 5)); shot("ch-more")
+        app.buttons["Check with another pouch"].tap(); tap("both-pick-0")
+        XCTAssertTrue(app.buttons["both-thing-6"].waitForExistence(timeout: 10)); XCTAssertFalse(app.buttons["both-thing-7"].exists); shot("ch-together")
+        tap("both-thing-2"); tap("edc-care-done"); tap("edc-thing-done")
+        XCTAssertTrue(any("both-go").waitForExistence(timeout: 10), "both right, yet no All Systems Go"); sleep(2); shot("ch-together-go")
+        tap("both-done")
+        // Coming home: one ticked, the others are named on the pouch.
+        tap("edc-more"); app.buttons["Coming home: everything back?"].tap()
+        tap("edc-back-0"); XCTAssertTrue(any("edc-home-missing").waitForExistence(timeout: 5)); shot("ch-back"); tap("edc-home-done")
+        XCTAssertTrue(app.buttons["edc-not-back"].waitForExistence(timeout: 5)); shot("ch-notback")
+        tap("edc-done")
+        // The sounds, in Settings.
+        tap("home-settings")
+        let bells = app.buttons["edc-sound-bells"]
+        for _ in 0..<4 where !(bells.exists && bells.isHittable) { app.swipeUp() }
+        bells.tap(); XCTAssertTrue(bells.isSelected); shot("ch-settings")
+    }
+
     /// A named screen or container. The SAME SwiftUI container is a Group to the Mac,
     /// an Other to the iPhone — and when its content is a scroll view, the iPhone puts
     /// the name on the ScrollView instead (all three found by dumping the tree, not by

@@ -71,6 +71,9 @@ struct SettingsScreen: View {
                 // Remind me to pack (his idea 7) — per device, off until he says.
                 RemindersCard().environmentObject(model)
 
+                // The EDC pouches (0.139): the evening reminder and the sound of All Systems Go.
+                EDCSettingsCard().environmentObject(model)
+
                 // His things in this device's Spotlight (0.92) — per device, on until he says.
                 SpotlightCard().environmentObject(model)
 

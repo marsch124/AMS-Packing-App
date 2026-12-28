@@ -17,16 +17,23 @@ struct EDCScreen: View {
     @State private var rightBefore = false
     /// The ticks clear themselves six hours after the last tap, also on an open page (0.138).
     @State private var minute = Date()
+    /// Only what is missing (0.139): this device's choice, the same for every pouch.
+    @AppStorage("ams.edc.onlyMissing") private var onlyMissing = false
+    /// Said under the button once a task is on its way to PARAGON.
+    @State private var said = ""
     @Environment(\.scenePhase) private var scenePhase
 
     private enum Window: Identifiable {
-        case edit, add, photo(EDCPhoto), thing(String)
+        case edit, add, photo(EDCPhoto), thing(String), home, together, task
         var id: String {
             switch self {
             case .edit: return "edit"
             case .add: return "add"
             case .photo(let r): return "photo-\(r.rawValue)"
             case .thing(let t): return "thing-\(t)"
+            case .home: return "home"
+            case .together: return "together"
+            case .task: return "task"
             }
         }
     }
@@ -61,6 +68,8 @@ struct EDCScreen: View {
                     .accessibilityIdentifier("edc-done")
             }
             .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 10)
+            // Above the list, not in it (0.139, his pick 12): the count stays in sight while it scrolls.
+            EDCGauges(s: s, id: "edc").padding(.horizontal, 16).padding(.bottom, 8)
             ScrollViewReader { scroll in
                 KeyboardAwayScroll {
                     VStack(alignment: .leading, spacing: 8) {
@@ -69,9 +78,13 @@ struct EDCScreen: View {
                             GoPanel(line: (p.checkedAt.isEmpty ? "All in its place" : EDCLook.checked(p.checkedAt))
                                     + (s.aside > 0 ? " \u{00B7} \(s.aside) left behind" : ""), moves: celebrate).id("go-\(run)")
                                 .transition(.opacity)
+                        } else if !p.lastGo.isEmpty {
+                            Text("Last All Systems Go: \(EDCLook.moment(p.lastGo))").font(.system(.footnote)).foregroundStyle(Theme.muted)
+                                .accessibilityIdentifier("edc-last-go")
                         }
+                        notBack
                         photos(p, tint)
-                        gauges(s)
+                        tools(rows, tint)
                         list(rows, tint)
                         if !rows.isEmpty {
                             Text("\u{2298} leaves a thing behind, just this time. Ticks, charges and \u{2298} clear themselves 6 hours after your last tap.")
@@ -101,7 +114,8 @@ struct EDCScreen: View {
         }
         .background(Theme.bg.ignoresSafeArea())
         .onReceive(Timer.publish(every: 60, on: .main, in: .common).autoconnect()) { minute = $0 }
-        .onChange(of: window?.id) { old, now in if old == nil, now != nil { rightBefore = s.ready } }
+        // The page of two pouches has a green panel and a sound of its own: not a second time here.
+        .onChange(of: window?.id) { old, now in if old == nil, now != nil { rightBefore = s.ready || now == "together"; said = "" } }
         // Made right on a page over this one (its last care done): it moves and sounds on coming back.
         .sheet(item: $window, onDismiss: {
             guard !rightBefore, model.library.edcStatus(id: pouchId, today: Today.local).ready else { return }
@@ -111,7 +125,10 @@ struct EDCScreen: View {
             case .edit: EDCEditScreen(pouchId: pouchId).environmentObject(model)
             case .add: EDCAddScreen(pouchId: pouchId).environmentObject(model)
             case .photo(let role): EDCPhotoScreen(pouchId: pouchId, role: role).environmentObject(model)
-            case .thing(let id): EDCThingScreen(thingId: id).environmentObject(model)
+            case .thing(let id): EDCThingScreen(thingId: id, pouchId: pouchId).environmentObject(model)
+            case .home: EDCComingHomeScreen(pouchId: pouchId).environmentObject(model)
+            case .together: EDCTogetherScreen(first: pouchId).environmentObject(model)
+            case .task: ParagonTaskScreen(words: p.name) { said = ParagonTaskScreen.sent }
             }
         }
         .accessibilityElement(children: .contain)
@@ -158,34 +175,55 @@ struct EDCScreen: View {
         }
     }
 
-    // MARK: How it stands
+    // MARK: Only what is missing, and More
 
-    private func gauges(_ s: EDCStatus) -> some View {
-        HStack(spacing: 8) {
-            gauge(.packed, "\(s.packed) of \(s.total)", "packed", s.allPacked, "edc-gauge-packed")
-            gauge(.charge, s.batteries == 0 ? "None" : "\(s.charged) of \(s.batteries)", s.batteries == 0 ? "to charge" : "charged",
-                  s.charged == s.batteries, "edc-gauge-charged")
-            gauge(.care, s.careDue == 0 ? "OK" : "\(s.careDue) due", "care", s.careDue == 0, "edc-gauge-care")
+    /// What is not back since he last looked: named until he ticks it back.
+    @ViewBuilder private var notBack: some View {
+        let missing = model.library.edcComingHome(id: pouchId, today: Today.local).missing
+        if !missing.isEmpty {
+            Button { window = .home } label: {
+                HStack(spacing: 4) {
+                    Text("Not back: \(EDCLook.names(missing))").font(.system(.callout, weight: .semibold)).multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                    IconMark(path: EDCMark.chevron, size: 14)
+                }
+                .foregroundStyle(EDCLook.alarm).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).focusEffectDisabled()
+            .accessibilityIdentifier("edc-not-back")
         }
     }
 
-    private func gauge(_ kind: EDCBadge.Kind, _ figure: String, _ word: String, _ right: Bool, _ id: String) -> some View {
-        let tint: Color = [.packed: EDCLook.packedFill, .charge: EDCLook.chargeFill, .care: EDCLook.careFill][kind] ?? EDCLook.packedFill
-        return HStack(spacing: 6) {
-            EDCBadge(kind: kind)
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 3) {
-                    Text(figure).font(.system(.callout, weight: .semibold)).foregroundStyle(Theme.ink).lineLimit(1).minimumScaleFactor(0.8)
-                    // Right: a green tick beside it; the icon keeps its own colour.
-                    if right { IconMark(path: EDCMark.tick, size: 14, weight: 3).foregroundStyle(EDCLook.go) }
-                }
-                Text(word).font(.system(.caption)).foregroundStyle(Theme.muted).lineLimit(1).minimumScaleFactor(0.8)
+    @ViewBuilder private func tools(_ rows: [EDCRow], _ tint: Color) -> some View {
+        HStack(spacing: 8) {
+            if !rows.isEmpty {
+                Toggle("Only what is missing", isOn: $onlyMissing)
+                    .font(.system(.footnote, weight: .semibold)).foregroundStyle(Theme.ink)
+                    .tint(EDCLook.go).toggleStyle(.switch).controlSize(.mini).fixedSize()
+                    .accessibilityIdentifier("edc-only-missing")
             }
+            Spacer(minLength: 0)
+            Menu {
+                Button("Coming home: everything back?") { window = .home }.accessibilityIdentifier("edc-more-home")
+                if model.library.edcPouches().count > 1 {
+                    Button("Check with another pouch") { window = .together }.accessibilityIdentifier("edc-more-together")
+                }
+                Button("New task in PARAGON") { window = .task }.accessibilityIdentifier("edc-more-task")
+            } label: {
+                HStack(spacing: 3) {
+                    Text("More").font(.system(.footnote, weight: .semibold))
+                    IconMark(path: "M6 9l6 6 6-6", size: 13, weight: 2.4)
+                }
+                .foregroundStyle(tint).padding(.horizontal, 10).padding(.vertical, 4)
+                .background(Capsule().fill(tint.opacity(0.10))).overlay(Capsule().stroke(tint.opacity(0.6), lineWidth: 1))
+                .frame(minHeight: Metrics.compact).contentShape(Rectangle())
+            }
+            .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().focusEffectDisabled()
+            .accessibilityIdentifier("edc-more")
         }
-        .padding(.vertical, 5).frame(maxWidth: .infinity)
-        .background(RoundedRectangle(cornerRadius: 10).fill(tint.opacity(0.13)))
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier(id)
+        if !said.isEmpty {
+            Text(said).font(.system(.footnote, weight: .semibold)).foregroundStyle(EDCLook.go).accessibilityIdentifier("edc-task-sent")
+        }
     }
 
     // MARK: The things
@@ -212,83 +250,23 @@ struct EDCScreen: View {
             }
             // A place for a photo only when one of them has one: never a row of empty boxes.
             let pictures = rows.contains { model.library.firstThingPhoto(id: $0.id) != nil }
-            ForEach(Array(rows.enumerated()), id: \.element.id) { n, r in
-                row(r, n, tint, pictures)
-                if n < rows.count - 1 { Theme.line.frame(height: 1).padding(.leading, 40) }
+            // Each keeps its number, also when others are hidden.
+            let shown = Array(rows.enumerated()).filter { !onlyMissing || $0.element.needsHim }
+            if shown.isEmpty, !rows.isEmpty {
+                Text("Nothing is missing.").font(.system(.callout)).foregroundStyle(Theme.muted)
+                    .frame(maxWidth: .infinity, minHeight: Metrics.row).accessibilityIdentifier("edc-nothing-missing")
+            }
+            ForEach(shown, id: \.element.id) { n, r in
+                EDCRowView(row: r, n: n, id: "edc", tint: tint, pictures: pictures,
+                           tick: { act(r.packed ? "Untick \(r.item.name)" : "Tick \(r.item.name)") { $0.setEDCPacked(id: pouchId, thingId: r.id, !r.packed, today: Today.local) } },
+                           charge: { act(r.charged == true ? "Not charged" : "Charged") { $0.setEDCCharged(id: pouchId, thingId: r.id, r.charged != true, today: Today.local) } },
+                           aside: { aside(r) }, open: { window = .thing(r.id) })
+                if r.id != shown.last?.element.id { Theme.line.frame(height: 1).padding(.leading, 40) }
             }
         }
         .padding(.horizontal, 10)
         .background(RoundedRectangle(cornerRadius: 12).fill(Theme.card))
         .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.line, lineWidth: 1))
-    }
-
-    private func row(_ r: EDCRow, _ n: Int, _ tint: Color, _ pictures: Bool) -> some View {
-        HStack(spacing: 8) {
-            Button {
-                // Left behind: the tap takes it back first, as in a grab list.
-                if r.aside { aside(r) }
-                else { act(r.packed ? "Untick \(r.item.name)" : "Tick \(r.item.name)") { $0.setEDCPacked(id: pouchId, thingId: r.id, !r.packed, today: Today.local) } }
-            } label: {
-                TickCircle(on: r.packed, tint: tint, ring: r.aside ? Theme.line : nil).scaleEffect(1.15)
-                    .frame(width: 28).frame(minHeight: Metrics.row + 4).contentShape(Rectangle())
-            }
-            .buttonStyle(.plain).focusEffectDisabled()
-            .accessibilityIdentifier("edc-tick-\(n)")
-            .accessibilityLabel(r.aside ? "\(r.item.name), not this time" : r.packed ? "\(r.item.name), packed" : "\(r.item.name), not packed")
-            .accessibilityAddTraits(r.packed ? .isSelected : [])
-            if pictures { ThingPhotoThumb(item: r.item, id: "edc-thing-\(n)-photo", big: true) { window = .thing(r.id) } }
-            Button { window = .thing(r.id) } label: {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(r.item.name).font(.system(.body, weight: .medium)).foregroundStyle(r.aside ? Theme.muted : Theme.ink)
-                        .strikethrough(r.aside, pattern: .solid, color: Theme.muted)
-                        .lineLimit(2).multilineTextAlignment(.leading)
-                    if r.aside {
-                        Text("not this time").font(.system(.footnote, weight: .semibold)).foregroundStyle(Theme.muted)
-                    }
-                    if Library.isEDCExample(r.item) {
-                        Text("Example").font(.system(.footnote)).foregroundStyle(Theme.muted)
-                    }
-                    if !r.elsewhere.isEmpty {
-                        Text("Now in \(r.elsewhere)").font(.system(.footnote, weight: .semibold)).foregroundStyle(AppSection.home.color)
-                    }
-                    if !r.careDue.isEmpty, !r.aside {
-                        HStack(spacing: 4) {
-                            EDCBadge(kind: .care, size: 18)
-                            Text(r.careDue).font(.system(.footnote, weight: .semibold)).foregroundStyle(EDCLook.care)
-                                .multilineTextAlignment(.leading)
-                        }
-                    }
-                }
-                .frame(maxWidth: .infinity, minHeight: Metrics.row + 4, alignment: .leading).contentShape(Rectangle())
-            }
-            .buttonStyle(.plain).focusEffectDisabled()
-            .accessibilityIdentifier("edc-thing-\(n)")
-            if r.aside {
-                EmptyView()
-            } else if !r.elsewhere.isEmpty {
-                Button("Move here") { act("Move \(r.item.name)") { $0.setEDCPacked(id: pouchId, thingId: r.id, true, today: Today.local) } }
-                    .buttonStyle(SmallOutlineButtonStyle(tint: tint)).focusEffectDisabled()
-                    .accessibilityIdentifier("edc-move-\(n)")
-            } else if let charged = r.charged {
-                Button { act(charged ? "Not charged" : "Charged") { $0.setEDCCharged(id: pouchId, thingId: r.id, !charged, today: Today.local) } } label: {
-                    HStack(spacing: 4) {
-                        EDCBadge(kind: .charge, size: 20)
-                        Text(charged ? "Charged" : "Charge")
-                    }
-                }
-                .buttonStyle(SmallOutlineButtonStyle(tint: charged ? EDCLook.go : EDCLook.charge)).focusEffectDisabled()
-                .accessibilityIdentifier("edc-charge-\(n)")
-                .accessibilityValue(charged ? "Charged" : "Not charged")
-            }
-            Button { aside(r) } label: {
-                AsideMark(back: r.aside).onGrid(Metrics.glyph)
-                    .frame(width: Metrics.lineButton - 8).frame(minHeight: Metrics.row + 4).contentShape(Rectangle())
-            }
-            .buttonStyle(.plain).focusEffectDisabled()
-            .accessibilityIdentifier("edc-aside-\(n)")
-            .accessibilityLabel(r.aside ? "Take \(r.item.name) along after all" : "Leave \(r.item.name) behind, just this time")
-        }
-        .padding(.vertical, 2)
     }
 
     private func aside(_ r: EDCRow) {
@@ -312,6 +290,7 @@ struct EDCScreen: View {
 struct GoPanel: View {
     let line: String
     let moves: Bool
+    var id = "edc-go"
     @Environment(\.accessibilityReduceMotion) private var still
     @State private var ring: CGFloat = 1
     @State private var tick: CGFloat = 1
@@ -346,7 +325,7 @@ struct GoPanel: View {
         .clipShape(RoundedRectangle(cornerRadius: 12))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("All Systems Go. \(line)")
-        .accessibilityIdentifier("edc-go")
+        .accessibilityIdentifier(id)
         .onAppear {
             guard moves, !still else { return }
             ring = 0; tick = 0; words = false; marks = 0
@@ -715,6 +694,8 @@ struct EDCPhotoScreen: View {
 
 struct EDCThingScreen: View {
     let thingId: String
+    /// The pouch it was opened from, for a task's words.
+    var pouchId = ""
     @EnvironmentObject var model: LibraryModel
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
@@ -723,6 +704,9 @@ struct EDCThingScreen: View {
     @State private var noInventory = false
     @State private var removing = false
     @State private var removeProblem = ""
+    @State private var battery = false
+    @State private var task = false
+    @State private var said = ""
 
     var body: some View {
         if let it = model.library.items.first(where: { $0.id == thingId }) { page(it) }
@@ -756,6 +740,7 @@ struct EDCThingScreen: View {
                     }
                     if Library.isEDCExample(it) { example(it) }
                     howTo(it)
+                    if Library.hasBattery(it) { EDCBatteryPart(thing: it) { battery = true } }
                     care(it)
                     place(it)
                 }
@@ -765,6 +750,8 @@ struct EDCThingScreen: View {
         .background(Theme.bg.ignoresSafeArea())
         .sheet(isPresented: $editing) { ThingEditor(itemId: thingId).environmentObject(model) }
         .sheet(isPresented: $steps) { HowToEditScreen(thingId: thingId).environmentObject(model) }
+        .sheet(isPresented: $battery) { EDCBatteryEditScreen(thingId: thingId).environmentObject(model) }
+        .sheet(isPresented: $task) { ParagonTaskScreen(words: ParagonTask.words(thing: it.name, pouch: pouchName)) { said = ParagonTaskScreen.sent } }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("edc-thing-page")
         #if os(macOS)
@@ -930,7 +917,17 @@ struct EDCThingScreen: View {
             if noInventory {
                 Text("AMS Inventory is not on this device.").font(.system(.footnote, weight: .semibold)).foregroundStyle(EDCLook.care).padding(.bottom, 6)
             }
+            door("New task in PARAGON", EDCMark.paragon, EDCLook.charge, "edc-thing-task") { said = ""; task = true }
+            if !said.isEmpty {
+                Text(said).font(.system(.footnote, weight: .semibold)).foregroundStyle(EDCLook.go).padding(.bottom, 6)
+                    .accessibilityIdentifier("edc-task-sent")
+            }
         }
+    }
+
+    private var pouchName: String {
+        let at = model.library.edcsOf(thingId: thingId).belongs
+        return (at.first { $0.id == pouchId } ?? at.first)?.name ?? ""
     }
 
     private func door(_ words: String, _ mark: String, _ tint: Color, _ id: String, _ press: @escaping () -> Void) -> some View {

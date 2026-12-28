@@ -110,32 +110,36 @@ final class PackingReminders: NSObject, UNUserNotificationCenterDelegate {
         }
     }
 
-    // Shown while the app is open too; a tap opens the trip.
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
-                                            willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
-        [.banner, .list, .sound]
+    // Shown while the app is open too; a tap opens the trip. The forms WITH a completion handler, called on the
+    // main thread (0.139): with the async ones iOS is answered from a background thread and the app crashes when
+    // a reminder is tapped (found in AMS Stop Complaining, 26 Dec 2026).
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+                                            withCompletionHandler done: @escaping (UNNotificationPresentationOptions) -> Void) {
+        DispatchQueue.main.async { done([.banner, .list, .sound]) }
     }
 
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
-                                            didReceive response: UNNotificationResponse) async {
-        let info = response.notification.request.content.userInfo
-        // A warranty or care reminder (0.120): the Inventory tab.
-        if let thing = info["inventory"] as? String {
-            await MainActor.run { InventoryReminders.shared.open?(thing) }
-            return
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+                                            withCompletionHandler done: @escaping () -> Void) {
+        let info = response.notification.request.content.userInfo.reduce(into: [String: String]()) { all, pair in
+            if let key = pair.key as? String, let value = pair.value as? String { all[key] = value }
         }
-        guard let id = info["tripId"] as? String else { return }
+        DispatchQueue.main.async {
+            MainActor.assumeIsolated { Self.tapped(info) }
+            done()
+        }
+    }
+
+    private static func tapped(_ info: [String: String]) {
+        // The EDC pouches' evening reminder (0.139): Charge tonight.
+        if info["edc"] != nil { EDCReminder.shared.tapped = true; return }
+        // A warranty or care reminder (0.120): the Inventory tab.
+        if let thing = info["inventory"] { InventoryReminders.shared.open?(thing); return }
+        guard let id = info["tripId"] else { return }
         // A trip message (0.77): Back to packing and Have a good trip open the trip; Welcome
         // home, its review.
-        if let kind = (info["trip"] as? String).flatMap(TripMessage.Kind.init(rawValue:)) {
-            await MainActor.run { TripMessages.shared.open?(id, kind) }
-            return
-        }
+        if let kind = info["trip"].flatMap(TripMessage.Kind.init(rawValue:)) { TripMessages.shared.open?(id, kind); return }
         // A door check (0.69) opens its trip on just what is left; a packing reminder, the trip.
-        if let door = (info["door"] as? String).flatMap(DoorCheck.Kind.init(rawValue:)) {
-            await MainActor.run { DoorChecks.shared.open?(id, door) }
-            return
-        }
-        await MainActor.run { PackingReminders.shared.open?(id) }
+        if let door = info["door"].flatMap(DoorCheck.Kind.init(rawValue:)) { DoorChecks.shared.open?(id, door); return }
+        shared.open?(id)
     }
 }

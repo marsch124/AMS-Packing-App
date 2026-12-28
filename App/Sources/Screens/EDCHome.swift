@@ -16,6 +16,10 @@ enum EDCMark {
     /// Packed: a bag, closed. The bare tick is the round tick's and \u{201C}right\u{201D}.
     static let bag = "M7.5 7.5h9c1.4 0 2.5 1.1 2.5 2.5v10.5H5V10c0-1.4 1.1-2.5 2.5-2.5Z M9.5 7.5V5.2c0-.9.7-1.7 1.7-1.7h1.6c.9 0 1.7.8 1.7 1.7v2.3 M5 13h14 M10 13v2.5h4V13"
     static let wrench = "M14.5 6.5a4 4 0 0 1 5-1.2l-2.7 2.7 1.7 1.7 2.7-2.7a4 4 0 0 1-5.3 5L8.5 19.4a2 2 0 0 1-2.9-2.9l7.4-7.4a4 4 0 0 1 1.5-2.6Z"
+    /// A plug and its cable.
+    static let cable = "M8 3.5v4 M13 3.5v4 M6 7.5h9v3.2a4.5 4.5 0 0 1-9 0Z M10.5 15.2v1.8c0 1.9 1.3 3 3 3s3-1.1 3-3v-1.5c0-1.4 1-2.2 2.2-2.2h1.3"
+    /// PARAGON's cut stone, as on the notebook.
+    static let paragon = "M7.5 5h9l4 5-8.5 10-8.5-10Z M3.5 10h17"
     static let house = "M4 11.5 12 4.5l8 7 M6 10v9.5h12V10"
 }
 
@@ -40,6 +44,9 @@ enum EDCLook {
     static let charge = Color(light: 0x6a48c9, dark: 0xa793ea)
     static let care = Color(light: 0xb4530f, dark: 0xef9a5a)
 
+    /// Something is missing. Red means nothing else here.
+    static let alarm = Color(light: 0xc4282e, dark: 0xff7a7e)
+
     /// Under a white drawing, day and night (0.138): Packed blue, Charge violet, Care orange.
     static let packedFill = Color(hex: 0x1f6fd1), chargeFill = Color(hex: 0x6a48c9), careFill = Color(hex: 0xc2590f)
 
@@ -56,9 +63,15 @@ enum EDCLook {
     private static func day(_ d: Date) -> String {
         let f = DateFormatter(); f.locale = Locale(identifier: "en_GB"); f.dateFormat = "d MMM"; return f.string(from: d)
     }
-    static func checked(_ iso: String) -> String {
+    static func checked(_ iso: String) -> String { let m = moment(iso); return m.isEmpty ? "" : "Checked \(m)" }
+    /// "today 07:42", "24 Dec 07:42".
+    static func moment(_ iso: String) -> String {
         guard let d = date(iso) else { return "" }
-        return isToday(iso) ? "Checked today \(Today.time(of: d))" : "Checked \(day(d)) \(Today.time(of: d))"
+        return "\(isToday(iso) ? "today" : day(d)) \(Today.time(of: d))"
+    }
+    /// "Keys, Umbrella and 2 more".
+    static func names(_ things: [Item]) -> String {
+        things.prefix(3).map(\.name).joined(separator: ", ") + (things.count > 3 ? " and \(things.count - 3) more" : "")
     }
 }
 
@@ -110,6 +123,7 @@ struct EDCFrame: View {
     let open: (String) -> Void
     let edit: () -> Void
     let notebook: () -> Void
+    let charge: () -> Void
     @State private var seen: SyncWatch.Seen? = SyncWatch.last
     /// Set up pressed while iCloud is still bringing things in.
     @State private var asking = false
@@ -121,7 +135,8 @@ struct EDCFrame: View {
             HStack(spacing: 8) {
                 Text("EDC").font(.system(.headline, weight: .bold)).foregroundStyle(tint)
                     .accessibilityIdentifier("home-edc-heading")
-                Spacer(minLength: 8)
+                Spacer(minLength: 4)
+                EDCChargeDoor(press: charge)
                 EDCIconButton(path: EDCMark.printer, label: "Print or scan the notebook", id: "edc-notebook", tint: tint, press: notebook)
                 EDCIconButton(path: EDCMark.pen, label: "Edit EDCs", id: "edc-edit-list", tint: tint, press: edit)
             }

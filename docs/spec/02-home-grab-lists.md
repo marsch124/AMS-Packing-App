@@ -2868,7 +2868,54 @@ are those. His for good: `edc-example-mine`, a new name, his own photo (added in
 (`edc-example-buy`) ticked, or merged with a thing of his. Nothing is deleted by itself; `edc-example-remove` asks, then takes it out of
 every pouch, off To buy and out of the library. While iCloud is still coming in, `edc-setup` asks first. Test: `EDCExamplesTests`.
 
-**Tests.** `EDCTests` (5): the ready rule, the edit merge, photos and how-to, the waiting lists' format, a circled icon read from a
+### 18a. Charging, coming home, two at once (0.139, his picks 1, 2, 3, 6, 7, 9, 10, 11, 12, 15, 17, 18, 19 of 28 Dec 2026)
+
+**New keys.** All optional; 0.138 and AMS Inventory keep them unread.
+| Key | On | Meaning |
+|---|---|---|
+| `edcChargeDays` | a thing | the days it was ticked charged, `2026-12-24`; charged again that day after the tick had gone: `2026-12-24#2`. At most 1000 kept |
+| `edcCable` | a thing | USB-C, Lightning, Micro-USB, Own charger, Spare batteries, or his own words |
+| `edcLasts` | a thing | his note, "3 days" |
+| `edc.lastGo` | the pouch | the moment it last became ready; empty on a pouch of 0.138: its `checkedAt` |
+| `edc.back`, `edc.backAt` | the pouch | coming home: ticked back, and the last tap there (six hours, as `tickedAt`) |
+| `edc.missing` | the pouch | not back; never runs out |
+
+**The day of a charge** (`EDCCharge.swift`). A charge tick writes today once, when no pouch had the thing ticked charged; so one charge ticked in two
+pouches is one entry. When the last of those ticks is taken back by hand, the newest entry goes, if it is today's or yesterday's (a tick before
+midnight). Clearing after six hours, Start a new check and moving to another pouch write nothing. A list, not a date and a count: Undo, a merge of
+look-alikes (the days of both) and both devices on the same day come out right. A copy of a thing starts without days. Resting: last day 90 or more
+days ago; no known day = not resting. Getting old: 300 different days, on the thing's page only; the count starts with 0.139.
+
+**Charge tonight** (`EDCChargeScreen`, `edc-charge-tonight` on Home, `edc-charge-page`). Each battery of the pouches once, with the pouches that ask for it;
+left behind in all of them = not listed. Not charged = no charge tick in any pouch now, so a battery ticked yesterday is there again, with "Charged
+yesterday". `edc-tonight-n` ticks it in every pouch that asks for it (that is a tap there: their six hours start anew) and off wherever it is ticked. One ticked on the page
+keeps its place; those charged before stand last. No battery in any pouch: no button on Home.
+
+**Evening reminder** (`EDCReminder.swift`, iPhone only, off at first; time 20:00, 7 days). The charge ticks are gone by the evening, so the rule goes by the day: an evening gets a
+reminder when a battery's last charge is N or more days before it, or when it was never ticked charged. ⊘ counts if it still stands at that hour. The next 14 evenings are planned at
+once (`edc-charge-<day>`) and again at each change and each time the app comes to the front; without a tick it comes every evening. After 14 evenings
+without opening the app it stops. A charge ticked on the Mac counts once the iPhone's app has received it. Permission is asked only at switching on;
+refused is said beside the switch. Keys on the device: `ams.edc.reminder`, `ams.edc.reminderTime`, `ams.edc.reminderDays`. A tap opens Charge tonight.
+The app's notification delegate now uses the completion-handler forms, answered on the main thread (the async ones crashed other apps at a tap).
+
+**The pouch's page.** The three figures stand above the list and do not scroll. `edc-only-missing` (this device, `ams.edc.onlyMissing`, all pouches) hides what is packed, charged and without care due, and
+what is left behind; line numbers stay. `edc-last-go` when it is not ready now. `edc-more`: Coming home, Check with another pouch (with two or more pouches), New task in PARAGON.
+
+**Coming home** (`EDCComingHome.swift`, `EDCComingHomeScreen`, `edc-back-n`). Asked for: the pouch's things, without those now in another pouch and those left
+behind (⊘) on its last round, which are named. From the first tick everything unticked is `missing`, so nothing has to be finished. The pouch says "Not back: …" (`edc-not-back`, red).
+Six hours later the ticks are gone and `missing` stays: the page then lists only those, and ticking one starts no new check; Check everything again does. Packing a thing, in any pouch, also takes it off.
+
+**Two pouches together** (`EDCTogether.swift`, `EDCTogetherScreen`, `both-…`). Stores nothing of its own. A thing in both is one line: packed or charged when it is in either, left behind only in both. A
+tick goes to the pouch it is in, else to the first one. So each pouch alone may still say that a shared thing is in the other one. The panel and sound come once, here.
+
+**Sound** (`GoSound`, `ams.edc.goSound`, this device): Three rising notes, Two bells, Soft chime, Little fanfare, No sound; `EDCSettingsCard` in Settings, a tap plays it.
+
+**A task for PARAGON** (`ParagonTask.swift`, `ParagonTaskScreen`, `paragon-task-…`). One line in `capture-outbox.jsonl` in PARAGON's group: id, text, target inbox, `asTask` true, createdAt, no `files`. PARAGON (`CaptureItem`,
+`Vault.capture`) files it as `- [ ] words` in the Inbox when it is next in front. Not reachable or not written: said in the window, which stays open.
+
+**Tests.** `EDCChargeTests` (10); screen test `testEDCChargeTonightAndTogether`.
+
+**Tests of 0.136.** `EDCTests` (5): the ready rule, the edit merge, photos and how-to, the waiting lists' format, a circled icon read from a
 blurred, turned scan. Screen test `testEDCPouchGoesToAllSystemsGo` (`-uiTestingEDC`).
 
 ## Open questions / discrepancies

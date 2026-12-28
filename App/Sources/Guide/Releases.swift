@@ -18,6 +18,21 @@ struct Release: Identifiable {
 
 enum Releases {
     static let all: [Release] = [
+        Release(version: "0.139", date: "28 Dec 2026", title: "EDC pouches: charge tonight, coming home, and two at once",
+                new: ["Charge tonight, beside EDC on Home: every battery in your pouches that is not charged, each once, with its pouches. A tick there is a tick in every pouch that holds it. Left-behind things are not listed.",
+                      "Each battery keeps the day you last ticked it charged, for example \u{201C}Charged 24 Dec\u{201D}. The day stays when the tick clears after 6 hours. Untick it straight away, and the day before comes back.",
+                      "Which cable: pick USB-C, Lightning, Micro-USB, Own charger, Spare batteries or Other on the thing\u{2019}s page. It stands beside the battery in Charge tonight. Lasts about is a short note of your own.",
+                      "Resting: a battery not charged for three months says so and has its own heading in Charge tonight. One whose last day is not known is not called resting.",
+                      "A thing\u{2019}s page counts the days you charged it, from now on. From 300 days it says the battery is getting old.",
+                      "Evening reminder on the iPhone: off until you switch it on, in Charge tonight or Settings. You choose the time and the number of days. It names each battery that was not ticked charged for that long, or never was. A tap opens Charge tonight.",
+                      "Only what is missing: a switch on a pouch hides what is packed, charged and in order.",
+                      "Last All Systems Go: its day and time stay on the pouch after the ticks have cleared.",
+                      "More on a pouch \u{25B8} Coming home: everything back? It has its own ticks and does not pack anything. What is not back is named in red on the pouch until you tick it, or pack it again.",
+                      "More \u{25B8} Check with another pouch: two pouches on one page. A thing that belongs to both is there once. All Systems Go comes when both are right.",
+                      "More \u{25B8} New task in PARAGON, and the same on a thing\u{2019}s page: the words are filled in, for example \u{201C}Power bank (EDC Office)\u{201D}. Change them and press Save. It is in PARAGON\u{2019}s Inbox when you next open PARAGON.",
+                      "The sound of All Systems Go: four to choose from, or none, in Settings under EDC pouches. Tap one to hear it."],
+                changed: ["The three figures (packed, charge, care) now stay at the top of a pouch while the list scrolls. Before, they scrolled away."],
+                fixed: ["Tapping any reminder of this app could close the app. The cause was found in another of your apps and is now removed here too."]),
         Release(version: "0.138", date: "28 Dec 2026", title: "EDC pouches: a fresh start after 6 hours, and leave behind",
                 new: ["Leave a thing behind, just this time: \u{2298} at the end of its line in an EDC pouch. It is struck through, says \u{201C}not this time\u{201D} and is no longer counted, so All Systems Go can still come. \u{21BB} takes it back. The green panel says how many you left behind.",
                       "Packed, charge and care each have their own coloured icon: a blue bag, a violet battery and an orange wrench. They keep their colour in the pouch: in the three figures and on the green panel, the battery on Charge and the wrench on a thing whose care is due."],

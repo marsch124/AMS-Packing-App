@@ -50,6 +50,14 @@ public struct EDCPouch: Equatable, Sendable, Identifiable {
     /// When everything was last found right (ISO), "" = the check is not finished.
     public var checkedAt: String
     public var photos: [EDCPhoto: String]
+    /// The last All Systems Go (ISO, 0.139). It stays when the ticks clear.
+    public var lastGo: String = ""
+    /// Coming home (0.139, EDCComingHome.swift): ticked back, his last tap there, and what is not back.
+    var back: Set<String> = []
+    var backAt: String = ""
+    var missing: Set<String> = []
+    /// Left behind on the last round, also once its six hours are over. Read only.
+    var leftLast: Set<String> = []
 
     /// The name without "EDC " in front, for the small button on Home.
     public var short: String {
@@ -119,13 +127,23 @@ extension Library {
         return o
     }
 
+    /// The same for the coming home check's own ticks. What is missing stays.
+    static func backCleared(_ o: [String: JSONValue]) -> [String: JSONValue] {
+        var o = o
+        if o["back"] != nil { o["back"] = .array([]) }
+        return o
+    }
+
     /// A thing's record as it was before a step, for Undo. When the step's tap began a new round, the ticks
     /// before it had run out: they are not brought back, or they would count as fresh beside a newer tick
     /// of the other device. A step without such a tap is taken back as it was.
     static func beforeStep(_ before: StoredRecord?, after: StoredRecord?) -> StoredRecord? {
-        guard var r = before, r.table == .items, case .object(let b)? = r.json[EDC_KEY], case .object(let a)? = after?.json[EDC_KEY],
-              edcLastTap(a) != edcLastTap(b), let tap = edcMoment(edcLastTap(a)), !edcFresh(edcLastTap(b), at: tap) else { return before }
-        r.json[EDC_KEY] = .object(edcCleared(b))
+        guard var r = before, r.table == .items, case .object(let b)? = r.json[EDC_KEY], case .object(let a)? = after?.json[EDC_KEY] else { return before }
+        func began(_ was: String, _ now: String) -> Bool { was != now && edcMoment(now).map { !edcFresh(was, at: $0) } == true }
+        var o = b
+        if began(edcLastTap(b), edcLastTap(a)) { o = edcCleared(o) }
+        if began(b["backAt"]?.stringValue ?? "", a["backAt"]?.stringValue ?? "") { o = backCleared(o) }
+        r.json[EDC_KEY] = .object(o)
         return r
     }
 
@@ -149,9 +167,13 @@ extension Library {
         let ticked = edcLastTap(o), checked = o["checkedAt"]?.stringValue ?? ""
         let fresh = edcFresh(ticked)
         let packed = fresh ? Set(ids("packed")) : []
+        let backAt = o["backAt"]?.stringValue ?? "", lastGo = o["lastGo"]?.stringValue ?? ""
         return EDCPouch(id: it.id, name: it.name, icon: o["icon"]?.stringValue ?? "", colour: o["colour"]?.stringValue ?? "",
                         order: order, contents: ids("contents"), packed: packed, charged: fresh ? Set(ids("charged")) : [],
-                        aside: fresh ? Set(ids("aside")).subtracting(packed) : [], tickedAt: ticked, checkedAt: fresh ? checked : "", photos: photos)
+                        aside: fresh ? Set(ids("aside")).subtracting(packed) : [], tickedAt: ticked, checkedAt: fresh ? checked : "", photos: photos,
+                        // One that was right on 0.138 is known by its `checkedAt`, which lies there still.
+                        lastGo: lastGo.isEmpty ? checked : lastGo, back: edcFresh(backAt) ? Set(ids("back")) : [], backAt: backAt,
+                        missing: Set(ids("missing")), leftLast: Set(ids("aside")).subtracting(ids("packed")))
     }
 
     private static func writeEDC(_ p: EDCPouch, on it: inout Item) {
@@ -168,6 +190,9 @@ extension Library {
             o["aside"] = list(p.contents.filter(p.aside.contains)); o["tickedAt"] = .string(p.tickedAt)
             o["checkedAt"] = .string(p.checkedAt)
         }
+        if edcFresh(p.backAt) { o["back"] = list(p.contents.filter(p.back.contains)); o["backAt"] = .string(p.backAt) }
+        if !p.missing.isEmpty || o["missing"] != nil { o["missing"] = list(p.contents.filter(p.missing.contains)) }
+        if !p.lastGo.isEmpty { o["lastGo"] = .string(p.lastGo) }
         o["photos"] = .object(Dictionary(uniqueKeysWithValues: p.photos.map { ($0.key.rawValue, .string($0.value)) }))
         it.extra[EDC_KEY] = .object(o)
     }
@@ -385,6 +410,7 @@ extension Library {
                 settleEDC(q.id, today: today)
             }
             _ = updateThing(id: thingId) { $0.extra[EDC_NOW_KEY] = .string(id) }
+            foundAgain(thingId)
             change(id) { $0.packed.insert(thingId); $0.aside.remove(thingId); if full { $0.charged.insert(thingId) }; $0.tickedAt = nowISO() }
         } else {
             change(id) { $0.packed.remove(thingId); $0.tickedAt = nowISO() }
@@ -394,9 +420,7 @@ extension Library {
     }
 
     public mutating func setEDCCharged(id: String, thingId: String, _ on: Bool, today: String) {
-        guard edcPouch(id: id)?.contents.contains(thingId) == true else { return }
-        change(id) { if on { $0.charged.insert(thingId) } else { $0.charged.remove(thingId) }; $0.tickedAt = nowISO() }
-        settleEDC(id, today: today)
+        setEDCCharged(ids: [id], thingId: thingId, on, today: today)      // keeps the day too (EDCCharge.swift)
     }
 
     /// \u{2298}: left behind, this time only (0.138, his ask). It is not in the pouch then; its charge stays known.
@@ -442,6 +466,7 @@ extension Library {
         a.aside = a.aside.union(b.aside).subtracting(a.packed)
         a.tickedAt = max(a.tickedAt, b.tickedAt)
         a.photos.merge(b.photos) { mine, _ in mine }
+        a.missing.formUnion(b.missing); a.lastGo = max(a.lastGo, b.lastGo)
         if a.checkedAt.isEmpty || b.checkedAt.isEmpty { a.checkedAt = "" }
         writeEDC(a, on: &kept)
     }
@@ -459,7 +484,7 @@ extension Library {
     mutating func settleEDC(_ id: String, today: String) {
         let ready = edcStatus(id: id, today: today).ready
         change(id) { p in
-            if !ready { p.checkedAt = "" } else if p.checkedAt.isEmpty { p.checkedAt = nowISO() }
+            if !ready { p.checkedAt = "" } else if p.checkedAt.isEmpty { p.checkedAt = nowISO(); p.lastGo = p.checkedAt }
         }
     }
 
