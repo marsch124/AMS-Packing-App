@@ -161,9 +161,13 @@ extension Library {
         func list(_ s: [String]) -> JSONValue { .array(s.map { .string($0) }) }
         o["icon"] = .string(p.icon); o["colour"] = .string(p.colour); o["order"] = .number(p.order)
         o["contents"] = list(p.contents)
-        o["packed"] = list(p.contents.filter(p.packed.contains)); o["charged"] = list(p.contents.filter(p.charged.contains))
-        o["aside"] = list(p.contents.filter(p.aside.contains)); o["tickedAt"] = .string(p.tickedAt)
-        o["checkedAt"] = .string(p.checkedAt)
+        // Run out: left as they lie. A new colour is no clearing, or its Undo would bring the old ticks back
+        // beside a new one of the other device. A tap has set its moment first, so it does write them.
+        if edcFresh(p.tickedAt) {
+            o["packed"] = list(p.contents.filter(p.packed.contains)); o["charged"] = list(p.contents.filter(p.charged.contains))
+            o["aside"] = list(p.contents.filter(p.aside.contains)); o["tickedAt"] = .string(p.tickedAt)
+            o["checkedAt"] = .string(p.checkedAt)
+        }
         o["photos"] = .object(Dictionary(uniqueKeysWithValues: p.photos.map { ($0.key.rawValue, .string($0.value)) }))
         it.extra[EDC_KEY] = .object(o)
     }

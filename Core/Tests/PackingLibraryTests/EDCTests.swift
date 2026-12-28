@@ -119,6 +119,16 @@ final class EDCTests: XCTestCase {
         XCTAssertEqual(back.edcPouch(id: office)?.name, "EDC Office")
         XCTAssertEqual(back.edcStatus(id: office, today: today).packed, 2)
 
+        // A new colour, and one thing ticked there: only that one is packed after Undo.
+        var coloured = lib
+        let rows = [(id: keys, name: "Keys"), (id: bank, name: "Power bank")]
+        XCTAssertEqual(coloured.saveEDC(id: office, name: "EDC Office", icon: "box", colour: "#2f9e63", rows: rows, opened: rows, today: today), "")
+        var one = coloured
+        one.setEDCPacked(id: office, thingId: keys, true, today: today)
+        back = try undone(lib, coloured, on: one)
+        XCTAssertEqual(back.edcPouch(id: office)?.colour, "#c89600")
+        XCTAssertEqual(back.edcPouch(id: office)?.packed, [keys])
+
         // Unticked at 17:00, a tick there at 21:50, undone at 22:10: still one round.
         let full = now
         PackingEnv.freeze(at: "2026-12-27T17:00:00.000Z")
