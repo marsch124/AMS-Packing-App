@@ -179,6 +179,74 @@ final class AMSPackingUITests: XCTestCase {
         bells.tap(); XCTAssertTrue(bells.isSelected); shot("ch-settings")
     }
 
+    /// EDC, 0.140: a heading made in Edit, one example picked, broken and fixed, used up, a dot on the photo,
+    /// a wish bought, weight, best before, care steps, all care and care day.
+    func testEDCThingsAndCare() {
+        let app = launch("-uiTestingEDC")
+        func shot(_ n: String) { let a = XCTAttachment(screenshot: app.screenshot()); a.name = n; a.lifetime = .keepAlways; add(a) }
+        func any(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
+        func tap(_ id: String) {
+            let b = app.buttons[id].firstMatch
+            XCTAssertTrue(b.waitForExistence(timeout: 10), "no \(id)")
+            for _ in 0..<5 where !b.isHittable { app.swipeUp() }
+            b.tap()
+        }
+        func type(_ id: String, _ words: String) {
+            let f = app.textFields[id].firstMatch
+            XCTAssertTrue(f.waitForExistence(timeout: 10), "no \(id)")
+            for _ in 0..<4 where !f.isHittable { app.swipeUp() }
+            f.tap(); f.typeText(words)
+        }
+        func more(_ words: String) { tap("edc-more"); let b = app.buttons[words].firstMatch; XCTAssertTrue(b.waitForExistence(timeout: 5), "no \(words)"); b.tap() }
+        XCTAssertTrue(app.buttons["edc-all-care"].waitForExistence(timeout: 20)); shot("th-home")
+        // A heading, written in Edit and dragged above Keys and Pen.
+        tap("edc-1"); tap("edc-edit"); type("edc-edit-heading-name", "In the front\n")
+        let grip = any("edc-edit-grip-6"), keys = any("edc-edit-grip-4")
+        if !grip.isHittable { app.swipeUp() }
+        grip.press(forDuration: 0.6, thenDragTo: keys, withVelocity: .slow, thenHoldForDuration: 0.4); shot("th-edit")
+        tap("edc-edit-save")
+        XCTAssertTrue(any("edc-head-1").waitForExistence(timeout: 10) || any("edc-head-0").exists, "no heading on the pouch"); sleep(1); shot("th-heading")
+        // One example.
+        tap("edc-add"); XCTAssertTrue(app.buttons["edc-example-pick-0"].waitForExistence(timeout: 10)); shot("th-examples")
+        tap("edc-example-pick-0"); tap("edc-add-done")
+        // Broken, a new one on To buy, fixed; steps and a date.
+        tap("edc-thing-2"); tap("edc-steps-edit")
+        let steps = app.textViews["edc-steps-text"]; XCTAssertTrue(steps.waitForExistence(timeout: 10)); steps.tap(); steps.typeText("Open it\nOne drop on each hinge\nWipe it dry")
+        shot("th-steps"); tap("edc-steps-save"); XCTAssertTrue(any("edc-step-2").waitForExistence(timeout: 10))
+        tap("edc-date-edit"); tap("edc-date-0"); shot("th-date"); tap("edc-date-save"); XCTAssertTrue(any("edc-date-save").waitForNonExistence(timeout: 10)); shot("th-thing")
+        tap("edc-broken"); type("edc-broken-what", "The blade"); shot("th-broken-page"); tap("edc-broken-save")
+        XCTAssertTrue(app.buttons["edc-fixed"].waitForExistence(timeout: 10)); tap("edc-usedup")
+        XCTAssertTrue(any("edc-on-tobuy").waitForExistence(timeout: 5)); shot("th-thing-broken"); tap("edc-thing-done")
+        XCTAssertTrue(app.buttons["edc-move-1"].waitForExistence(timeout: 10)); shot("th-broken-row")
+        tap("edc-thing-2"); tap("edc-fixed"); XCTAssertTrue(app.buttons["edc-broken"].waitForExistence(timeout: 5)); tap("edc-thing-done")
+        // The pouch's own pages.
+        more("Weight"); XCTAssertTrue(any("edc-weight-total").label.contains("305"), any("edc-weight-total").label); shot("th-weight"); tap("edc-weight-done")
+        more("The pouch itself"); type("edc-pouch-brand", "Northbag"); type("edc-pouch-weight", "150"); shot("th-pouch"); tap("edc-pouch-save")
+        more("Not needed for a year?"); XCTAssertTrue(any("edc-year-none").waitForExistence(timeout: 10)); shot("th-year"); tap("edc-year-done")
+        more("Wish list"); tap("edc-wish-add"); type("edc-wish-name", "Tiny stapler"); tap("edc-wish-photo"); shot("th-wish"); tap("edc-wish-save")
+        XCTAssertTrue(app.buttons["edc-wish-bought-0"].waitForExistence(timeout: 10)); shot("th-wishes")
+        tap("edc-wish-bought-0"); XCTAssertTrue(any("edc-wish-said").waitForExistence(timeout: 5)); tap("edc-wishes-done")
+        XCTAssertTrue(app.buttons["edc-thing-7"].waitForExistence(timeout: 10), "the wish is not in the pouch")
+        // Dots on the photo.
+        let photo = app.buttons["edc-photo-open"].firstMatch
+        for _ in 0..<5 where !(photo.exists && photo.isHittable) { app.swipeUp() }
+        photo.tap(); tap("edc-photo-take"); tap("edc-dots-edit"); tap("edc-dots-thing-0"); tap("edc-dots-thing-2")
+        let dot = any("edc-dots-dot-1"); XCTAssertTrue(dot.waitForExistence(timeout: 5))
+        let from = dot.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)), before = dot.frame.midX
+        from.press(forDuration: 0.1, thenDragTo: from.withOffset(CGVector(dx: 60, dy: 40)))
+        XCTAssertGreaterThan(any("edc-dots-dot-1").frame.midX, before + 30, "the dot did not move"); shot("th-dots-edit")
+        tap("edc-dots-save"); XCTAssertTrue(app.buttons["edc-dot-1"].waitForExistence(timeout: 10)); shot("th-dots")
+        tap("edc-dot-1"); XCTAssertTrue(app.buttons["edc-thing-done"].waitForExistence(timeout: 10)); tap("edc-thing-done")
+        tap("edc-photo-straighten"); XCTAssertTrue(app.sliders["edc-straighten-turn"].waitForExistence(timeout: 10))
+        app.sliders["edc-straighten-turn"].adjust(toNormalizedSliderPosition: 0.8); shot("th-straighten"); tap("edc-straighten-save")
+        XCTAssertTrue(app.buttons["edc-dots-keep"].waitForExistence(timeout: 10), "a new photo, and the dots were not asked for"); shot("th-dots-ask")
+        tap("edc-dots-keep"); XCTAssertTrue(app.buttons["edc-dots-keep"].waitForNonExistence(timeout: 5)); tap("edc-photo-done"); tap("edc-done")
+        // All care, and care day.
+        tap("edc-all-care"); XCTAssertTrue(app.buttons["edc-allcare-done-0"].waitForExistence(timeout: 10)); shot("th-care")
+        tap("edc-allcare-done-0"); app.switches["edc-careday"].firstMatch.switches.firstMatch.tap()
+        XCTAssertTrue(any("edc-careday-next").waitForExistence(timeout: 5)); shot("th-careday"); tap("edc-care-close")
+    }
+
     /// A named screen or container. The SAME SwiftUI container is a Group to the Mac,
     /// an Other to the iPhone — and when its content is a scroll view, the iPhone puts
     /// the name on the ScrollView instead (all three found by dumping the tree, not by

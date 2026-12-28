@@ -79,6 +79,7 @@ struct RootView: View {
         // New Thing under the app icon (iPhone) or in the Dock's menu (Mac), 0.105: Home opens it, as a Spotlight result.
         // A tapped "EDC: charge tonight" (0.139): Home opens it.
         .onReceive(EDCReminder.shared.$tapped) { if $0 { section = .home } }
+        .onReceive(EDCCareDay.shared.$tapped) { if $0 { section = .home } }     // "EDC: care day" (0.140)
         .onChange(of: model.newThingToOpen, initial: true) { _, asked in if asked { section = .home } }
         // Packing reminders (his idea 7): a tapped one opens its trip on Home; and
         // whenever the library settles after a change, the waiting ones are put right.

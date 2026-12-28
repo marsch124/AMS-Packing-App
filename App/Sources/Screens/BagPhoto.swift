@@ -172,6 +172,8 @@ struct PhotoTakers: View {
     var choose = "Choose a photo"
     /// The pills' colour: a trip's blue, or (a thing's page, 0.90) Care's orange.
     var tint: Color = AppSection.events.color
+    /// Faint layout lines over the camera (a pouch's photos, 0.140).
+    var guide = false
     let keep: (Data?) -> Void
     @State private var picked: PhotosPickerItem?
     @State private var camera = false
@@ -207,7 +209,7 @@ struct PhotoTakers: View {
         }
         #if os(iOS)
         .fullScreenCover(isPresented: $camera) {
-            CameraView { data in
+            CameraView(guide: guide) { data in
                 camera = false
                 keep(data.flatMap { JPEG.make(from: $0) })
             }
@@ -575,6 +577,7 @@ struct ThingPhotoThumb: View {
 #if os(iOS)
 /// The iPhone's camera, for the packed bag.
 struct CameraView: UIViewControllerRepresentable {
+    var guide = false
     let done: (Data?) -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator(done: done) }
@@ -583,6 +586,7 @@ struct CameraView: UIViewControllerRepresentable {
         let picker = UIImagePickerController()
         picker.sourceType = .camera
         picker.delegate = context.coordinator
+        if guide { picker.cameraOverlayView = CameraGuide() }
         return picker
     }
 

@@ -25,6 +25,7 @@ struct EDCScreen: View {
 
     private enum Window: Identifiable {
         case edit, add, photo(EDCPhoto), thing(String), home, together, task
+        case wishes, weight, pouch, year, broken(String)      // 0.140
         var id: String {
             switch self {
             case .edit: return "edit"
@@ -34,6 +35,11 @@ struct EDCScreen: View {
             case .home: return "home"
             case .together: return "together"
             case .task: return "task"
+            case .wishes: return "wishes"
+            case .weight: return "weight"
+            case .pouch: return "pouch"
+            case .year: return "year"
+            case .broken(let t): return "broken-\(t)"
             }
         }
     }
@@ -83,11 +89,12 @@ struct EDCScreen: View {
                                 .accessibilityIdentifier("edc-last-go")
                         }
                         notBack
+                        quietLines(rows)
                         photos(p, tint)
                         tools(rows, tint)
                         list(rows, tint)
                         if !rows.isEmpty {
-                            Text("\u{2298} leaves a thing behind, just this time. Ticks, charges and \u{2298} clear themselves 6 hours after your last tap.")
+                            Text("\u{2298} leaves a thing behind, just this time. Ticks, charges and \u{2298} clear themselves 6 hours after your last tap. \(EDCScreen.holdWords) a thing that is used up or broken.")
                                 .font(.system(.footnote)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
                                 .accessibilityIdentifier("edc-help")
                         }
@@ -129,6 +136,11 @@ struct EDCScreen: View {
             case .home: EDCComingHomeScreen(pouchId: pouchId).environmentObject(model)
             case .together: EDCTogetherScreen(first: pouchId).environmentObject(model)
             case .task: ParagonTaskScreen(words: p.name) { said = ParagonTaskScreen.sent }
+            case .wishes: EDCWishScreen(pouchId: pouchId).environmentObject(model)
+            case .weight: EDCWeightScreen(pouchId: pouchId).environmentObject(model)
+            case .pouch: EDCPouchCard(pouchId: pouchId).environmentObject(model)
+            case .year: EDCNotNeededScreen(pouchId: pouchId).environmentObject(model)
+            case .broken(let id): EDCBrokenScreen(thingId: id).environmentObject(model)
             }
         }
         .accessibilityElement(children: .contain)
@@ -137,6 +149,12 @@ struct EDCScreen: View {
         .frame(minWidth: 540, idealWidth: 620, minHeight: 640)
         #endif
     }
+
+    #if os(macOS)
+    static let holdWords = "Right-click"
+    #else
+    static let holdWords = "Hold"
+    #endif
 
     /// White words are read on it: the deep colour, never the lighter one of the night.
     static func fill(_ hex: String) -> Color { hex.lowercased() == "#c89600" ? Color(hex: 0x9a7300) : Color(hexString: hex) }
@@ -194,6 +212,26 @@ struct EDCScreen: View {
         }
     }
 
+    /// Said quietly, only when there is something (0.140): a date within a month, and what a year did not need.
+    @ViewBuilder private func quietLines(_ rows: [EDCRow]) -> some View {
+        let soon = rows.filter { $0.broken.isEmpty && !Library.dateSoon($0.item, today: Today.local).isEmpty }.sorted { $0.item.expiry < $1.item.expiry }
+        if !soon.isEmpty {
+            Text("Runs out soon: \(EDCLook.names(soon.map(\.item)))").font(.system(.footnote, weight: .semibold)).foregroundStyle(EDCLook.care)
+                .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("edc-soon")
+        }
+        let year = model.library.edcNotNeeded(id: pouchId, today: Today.local)
+        if !year.isEmpty {
+            Button { window = .year } label: {
+                HStack(spacing: 4) {
+                    Text("Not needed for a year? \(EDCLook.names(year))").font(.system(.footnote)).multilineTextAlignment(.leading)
+                    IconMark(path: EDCMark.chevron, size: 13)
+                }
+                .foregroundStyle(Theme.muted).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).focusEffectDisabled().accessibilityIdentifier("edc-year")
+        }
+    }
+
     @ViewBuilder private func tools(_ rows: [EDCRow], _ tint: Color) -> some View {
         HStack(spacing: 8) {
             if !rows.isEmpty {
@@ -209,6 +247,11 @@ struct EDCScreen: View {
                     Button("Check with another pouch") { window = .together }.accessibilityIdentifier("edc-more-together")
                 }
                 Button("New task in PARAGON") { window = .task }.accessibilityIdentifier("edc-more-task")
+                Divider()
+                Button("Wish list") { window = .wishes }.accessibilityIdentifier("edc-more-wishes")
+                Button("Weight") { window = .weight }.accessibilityIdentifier("edc-more-weight")
+                Button("The pouch itself") { window = .pouch }.accessibilityIdentifier("edc-more-pouch")
+                Button("Not needed for a year?") { window = .year }.accessibilityIdentifier("edc-more-year")
             } label: {
                 HStack(spacing: 3) {
                     Text("More").font(.system(.footnote, weight: .semibold))
@@ -256,12 +299,12 @@ struct EDCScreen: View {
                 Text("Nothing is missing.").font(.system(.callout)).foregroundStyle(Theme.muted)
                     .frame(maxWidth: .infinity, minHeight: Metrics.row).accessibilityIdentifier("edc-nothing-missing")
             }
-            ForEach(shown, id: \.element.id) { n, r in
+            EDCGroupedRows(groups: model.library.edcGroups(id: pouchId), all: rows, onlyMissing: onlyMissing) { n, r in
                 EDCRowView(row: r, n: n, id: "edc", tint: tint, pictures: pictures,
                            tick: { act(r.packed ? "Untick \(r.item.name)" : "Tick \(r.item.name)") { $0.setEDCPacked(id: pouchId, thingId: r.id, !r.packed, today: Today.local) } },
                            charge: { act(r.charged == true ? "Not charged" : "Charged") { $0.setEDCCharged(id: pouchId, thingId: r.id, r.charged != true, today: Today.local) } },
                            aside: { aside(r) }, open: { window = .thing(r.id) })
-                if r.id != shown.last?.element.id { Theme.line.frame(height: 1).padding(.leading, 40) }
+                    .edcRowMenu(r, model: model) { window = .broken(r.id) }
             }
         }
         .padding(.horizontal, 10)
@@ -345,7 +388,8 @@ struct EDCEditScreen: View {
     let pouchId: String
     @EnvironmentObject var model: LibraryModel
     @Environment(\.dismiss) private var dismiss
-    private struct Row: Equatable, Identifiable { let id: String; var name: String }
+    /// Things and, among them, his headings (0.140).
+    private typealias Row = EDCEditLine
     @State private var name = ""
     @State private var icon = ""
     @State private var colour = ""
@@ -406,8 +450,8 @@ struct EDCEditScreen: View {
                         }
                     }
                     Text("Things").font(.system(.headline)).foregroundStyle(tint).padding(.top, 6)
-                    Text(ReorderArrows.shown ? "Tap a name to change it \u{2014} it is the same thing everywhere in the app. Drag \u{2261} or use \u{25B2}\u{25BC} to move, \u{2715} takes it out of this pouch."
-                                             : "Tap a name to change it \u{2014} it is the same thing everywhere in the app. Hold \u{2261} and drag to move, \u{2715} takes it out of this pouch.")
+                    Text(ReorderArrows.shown ? "Tap a name to change it \u{2014} it is the same thing everywhere in the app. Drag \u{2261} or use \u{25B2}\u{25BC} to move, \u{2715} takes it out of this pouch. A thing goes under the heading above it."
+                                             : "Tap a name to change it \u{2014} it is the same thing everywhere in the app. Hold \u{2261} and drag to move, \u{2715} takes it out of this pouch. A thing goes under the heading above it.")
                         .font(.system(.footnote)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
                     ForEach(Array(rows.enumerated()), id: \.element.id) { n, r in
                         HStack(spacing: 2) {
@@ -417,18 +461,19 @@ struct EDCEditScreen: View {
                                             canMove: { can(r.id, $0) }, move: { move(r.id, $0) })
                                     .padding(.leading, -8)
                             }
-                            field("Name", Binding(get: { rows.first { $0.id == r.id }?.name ?? "" },
-                                                  set: { v in if let k = rows.firstIndex(where: { $0.id == r.id }) { rows[k].name = v } }), "edc-edit-thing-\(n)")
+                            field(r.isHead ? "Heading" : "Name", Binding(get: { rows.first { $0.id == r.id }?.name ?? "" },
+                                                  set: { v in if let k = rows.firstIndex(where: { $0.id == r.id }) { rows[k].name = v } }), "edc-edit-thing-\(n)", heading: r.isHead)
                             if ReorderArrows.shown {
                                 EDCEditScreen.arrow("M6 14l6-6 6 6", "Move \(r.name) up", on: can(r.id, -1)) { move(r.id, -1) }
                                 EDCEditScreen.arrow("M6 10l6 6 6-6", "Move \(r.name) down", on: can(r.id, 1)) { move(r.id, 1) }
                             }
-                            EDCEditScreen.arrow("M7 7L17 17M17 7L7 17", "Take \(r.name) out of this pouch", on: true) { rows.removeAll { $0.id == r.id } }
+                            EDCEditScreen.arrow("M7 7L17 17M17 7L7 17", r.isHead ? "Remove the heading \(r.name)" : "Take \(r.name) out of this pouch", on: true) { rows.removeAll { $0.id == r.id } }
                                 .accessibilityIdentifier("edc-edit-remove-\(n)")
                         }
                         .reorderStep(r.id, into: $heights)
                         .reorderLift(carried, key: r.id, tint: tint)
                     }
+                    EDCNewHeading(tint: EDCScreen.fill(colour)) { rows.append(Row(id: PackingEnv.makeId(), name: $0, isHead: true)) }
                     remove.padding(.top, 12)
                 }
                 .padding(.horizontal, 16).padding(.bottom, 24)
@@ -443,12 +488,12 @@ struct EDCEditScreen: View {
         #endif
     }
 
-    private func field(_ prompt: String, _ text: Binding<String>, _ id: String) -> some View {
+    private func field(_ prompt: String, _ text: Binding<String>, _ id: String, heading: Bool = false) -> some View {
         TextField(prompt, text: text).textFieldStyle(.plain)
-            .font(.system(.body)).foregroundStyle(Theme.ink)
+            .font(.system(.body, weight: heading ? .semibold : .regular)).foregroundStyle(heading ? Theme.muted : Theme.ink)
             .padding(.horizontal, 10).frame(minHeight: Metrics.tap)
-            .background(RoundedRectangle(cornerRadius: 8).fill(Theme.card))
-            .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.line, lineWidth: 1))
+            .background(RoundedRectangle(cornerRadius: 8).fill(heading ? .clear : Theme.card))
+            .overlay(RoundedRectangle(cornerRadius: 8).stroke(heading ? .clear : Theme.line, lineWidth: 1))
             .accessibilityIdentifier(id)
     }
 
@@ -490,7 +535,7 @@ struct EDCEditScreen: View {
         guard !loaded, let p = model.library.edcPouch(id: pouchId) else { return }
         name = p.name; icon = p.icon; colour = p.colour; start = [name, icon, colour]
         // Everything on its list, what is given away or put aside too: Save must not drop it unseen.
-        rows = p.contents.compactMap { id in model.library.items.first { $0.id == id }.map { Row(id: id, name: $0.name) } }
+        rows = model.library.edcEditLines(id: pouchId)
         opened = rows; loaded = true
     }
 
@@ -504,8 +549,7 @@ struct EDCEditScreen: View {
         guard changed else { dismiss(); return }
         var said = ""
         let kept = model.change(named: "Edit \(name)") {
-            said = $0.saveEDC(id: pouchId, name: name, icon: icon, colour: colour, rows: rows.map { ($0.id, $0.name) },
-                              opened: opened.map { ($0.id, $0.name) }, today: Today.local)
+            said = $0.saveEDC(id: pouchId, name: name, icon: icon, colour: colour, lines: rows, opened: opened, today: Today.local)
         }
         if said.isEmpty, kept { dismiss() } else { problem = said.isEmpty ? "Not saved. Try again." : said }
     }
@@ -591,7 +635,8 @@ struct EDCAddScreen: View {
                             }
                         }
                     }
-                    if !q.isEmpty, exact, found.isEmpty {
+                    EDCExamplePicks(pouchId: pouchId, query: q, tint: tint) { added.append($0); query = "" } failed: { problem = "Not added. Try again." }
+                    if !q.isEmpty, exact, found.isEmpty, library.edcExampleChoices(id: pouchId, matching: q).isEmpty {
                         Text(already(q)).font(.system(.callout)).foregroundStyle(Theme.muted)
                             .frame(maxWidth: .infinity, minHeight: Metrics.row, alignment: .leading)
                             .accessibilityIdentifier("edc-add-why")
@@ -647,6 +692,11 @@ struct EDCPhotoScreen: View {
     @EnvironmentObject var model: LibraryModel
     @Environment(\.dismiss) private var dismiss
     @State private var problem = ""
+    /// A dot's thing, and Straighten (0.140).
+    @State private var thing: Opened?
+    @State private var straighten: Straight?
+    private struct Opened: Identifiable { let id: String }
+    private struct Straight: Identifiable { let photo: PhotoRecord; var id: String { photo.id } }
 
     var body: some View {
         let p = model.library.edcPouch(id: pouchId)
@@ -667,15 +717,20 @@ struct EDCPhotoScreen: View {
                     .accessibilityIdentifier("edc-photo-done")
             }
             if let photo, let image = PhotoThumbs.image(photo, side: 530) {
-                Image(decorative: image, scale: 1).resizable().scaledToFit()
-                    .clipShape(RoundedRectangle(cornerRadius: 10)).frame(maxWidth: .infinity, maxHeight: .infinity)
+                EDCDottedPhoto(image: image, dots: role == .open ? model.library.edcDots(id: pouchId).dots : [], tint: EDCScreen.fill(p?.colour ?? ""),
+                               name: { id in model.library.items.first { $0.id == id }?.name ?? "" }) { thing = Opened(id: $0) }
+                if role == .open { EDCDotsPart(pouchId: pouchId, tint: tint, fill: EDCScreen.fill(p?.colour ?? "")) { thing = Opened(id: $0) } }
+                Button("Straighten") { straighten = Straight(photo: photo) }.buttonStyle(SmallOutlineButtonStyle(tint: tint)).focusEffectDisabled()
+                    .accessibilityIdentifier("edc-photo-straighten")
             } else { Spacer(minLength: 0) }
-            PhotoTakers(id: "edc-photo-take", testTitle: "Photo of the pouch", tint: tint) { keep($0) }
+            PhotoTakers(id: "edc-photo-take", testTitle: "Photo of the pouch", tint: tint, guide: true) { keep($0) }
                 .needsLine($problem, typed: photo?.id, id: "edc-photo-problem")
             if photo == nil { Spacer(minLength: 0) }
         }
         .padding(16)
         .takesDroppedPhoto(room: true, tint: tint) { keep($0) }
+        .sheet(item: $thing) { EDCThingScreen(thingId: $0.id, pouchId: pouchId).environmentObject(model) }
+        .background { Color.clear.sheet(item: $straighten) { EDCStraighten(photo: $0.photo, tint: tint, fill: EDCScreen.fill(p?.colour ?? "")) { keep($0); return problem.isEmpty } } }
         .background(Theme.bg.ignoresSafeArea())
         #if os(macOS)
         .frame(minWidth: 480, minHeight: 480)
@@ -742,6 +797,7 @@ struct EDCThingScreen: View {
                     howTo(it)
                     if Library.hasBattery(it) { EDCBatteryPart(thing: it) { battery = true } }
                     care(it)
+                    if !Library.isEDCExample(it) { EDCThingState(thing: it) }
                     place(it)
                 }
                 .padding(.horizontal, 16).padding(.bottom, 24)
@@ -872,6 +928,7 @@ struct EDCThingScreen: View {
                 .frame(minHeight: Metrics.row)
                 .accessibilityElement(children: .combine).accessibilityIdentifier("edc-care-\(n)")
             }
+            EDCCareMore(thing: it, tasks: !lines.isEmpty)
         }
     }
 
@@ -891,7 +948,9 @@ struct EDCThingScreen: View {
                     IconMark(path: EDCLook.icon(p.icon), size: 22).foregroundStyle(EDCLook.tint(p.colour))
                     Text(p.name).font(.system(.callout)).foregroundStyle(Theme.ink)
                     Spacer(minLength: 8)
-                    if p.id == at.now {
+                    if !Library.brokenWords(it).isEmpty {
+                        EmptyView()                 // broken: it is asked for nowhere (0.140)
+                    } else if p.id == at.now {
                         Text("now").font(.system(.footnote, weight: .semibold)).foregroundStyle(green)
                     } else {
                         Button("Move here") { model.change(named: "Move \(it.name)") { $0.setEDCPacked(id: p.id, thingId: thingId, true, today: Today.local) } }
