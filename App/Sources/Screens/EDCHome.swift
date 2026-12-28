@@ -13,6 +13,8 @@ enum EDCMark {
     static let chevron = "M9 6l6 6-6 6"
     static let scan = "M4 8.5V4h4.5 M15.5 4H20v4.5 M20 15.5V20h-4.5 M8.5 20H4v-4.5 M4 12h16"
     static let pen = "M15.2 5.3L18.7 8.8L8.6 18.9L4.3 19.7L5.1 15.4Z M13 7.5L16.5 11"
+    /// Packed: a bag, closed. The bare tick is the round tick's and \u{201C}right\u{201D}.
+    static let bag = "M7.5 7.5h9c1.4 0 2.5 1.1 2.5 2.5v10.5H5V10c0-1.4 1.1-2.5 2.5-2.5Z M9.5 7.5V5.2c0-.9.7-1.7 1.7-1.7h1.6c.9 0 1.7.8 1.7 1.7v2.3 M5 13h14 M10 13v2.5h4V13"
     static let wrench = "M14.5 6.5a4 4 0 0 1 5-1.2l-2.7 2.7 1.7 1.7 2.7-2.7a4 4 0 0 1-5.3 5L8.5 19.4a2 2 0 0 1-2.9-2.9l7.4-7.4a4 4 0 0 1 1.5-2.6Z"
     static let house = "M4 11.5 12 4.5l8 7 M6 10v9.5h12V10"
 }
@@ -38,6 +40,9 @@ enum EDCLook {
     static let charge = Color(light: 0x6a48c9, dark: 0xa793ea)
     static let care = Color(light: 0xb4530f, dark: 0xef9a5a)
 
+    /// Under a white drawing, day and night (0.138): Packed blue, Charge violet, Care orange.
+    static let packedFill = Color(hex: 0x1f6fd1), chargeFill = Color(hex: 0x6a48c9), careFill = Color(hex: 0xc2590f)
+
     static func icon(_ key: String) -> String { TemplateIcons.icon(key)?.path ?? TemplateIcons.icon("box")?.path ?? EDCMark.house }
     static func isToday(_ iso: String) -> Bool {
         guard let d = date(iso) else { return false }
@@ -54,6 +59,26 @@ enum EDCLook {
     static func checked(_ iso: String) -> String {
         guard let d = date(iso) else { return "" }
         return isToday(iso) ? "Checked today \(Today.time(of: d))" : "Checked \(day(d)) \(Today.time(of: d))"
+    }
+}
+
+/// Packed, Charge or Care: its white drawing on its own colour, the same everywhere (0.138, his ask). On the
+/// green panel the other way round: the coloured drawing on white.
+struct EDCBadge: View {
+    enum Kind: CaseIterable { case packed, charge, care }
+    let kind: Kind
+    var size: CGFloat = 26
+    var onGreen = false
+    var body: some View {
+        let (path, fill): (String, Color) = switch kind {
+        case .packed: (EDCMark.bag, EDCLook.packedFill)
+        case .charge: (ToChargeCard.battery, EDCLook.chargeFill)
+        case .care: (EDCMark.wrench, EDCLook.careFill)
+        }
+        IconMark(path: path, size: size * 0.74, weight: 2.1).foregroundStyle(onGreen ? fill : .white)
+            .frame(width: size, height: size)
+            .background(RoundedRectangle(cornerRadius: size * 0.26).fill(onGreen ? .white : fill))
+            .accessibilityHidden(true)
     }
 }
 
@@ -164,9 +189,8 @@ struct EDCFrame: View {
     private func tile(_ p: EDCPouch, n: Int) -> some View {
         let s = model.library.edcStatus(id: p.id, today: Today.local)
         let tint = EDCLook.tint(p.colour)
-        let go = s.ready && EDCLook.isToday(p.checkedAt)
-        // Right some days ago is not right now: batteries run down. It says the day instead.
-        let words = s.ready && !go ? (p.checkedAt.isEmpty ? "All in its place" : EDCLook.checked(p.checkedAt)) : s.words
+        // Never an old one: the ticks clear themselves after six hours (0.138).
+        let go = s.ready, words = s.words
         return Button { open(p.id) } label: {
             HStack(spacing: 8) {
                 IconMark(path: EDCLook.icon(p.icon), size: 26).foregroundStyle(tint)

@@ -2812,14 +2812,25 @@ the inventory; a quick check with charging that ends in "All Systems Go"; a prin
 AMS Inventory keeps and does not show.
 | Key | On | Meaning |
 |---|---|---|
-| `edc` | the pouch, itself a thing | icon, colour, order, contents (thing ids), packed, charged, checkedAt, photos (role → photo id) |
+| `edc` | the pouch, itself a thing | icon, colour, order, contents (thing ids), packed, charged, aside (0.138), tickedAt (0.138), checkedAt, photos (role → photo id) |
 | `edcNow` | a thing | the id of the pouch it is in now |
 | `howToUse` | a thing | how to use it, one step per line |
 `kitContents` is never written: an EDC is not a kit. A thing may be on several pouches' lists and is in one at a time.
 
-**Rules.** Ready = the pouch holds at least one thing, all are packed, every battery is charged, no care is due. A tick puts the
+**Six hours (0.138, his ask 28 Dec 2026).** packed, charged and aside count only until 6 hours (`GrabState.resetHours`) after the last
+tap on a tick, a charge or ⊘ in that pouch (`tickedAt`; written by 0.136 or 0.137, which kept none: `checkedAt`); with neither they are gone. Clearing happens on
+reading (`Library.edcFresh`): nothing is written, so no device syncs a clearing over the other's ticks. Undo of the tap that began a new round does not bring the run-out ticks back (`beforeStep`). `edcNow` stays. An open page looks
+every minute.
+
+**Left behind (0.138).** ⊘ (`edc-aside-n`) puts a thing in `aside`: unticked, not in the pouch now, struck through, "not this time",
+without Charge, Move here and care; it leaves every count. ↻, or its round tick, takes it back unticked. All left behind is never ready.
+
+**Icons (0.138).** `EDCBadge`: Packed a white bag on blue, Charge a battery on violet, Care a wrench on orange, in the three figures;
+the battery also on Charge, the wrench on a line whose care is due and on the thing's page; on the green panel coloured on white. Right = a green tick beside the figure; the icon keeps its colour.
+
+**Rules.** Ready = the pouch holds at least one thing not left behind, all of those are packed, every battery is charged, no care is due. A tick puts the
 thing in this pouch, takes it out of the other, and brings its charge along. Care reads the thing's `maintenance` and Inventory's
-`invCare`; Done today writes both. Start a new check clears ticks and charges. Adding is permanent. Removing an EDC takes only the
+`invCare`; Done today writes both. Start a new check clears ticks, charges and ⊘. Adding is permanent. Removing an EDC takes only the
 `edc` key away: the pouch, photos and things stay. Edit merges with what the other device changed meanwhile.
 Ticks are one value per pouch: when both devices change the same pouch before they have synced, iCloud keeps the later one, and
 the app's note says the pouch was also changed there (`Block.pouch`). Merging two pouches as look-alikes joins lists, ticks and

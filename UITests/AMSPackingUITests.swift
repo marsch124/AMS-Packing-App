@@ -103,6 +103,9 @@ final class AMSPackingUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["edc-go"].waitForExistence(timeout: 10), "not All Systems Go")
         sleep(1)
         shot("edc-go")
+        tap("edc-aside-5"); XCTAssertTrue(app.descendants(matching: .any)["edc-go"].exists, "a thing left behind is still asked for"); shot("edc-aside")
+        tap("edc-aside-5"); XCTAssertTrue(app.descendants(matching: .any)["edc-go"].waitForNonExistence(timeout: 5))
+        tap("edc-tick-5"); XCTAssertTrue(app.descendants(matching: .any)["edc-go"].waitForExistence(timeout: 5))
         tap("edc-thing-0"); XCTAssertTrue(app.buttons["edc-howto-edit"].waitForExistence(timeout: 10)); shot("edc-thing"); tap("edc-thing-done")
         tap("edc-add")
         let find = app.textFields["edc-add-search"]

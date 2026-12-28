@@ -15,6 +15,9 @@ struct EDCScreen: View {
     /// Each time it moves anew; and whether it was right when a page opened over this one.
     @State private var run = 0
     @State private var rightBefore = false
+    /// The ticks clear themselves six hours after the last tap, also on an open page (0.138).
+    @State private var minute = Date()
+    @Environment(\.scenePhase) private var scenePhase
 
     private enum Window: Identifiable {
         case edit, add, photo(EDCPhoto), thing(String)
@@ -29,6 +32,7 @@ struct EDCScreen: View {
     }
 
     var body: some View {
+        let _ = (minute, scenePhase)
         let library = model.library
         if let p = library.edcPouch(id: pouchId) {
             page(p, library.edcRows(id: pouchId, today: Today.local))
@@ -62,14 +66,20 @@ struct EDCScreen: View {
                     VStack(alignment: .leading, spacing: 8) {
                         Color.clear.frame(height: 0).id("top")
                         if s.ready {
-                            GoPanel(line: p.checkedAt.isEmpty ? "All in its place" : EDCLook.checked(p.checkedAt), moves: celebrate).id("go-\(run)")
+                            GoPanel(line: (p.checkedAt.isEmpty ? "All in its place" : EDCLook.checked(p.checkedAt))
+                                    + (s.aside > 0 ? " \u{00B7} \(s.aside) left behind" : ""), moves: celebrate).id("go-\(run)")
                                 .transition(.opacity)
                         }
                         photos(p, tint)
                         gauges(s)
                         list(rows, tint)
+                        if !rows.isEmpty {
+                            Text("\u{2298} leaves a thing behind, just this time. Ticks, charges and \u{2298} clear themselves 6 hours after your last tap.")
+                                .font(.system(.footnote)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
+                                .accessibilityIdentifier("edc-help")
+                        }
                         HStack {
-                            if s.packed > 0 || s.charged > 0 {
+                            if s.packed > 0 || s.charged > 0 || s.aside > 0 || rows.contains(where: { $0.charged == true }) {
                                 Button("Start a new check") {
                                     celebrate = false
                                     model.change(named: "Start a new check") { $0.startEDCCheck(id: pouchId) }
@@ -90,6 +100,7 @@ struct EDCScreen: View {
             }
         }
         .background(Theme.bg.ignoresSafeArea())
+        .onReceive(Timer.publish(every: 60, on: .main, in: .common).autoconnect()) { minute = $0 }
         .onChange(of: window?.id) { old, now in if old == nil, now != nil { rightBefore = s.ready } }
         // Made right on a page over this one (its last care done): it moves and sounds on coming back.
         .sheet(item: $window, onDismiss: {
@@ -151,21 +162,25 @@ struct EDCScreen: View {
 
     private func gauges(_ s: EDCStatus) -> some View {
         HStack(spacing: 8) {
-            gauge(EDCMark.tick, "\(s.packed) of \(s.total)", "packed", s.allPacked, AppSection.home.color, "edc-gauge-packed")
-            gauge(ToChargeCard.battery, s.batteries == 0 ? "None" : "\(s.charged) of \(s.batteries)", s.batteries == 0 ? "to charge" : "charged",
-                  s.charged == s.batteries, EDCLook.charge, "edc-gauge-charged")
-            gauge(EDCMark.wrench, s.careDue == 0 ? "OK" : "\(s.careDue) due", "care", s.careDue == 0, EDCLook.care, "edc-gauge-care")
+            gauge(.packed, "\(s.packed) of \(s.total)", "packed", s.allPacked, "edc-gauge-packed")
+            gauge(.charge, s.batteries == 0 ? "None" : "\(s.charged) of \(s.batteries)", s.batteries == 0 ? "to charge" : "charged",
+                  s.charged == s.batteries, "edc-gauge-charged")
+            gauge(.care, s.careDue == 0 ? "OK" : "\(s.careDue) due", "care", s.careDue == 0, "edc-gauge-care")
         }
     }
 
-    private func gauge(_ mark: String, _ figure: String, _ word: String, _ right: Bool, _ colour: Color, _ id: String) -> some View {
-        let tint = right ? EDCLook.go : colour
-        return VStack(spacing: 0) {
-            HStack(spacing: 5) {
-                IconMark(path: mark, size: 18).foregroundStyle(tint)
-                Text(figure).font(.system(.callout, weight: .semibold)).foregroundStyle(Theme.ink).lineLimit(1).minimumScaleFactor(0.8)
+    private func gauge(_ kind: EDCBadge.Kind, _ figure: String, _ word: String, _ right: Bool, _ id: String) -> some View {
+        let tint: Color = [.packed: EDCLook.packedFill, .charge: EDCLook.chargeFill, .care: EDCLook.careFill][kind] ?? EDCLook.packedFill
+        return HStack(spacing: 6) {
+            EDCBadge(kind: kind)
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 3) {
+                    Text(figure).font(.system(.callout, weight: .semibold)).foregroundStyle(Theme.ink).lineLimit(1).minimumScaleFactor(0.8)
+                    // Right: a green tick beside it; the icon keeps its own colour.
+                    if right { IconMark(path: EDCMark.tick, size: 14, weight: 3).foregroundStyle(EDCLook.go) }
+                }
+                Text(word).font(.system(.caption)).foregroundStyle(Theme.muted).lineLimit(1).minimumScaleFactor(0.8)
             }
-            Text(word).font(.system(.caption)).foregroundStyle(Theme.muted)
         }
         .padding(.vertical, 5).frame(maxWidth: .infinity)
         .background(RoundedRectangle(cornerRadius: 10).fill(tint.opacity(0.13)))
@@ -209,42 +224,55 @@ struct EDCScreen: View {
 
     private func row(_ r: EDCRow, _ n: Int, _ tint: Color, _ pictures: Bool) -> some View {
         HStack(spacing: 8) {
-            Button { act(r.packed ? "Untick \(r.item.name)" : "Tick \(r.item.name)") { $0.setEDCPacked(id: pouchId, thingId: r.id, !r.packed, today: Today.local) } } label: {
-                TickCircle(on: r.packed, tint: tint).scaleEffect(1.15)
+            Button {
+                // Left behind: the tap takes it back first, as in a grab list.
+                if r.aside { aside(r) }
+                else { act(r.packed ? "Untick \(r.item.name)" : "Tick \(r.item.name)") { $0.setEDCPacked(id: pouchId, thingId: r.id, !r.packed, today: Today.local) } }
+            } label: {
+                TickCircle(on: r.packed, tint: tint, ring: r.aside ? Theme.line : nil).scaleEffect(1.15)
                     .frame(width: 28).frame(minHeight: Metrics.row + 4).contentShape(Rectangle())
             }
             .buttonStyle(.plain).focusEffectDisabled()
             .accessibilityIdentifier("edc-tick-\(n)")
-            .accessibilityLabel(r.packed ? "\(r.item.name), packed" : "\(r.item.name), not packed")
+            .accessibilityLabel(r.aside ? "\(r.item.name), not this time" : r.packed ? "\(r.item.name), packed" : "\(r.item.name), not packed")
             .accessibilityAddTraits(r.packed ? .isSelected : [])
             if pictures { ThingPhotoThumb(item: r.item, id: "edc-thing-\(n)-photo", big: true) { window = .thing(r.id) } }
             Button { window = .thing(r.id) } label: {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(r.item.name).font(.system(.body, weight: .medium)).foregroundStyle(Theme.ink)
+                    Text(r.item.name).font(.system(.body, weight: .medium)).foregroundStyle(r.aside ? Theme.muted : Theme.ink)
+                        .strikethrough(r.aside, pattern: .solid, color: Theme.muted)
                         .lineLimit(2).multilineTextAlignment(.leading)
+                    if r.aside {
+                        Text("not this time").font(.system(.footnote, weight: .semibold)).foregroundStyle(Theme.muted)
+                    }
                     if Library.isEDCExample(r.item) {
                         Text("Example").font(.system(.footnote)).foregroundStyle(Theme.muted)
                     }
                     if !r.elsewhere.isEmpty {
                         Text("Now in \(r.elsewhere)").font(.system(.footnote, weight: .semibold)).foregroundStyle(AppSection.home.color)
                     }
-                    if !r.careDue.isEmpty {
-                        Text(r.careDue).font(.system(.footnote, weight: .semibold)).foregroundStyle(EDCLook.care)
-                            .multilineTextAlignment(.leading)
+                    if !r.careDue.isEmpty, !r.aside {
+                        HStack(spacing: 4) {
+                            EDCBadge(kind: .care, size: 18)
+                            Text(r.careDue).font(.system(.footnote, weight: .semibold)).foregroundStyle(EDCLook.care)
+                                .multilineTextAlignment(.leading)
+                        }
                     }
                 }
                 .frame(maxWidth: .infinity, minHeight: Metrics.row + 4, alignment: .leading).contentShape(Rectangle())
             }
             .buttonStyle(.plain).focusEffectDisabled()
             .accessibilityIdentifier("edc-thing-\(n)")
-            if !r.elsewhere.isEmpty {
+            if r.aside {
+                EmptyView()
+            } else if !r.elsewhere.isEmpty {
                 Button("Move here") { act("Move \(r.item.name)") { $0.setEDCPacked(id: pouchId, thingId: r.id, true, today: Today.local) } }
                     .buttonStyle(SmallOutlineButtonStyle(tint: tint)).focusEffectDisabled()
                     .accessibilityIdentifier("edc-move-\(n)")
             } else if let charged = r.charged {
                 Button { act(charged ? "Not charged" : "Charged") { $0.setEDCCharged(id: pouchId, thingId: r.id, !charged, today: Today.local) } } label: {
                     HStack(spacing: 4) {
-                        IconMark(path: ToChargeCard.battery, size: 18)
+                        EDCBadge(kind: .charge, size: 20)
                         Text(charged ? "Charged" : "Charge")
                     }
                 }
@@ -252,8 +280,19 @@ struct EDCScreen: View {
                 .accessibilityIdentifier("edc-charge-\(n)")
                 .accessibilityValue(charged ? "Charged" : "Not charged")
             }
+            Button { aside(r) } label: {
+                AsideMark(back: r.aside).onGrid(Metrics.glyph)
+                    .frame(width: Metrics.lineButton - 8).frame(minHeight: Metrics.row + 4).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).focusEffectDisabled()
+            .accessibilityIdentifier("edc-aside-\(n)")
+            .accessibilityLabel(r.aside ? "Take \(r.item.name) along after all" : "Leave \(r.item.name) behind, just this time")
         }
         .padding(.vertical, 2)
+    }
+
+    private func aside(_ r: EDCRow) {
+        act(r.aside ? "Take \(r.item.name) along" : "Leave \(r.item.name) behind") { $0.setEDCAside(id: pouchId, thingId: r.id, !r.aside, today: Today.local) }
     }
 
     /// One tap; when it makes the pouch right, the green panel moves and sounds.
@@ -291,13 +330,13 @@ struct GoPanel: View {
             .frame(width: 40, height: 40)
             VStack(alignment: .leading, spacing: 0) {
                 Text("All Systems Go").font(.system(.title2, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7)
-                Text(line).font(.system(.footnote))
+                Text(line).font(.system(.footnote)).lineLimit(1).minimumScaleFactor(0.75)
             }
             .opacity(words ? 1 : 0).offset(x: words ? 0 : 24)
             Spacer(minLength: 0)
             HStack(spacing: 6) {
-                ForEach(Array([EDCMark.tick, ToChargeCard.battery, EDCMark.wrench].enumerated()), id: \.offset) { n, d in
-                    IconMark(path: d, size: 20).scaleEffect(marks > n ? 1 : 0.2).opacity(marks > n ? 1 : 0).offset(y: marks > n ? 0 : -14)
+                ForEach(Array(EDCBadge.Kind.allCases.enumerated()), id: \.offset) { n, k in
+                    EDCBadge(kind: k, size: 24, onGreen: true).scaleEffect(marks > n ? 1 : 0.2).opacity(marks > n ? 1 : 0).offset(y: marks > n ? 0 : -14)
                 }
             }
         }
@@ -837,7 +876,7 @@ struct EDCThingScreen: View {
             }
             ForEach(Array(lines.enumerated()), id: \.offset) { n, l in
                 HStack(spacing: 8) {
-                    IconMark(path: EDCMark.wrench, size: 20).foregroundStyle(EDCLook.care)
+                    EDCBadge(kind: .care, size: 22)
                     Text(l.what).font(.system(.callout)).foregroundStyle(Theme.ink).fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 8)
                     Text(when(l)).font(.system(.footnote, weight: l.due ? .semibold : .regular)).foregroundStyle(l.due ? EDCLook.care : Theme.muted)

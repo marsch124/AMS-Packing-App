@@ -959,11 +959,12 @@ line border, container id `guide-release-<n>`, n = position, 0 = newest). Each c
   blue), **FIXED** (Care orange), **REMOVED** (muted). The part name is upper-cased, 15 heavy (12 until 0.62), letter-spaced 0.6,
   in its colour; each line is a 6-pt dot in that colour and the text (16 ink, wraps).
 
-**The version history** (142 entries in `Releases.swift` since 0.133; N/C/F/R = number of New/Changed/Fixed/Removed lines — every count checked
+**The version history** (143 entries in `Releases.swift` since 0.133; N/C/F/R = number of New/Changed/Fixed/Removed lines — every count checked
 against `Releases.swift`):
 
 | Version | Date | Title | Lines | Gist |
 |---|---|---|---|---|
+| 0.138 | 28 Dec 2026 | EDC pouches: a fresh start after 6 hours, and leave behind | N2 C4 | Ticks, charges and ⊘ clear 6 h after the last tap; ⊘ leave behind; coloured icons (spec 02 §18) |
 | 0.137 | 27 Dec 2026 | Your four EDC pouches, filled | N8 | Example things with pictures in the four EDC pouches (spec 02 §18) |
 | 0.136.1 | 27 Dec 2026 | The sync dot is back | F3 | The store stays in the app's own folder (`groupContainer: .none`, `StoreHome.bringBack`, spec 01); the EDC iCloud line looks every 30 s |
 | 0.136 | 27 Dec 2026 | EDC pouches, All Systems Go and a folded notebook | N12 C2 | EDC frame on Home, pouch page, thing page, notebook print and scan (spec 02 §18); Edit Grab Lists is the pen icon; `com.apple.security.print` on the Mac |

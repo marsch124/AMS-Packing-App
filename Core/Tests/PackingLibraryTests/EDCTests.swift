@@ -47,6 +47,120 @@ final class EDCTests: XCTestCase {
         XCTAssertNil(lib.kitHolding(thingId: keys), "a pouch must never be a kit: a kit takes a thing's place on trips")
     }
 
+    /// 0.138: left behind this time, and everything gone six hours after the last tap.
+    func testLeftBehindAndSixHours() {
+        var (lib, office, city, keys, bank) = made()
+        func at(_ iso: String) { PackingEnv.freeze(at: iso) }
+        lib.setEDCPacked(id: office, thingId: keys, true, today: today)
+        lib.setEDCPacked(id: office, thingId: bank, true, today: today)
+        lib.setEDCAside(id: office, thingId: bank, true, today: today)
+        var s = lib.edcStatus(id: office, today: today)
+        XCTAssertTrue(s.ready); XCTAssertEqual([s.total, s.batteries, s.aside], [1, 0, 1])
+        XCTAssertEqual(lib.edcsOf(thingId: bank).now, "", "left behind, yet still in the pouch")
+        lib.setEDCAside(id: office, thingId: keys, true, today: today)
+        XCTAssertEqual(lib.edcStatus(id: office, today: today).words, "All left behind")
+        lib.setEDCPacked(id: office, thingId: keys, true, today: today)
+        XCTAssertFalse(lib.edcRows(id: office, today: today)[0].aside)
+        lib.setEDCAside(id: office, thingId: bank, false, today: today)
+        XCTAssertEqual(lib.edcStatus(id: office, today: today).words, "1 of 2 packed")
+
+        at("2026-12-27T13:00:00.000Z")
+        lib.setEDCPacked(id: office, thingId: bank, true, today: today)
+        lib.setEDCCharged(id: office, thingId: bank, true, today: today)
+        at("2026-12-27T18:59:00.000Z")                       // ten hours after the first tap, six after the last
+        XCTAssertTrue(lib.edcStatus(id: office, today: today).ready)
+        at("2026-12-27T19:01:00.000Z")
+        s = lib.edcStatus(id: office, today: today)
+        XCTAssertEqual([s.total, s.packed, s.charged], [2, 0, 0])
+        XCTAssertEqual(lib.edcPouch(id: office)?.checkedAt, "")
+        // The first tick of the next round brings nothing old back, and no old charge moves along.
+        lib.setEDCPacked(id: office, thingId: keys, true, today: today)
+        XCTAssertEqual(lib.edcStatus(id: office, today: today).packed, 1)
+        lib.setEDCPacked(id: city, thingId: bank, true, today: today)
+        XCTAssertEqual(lib.edcRows(id: city, today: today)[1].charged, false)
+    }
+
+    /// The second reviewer's cases for 0.138.
+    func testOldTicksNeverComeBackAsFresh() throws {
+        var (lib, office, _, keys, bank) = made()
+        lib.setEDCPacked(id: office, thingId: keys, true, today: today)
+        lib.setEDCCharged(id: office, thingId: bank, true, today: today)
+        // A later tap of the other device alone is no "also changed there".
+        PackingEnv.freeze(at: "2026-12-27T09:05:00.000Z")
+        var other = lib
+        other.setEDCPacked(id: office, thingId: keys, false, today: today)
+        other.setEDCPacked(id: office, thingId: keys, true, today: today)
+        XCTAssertFalse(Library.blocksChanged(lib, other).contains(.pouch(office)))
+        // Run out; one new tick here, one there, then Undo here: only the other's stays.
+        PackingEnv.freeze(at: "2026-12-27T16:00:00.000Z")
+        let old = lib
+        lib.setEDCPacked(id: office, thingId: keys, true, today: today)
+        let step = try XCTUnwrap(UndoStep.make(id: 1, name: "Tick", from: old.records(), to: lib.records(), in: lib))
+        PackingEnv.freeze(at: "2026-12-27T16:01:00.000Z")
+        lib.setEDCPacked(id: office, thingId: bank, true, today: today)
+        let back = lib.reverting(step, inverseId: 2).library
+        XCTAssertEqual(back.edcRows(id: office, today: today).map(\.packed), [false, true])
+        XCTAssertEqual(back.edcRows(id: office, today: today)[1].charged, false, "a charge that had run out is back")
+    }
+
+    /// Undo of a change that is no tap leaves the other device's new round alone; so does one inside a round.
+    func testUndoLeavesTheOtherDevicesTicks() throws {
+        var (lib, office, _, keys, bank) = made()
+        func undone(_ before: Library, _ after: Library, on now: Library) throws -> Library {
+            now.reverting(try XCTUnwrap(UndoStep.make(id: 1, name: "x", from: before.records(), to: after.records(), in: after)), inverseId: 2).library
+        }
+        for t in [keys, bank] { lib.setEDCPacked(id: office, thingId: t, true, today: today) }
+        PackingEnv.freeze(at: "2026-12-27T16:00:00.000Z")
+        var renamed = lib
+        XCTAssertTrue(renamed.renameThing(id: office, to: "Desk"))
+        var now = renamed
+        for t in [keys, bank] { now.setEDCPacked(id: office, thingId: t, true, today: today) }
+        var back = try undone(lib, renamed, on: now)
+        XCTAssertEqual(back.edcPouch(id: office)?.name, "EDC Office")
+        XCTAssertEqual(back.edcStatus(id: office, today: today).packed, 2)
+
+        // Unticked at 17:00, a tick there at 21:50, undone at 22:10: still one round.
+        let full = now
+        PackingEnv.freeze(at: "2026-12-27T17:00:00.000Z")
+        now.setEDCPacked(id: office, thingId: bank, false, today: today)
+        let unticked = now
+        PackingEnv.freeze(at: "2026-12-27T21:50:00.000Z")
+        now.setEDCCharged(id: office, thingId: bank, true, today: today)
+        PackingEnv.freeze(at: "2026-12-27T22:10:00.000Z")
+        back = try undone(full, unticked, on: now)
+        XCTAssertEqual(back.edcPouch(id: office)?.packed, [keys, bank])
+    }
+
+    /// A new round is no "also changed there"; one finished on 0.137 keeps its other ticks when one goes.
+    func testANewRoundAndAPouchFinishedOn0137() throws {
+        var (lib, office, city, keys, bank) = made()
+        for t in [keys, bank] { lib.setEDCPacked(id: office, thingId: t, true, today: today) }
+        lib.setEDCCharged(id: office, thingId: bank, true, today: today)
+        var old = lib
+        _ = old.updateThing(id: office) { it in
+            guard case .object(var o)? = it.extra[EDC_KEY] else { return }
+            o["tickedAt"] = nil; o["aside"] = nil; it.extra[EDC_KEY] = .object(o)
+        }
+        old.setEDCPacked(id: city, thingId: bank, true, today: today)
+        XCTAssertEqual(old.edcRows(id: office, today: today).map(\.packed), [true, false])
+
+        PackingEnv.freeze(at: "2026-12-27T16:00:00.000Z")
+        guard case .object(let o)? = lib.value(of: .pouch(office)) else { return XCTFail("no pouch") }
+        XCTAssertEqual(o["packed"], .array([])); XCTAssertEqual(o["charged"], .array([]))
+    }
+
+    /// Care done or a thing taken out makes it right, but is no tap: the six hours run on.
+    func testOnlyATapStartsTheSixHoursAgain() {
+        var (lib, office, _, keys, bank) = made()
+        for t in [keys, bank] { lib.setEDCPacked(id: office, thingId: t, true, today: today) }
+        PackingEnv.freeze(at: "2026-12-27T14:55:00.000Z")
+        XCTAssertEqual(lib.saveEDC(id: office, name: "EDC Office", icon: "box", colour: "", rows: [(keys, "Keys")],
+                                   opened: [(keys, "Keys"), (bank, "Power bank")], today: today), "")
+        XCTAssertTrue(lib.edcStatus(id: office, today: today).ready)
+        PackingEnv.freeze(at: "2026-12-27T15:01:00.000Z")
+        XCTAssertEqual(lib.edcStatus(id: office, today: today).packed, 0)
+    }
+
     func testEditKeepsWhatTheOtherDeviceDid() {
         var (lib, office, _, keys, bank) = made()
         let opened = [(id: keys, name: "Keys"), (id: bank, name: "Power bank")]

@@ -18,6 +18,13 @@ struct Release: Identifiable {
 
 enum Releases {
     static let all: [Release] = [
+        Release(version: "0.138", date: "28 Dec 2026", title: "EDC pouches: a fresh start after 6 hours, and leave behind",
+                new: ["Leave a thing behind, just this time: \u{2298} at the end of its line in an EDC pouch. It is struck through, says \u{201C}not this time\u{201D} and is no longer counted, so All Systems Go can still come. \u{21BB} takes it back. The green panel says how many you left behind.",
+                      "Packed, charge and care each have their own coloured icon: a blue bag, a violet battery and an orange wrench. They keep their colour in the pouch: in the three figures and on the green panel, the battery on Charge and the wrench on a thing whose care is due."],
+                changed: ["Packed and charged now clear themselves 6 hours after your last tap in that pouch, as in a grab list. Before, they stayed until you unticked them, so All Systems Go could stand there with an empty battery. The things, photos and care stay.",
+                          "When a figure is right, a green tick stands beside it. Before, the icon itself turned green, so all three looked the same.",
+                          "Start a new check also takes back what you left behind.",
+                          "Update both devices before you tick. Ticks made on a device still on 0.137 may not show here and can be lost. A check you had not finished in 0.137 starts again."]),
         Release(version: "0.137", date: "27 Dec 2026", title: "Your four EDC pouches, filled",
                 new: ["Set up on Home\u{2019}s EDC frame now makes all four pouches filled with example things: Office 8, City 8, Hygiene 8, Travel & Hiking 10. Before, they came empty.",
                       "Every example has a drawn picture and a few words on how to use it; where it makes sense also its battery and its care. Each pouch has its three pictures: open, closed and empty.",

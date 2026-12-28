@@ -71,7 +71,8 @@ extension Library {
                             "out": JSONValue(Library.kitIds(thing.extra[KIT_OUT_KEY]).sorted())])
         case .pouch(let id):
             guard case .object(var o)? = items.first(where: { $0.id == id })?.extra[EDC_KEY] else { return nil }
-            o["checkedAt"] = nil
+            if !Library.edcFresh(Library.edcLastTap(o)) { o = Library.edcCleared(o) }      // run out: nothing to lose
+            o["checkedAt"] = nil; o["tickedAt"] = nil      // moments, not something he chose
             return .object(o)
         case .choices(let kind):
             if kind == "phases" { return .array((phases.isEmpty ? DEFAULT_PHASES : phases).map(\.json)) }

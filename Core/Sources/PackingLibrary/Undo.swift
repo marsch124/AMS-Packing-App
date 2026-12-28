@@ -134,7 +134,7 @@ extension Library {
         var next = current
         var kept: [String] = []
         for id in step.touched {
-            var (value, clash) = Library.revert(current[id], was: step.after[id], back: step.before[id])
+            var (value, clash) = Library.revert(current[id], was: step.after[id], back: Library.beforeStep(step.before[id], after: step.after[id]))
             // A line unticked by an undo keeps no tick moment it did not have (the other device ticked it
             // again meanwhile: the tick goes back, its later moment would stay behind on an unticked line).
             if id.table == .entries, var v = value, v.json["checked"]?.truthy != true,
