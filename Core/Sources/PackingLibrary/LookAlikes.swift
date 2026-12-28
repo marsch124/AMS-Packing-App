@@ -93,6 +93,7 @@ extension Library {
         var kept = items[k]
         Library.fillGaps(&kept, from: old)
         Library.mergeLabelCodes(&kept, from: old)
+        Library.mergeCharge(&kept, from: old)
         Library.mergeEDC(&kept, from: old)
         // Photos: its own first, then the other's, up to two; the rest are let go below.
         // An example's drawing never takes the place of a real photo (0.137).

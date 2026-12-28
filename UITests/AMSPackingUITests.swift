@@ -1,5 +1,4 @@
 import XCTest
-import CoreImage
 
 /// Two tests to begin with, and one more added at a time.
 ///
@@ -126,6 +125,104 @@ final class AMSPackingUITests: XCTestCase {
         tap("notebook-scan")
         XCTAssertTrue(app.descendants(matching: .any)["scan-sent-0-paragon"].waitForExistence(timeout: 30), "the circled page was not sent")
         shot("edc-scan")
+    }
+
+    /// EDC, 0.139: Charge tonight, a battery's cable, only what is missing, a PARAGON task, two pouches
+    /// together to All Systems Go, and coming home.
+    func testEDCChargeTonightAndTogether() {
+        let app = launch("-uiTestingEDC")
+        func shot(_ n: String) { let a = XCTAttachment(screenshot: app.screenshot()); a.name = n; a.lifetime = .keepAlways; add(a) }
+        func any(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
+        func tap(_ id: String) {
+            let b = app.buttons[id].firstMatch
+            XCTAssertTrue(b.waitForExistence(timeout: 10), "no \(id)")
+            for _ in 0..<4 where !b.isHittable { app.swipeUp() }
+            b.tap()
+        }
+        // Charge tonight: the Flashlight is resting, the Power bank charged already.
+        XCTAssertTrue(app.buttons["edc-charge-tonight"].waitForExistence(timeout: 20))
+        shot("ch-home")
+        tap("edc-charge-tonight"); XCTAssertTrue(app.buttons["edc-tonight-1"].waitForExistence(timeout: 10)); shot("ch-tonight")
+        app.switches["edc-reminder"].firstMatch.switches.firstMatch.tap()
+        XCTAssertTrue(any("edc-reminder-next").waitForExistence(timeout: 5)); shot("ch-reminder")
+        tap("edc-tonight-1"); XCTAssertTrue(app.buttons["edc-tonight-1"].isSelected)
+        tap("edc-tonight-thing-0"); XCTAssertTrue(app.buttons["edc-battery-edit"].waitForExistence(timeout: 10)); shot("ch-thing")
+        tap("edc-battery-edit"); tap("edc-cable-6")
+        let own = app.textFields["edc-cable-own"]; XCTAssertTrue(own.waitForExistence(timeout: 5)); own.tap(); own.typeText("The short grey one")
+        shot("ch-cable"); tap("edc-battery-save")
+        XCTAssertTrue(app.buttons["edc-battery-save"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(any("edc-battery-cable").label.contains("grey"), any("edc-battery-cable").label)
+        tap("edc-thing-task"); XCTAssertTrue(app.buttons["paragon-task-save"].waitForExistence(timeout: 10)); sleep(1); shot("ch-task")
+        tap("paragon-task-save"); XCTAssertTrue(any("edc-task-sent").waitForExistence(timeout: 5))
+        tap("edc-thing-done"); tap("edc-charge-done")
+        // City: only what is missing hides the four that are right; the care that is due stays.
+        tap("edc-1"); XCTAssertTrue(app.buttons["edc-thing-0"].waitForExistence(timeout: 10)); shot("ch-pouch")
+        app.switches["edc-only-missing"].firstMatch.switches.firstMatch.tap()
+        XCTAssertTrue(app.buttons["edc-thing-4"].waitForNonExistence(timeout: 5)); XCTAssertTrue(app.buttons["edc-thing-2"].exists); shot("ch-missing")
+        app.switches["edc-only-missing"].firstMatch.switches.firstMatch.tap()
+        // Together with Office: the Power bank is there once, packed in Office.
+        tap("edc-more"); XCTAssertTrue(app.buttons["Check with another pouch"].waitForExistence(timeout: 5)); shot("ch-more")
+        app.buttons["Check with another pouch"].tap(); tap("both-pick-0")
+        XCTAssertTrue(app.buttons["both-thing-6"].waitForExistence(timeout: 10)); XCTAssertFalse(app.buttons["both-thing-7"].exists); shot("ch-together")
+        tap("both-thing-2"); tap("edc-care-done"); tap("edc-thing-done")
+        XCTAssertTrue(any("both-go").waitForExistence(timeout: 10), "both right, yet no All Systems Go"); XCTAssertTrue(any("both-shared-Office").exists); sleep(2); shot("ch-together-go")
+        tap("both-done")
+        // Coming home: one ticked, the others are named on the pouch.
+        tap("edc-more"); app.buttons["Coming home: everything back?"].tap()
+        tap("edc-back-0"); XCTAssertTrue(any("edc-home-missing").waitForExistence(timeout: 5)); shot("ch-back")
+        tap("edc-home-anew"); XCTAssertFalse(app.buttons["edc-back-0"].isSelected); tap("edc-back-0")
+        tap("edc-home-done")
+        XCTAssertTrue(app.buttons["edc-not-back"].waitForExistence(timeout: 5)); shot("ch-notback")
+        tap("edc-done")
+        // The sounds, in Settings.
+        tap("home-settings")
+        let bells = app.buttons["edc-sound-bells"]
+        for _ in 0..<4 where !(bells.exists && bells.isHittable) { app.swipeUp() }
+        bells.tap(); XCTAssertTrue(bells.isSelected); shot("ch-settings")
+    }
+
+    /// The notebook's shelf (0.139): an own icon is made, a notebook printed (no printer in a test), a scanned
+    /// page kept, found by its handwriting, looked at and removed.
+    func testNotebookShelf() {
+        let app = launch("-uiTestingEDC")
+        func shot(_ n: String) { let a = XCTAttachment(screenshot: app.screenshot()); a.name = n; a.lifetime = .keepAlways; add(a) }
+        func tap(_ id: String) {
+            let b = app.buttons[id]
+            XCTAssertTrue(b.waitForExistence(timeout: 10), "no \(id)")
+            for _ in 0..<5 where !b.isHittable { app.swipeUp() }
+            b.tap()
+        }
+        tap("edc-notebook")
+        XCTAssertTrue(app.buttons["notebook-print"].waitForExistence(timeout: 10)); shot("nb-print")
+        tap("notebook-folds"); XCTAssertTrue(app.buttons["folds-done"].waitForExistence(timeout: 10)); shot("nb-folds"); app.swipeUp(); shot("nb-folds-2"); tap("folds-done")
+        app.segmentedControls["notebook-size"].buttons["A6"].tap(); shot("nb-a6"); app.segmentedControls["notebook-size"].buttons["A4"].tap()
+        tap("notebook-pattern-squares"); shot("nb-choices")
+        tap("notebook-pouch"); tap("notebook-pouch-1")
+        tap("notebook-week"); shot("nb-weeks"); tap("notebook-week-0")
+        tap("notebook-icons"); tap("own-add")
+        let name = app.textFields["own-name-0"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5)); tap("own-save")
+        XCTAssertTrue(app.staticTexts["own-problem"].waitForExistence(timeout: 5), "saved an icon without a name")
+        name.tap(); name.typeText("Recipes"); shot("nb-icons"); tap("own-save")
+        XCTAssertTrue(app.buttons["own-save"].waitForNonExistence(timeout: 5))
+        for _ in 0..<4 where !app.buttons["notebook-print"].isHittable { app.swipeDown() }
+        shot("nb-ready"); tap("notebook-print")
+        XCTAssertTrue(app.staticTexts["notebook-said"].waitForExistence(timeout: 5)); shot("nb-printed")
+        tap("notebook-scan")
+        XCTAssertTrue(app.descendants(matching: .any)["scan-shelf-0-kept"].waitForExistence(timeout: 40), "the page is not on the shelf"); shot("nb-scan")
+        // Held until everything circled is on its way.
+        XCTAssertTrue(app.descendants(matching: .any)["scan-busy"].waitForNonExistence(timeout: 20), "still sending")
+        XCTAssertFalse(app.descendants(matching: .any)["scan-missed"].exists, "all 8 pages were read")
+        tap("scan-done"); tap("notebook-shelf")
+        XCTAssertTrue(app.buttons["shelf-page-7"].waitForExistence(timeout: 10), "not all 8 pages are on the shelf"); shot("nb-shelf")
+        let find = app.textFields["shelf-search"]
+        find.tap(); find.typeText("lamp")
+        // Read in the background: the first page is there as soon as its words are.
+        XCTAssertTrue(app.buttons["shelf-page-0"].waitForExistence(timeout: 60), "the handwriting was not found")
+        XCTAssertFalse(app.buttons["shelf-page-1"].exists, "a page without the word was found"); shot("nb-found")
+        tap("shelf-page-0"); XCTAssertTrue(app.buttons["shelf-remove"].waitForExistence(timeout: 10)); sleep(1); shot("nb-page")
+        tap("shelf-remove"); shot("nb-remove"); tap("shelf-remove-yes")
+        XCTAssertTrue(app.staticTexts["shelf-none"].waitForExistence(timeout: 10), "the page is still there")
     }
 
     /// The rarer things of a pouch (0.140): the emergency page, on a trip as one line, the card, the page, and
@@ -10507,6 +10604,8 @@ final class AMSPackingUITests: XCTestCase {
         XCTAssertTrue(disappears(app, "restore-detail", timeout: 5))
         XCTAssertTrue(waitUntil { self.words(things) == "10" }, "cancelling replaced something")
 
+        // The words above it changed: the button can now lie under the tab bar.
+        app.scrollViews["screen-settings"].firstMatch.swipeUp()
         tap(app, id: "backup-restore")
         XCTAssertTrue(appears(app, "restore-detail", timeout: 5))
         tap(app, id: "restore-confirm")

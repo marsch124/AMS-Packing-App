@@ -2868,7 +2868,63 @@ are those. His for good: `edc-example-mine`, a new name, his own photo (added in
 (`edc-example-buy`) ticked, or merged with a thing of his. Nothing is deleted by itself; `edc-example-remove` asks, then takes it out of
 every pouch, off To buy and out of the library. While iCloud is still coming in, `edc-setup` asks first. Test: `EDCExamplesTests`.
 
-**Tests.** `EDCTests` (5): the ready rule, the edit merge, photos and how-to, the waiting lists' format, a circled icon read from a
+### 18a. Charging, coming home, two at once (0.139, his picks 1, 2, 3, 6, 7, 9, 10, 11, 12, 15, 17, 18, 19 of 28 Dec 2026)
+
+**New keys.** All optional; 0.138 and AMS Inventory keep them unread.
+| Key | On | Meaning |
+|---|---|---|
+| `edcChargeDays` | a thing | the days it was ticked charged, `2026-12-24`; charged again that day after the tick had gone: `2026-12-24#2`. At most 1000 kept |
+| `edcChargeTick` | a thing | `{at, day, live, trip}`: the moment and the entry of the tick that wrote the newest day; `trip`: a trip's tick stood already, so that one does not keep the day; taken back only within 6 hours, for later it was a real charge; `live` false once that tick has cleared and the same charge was ticked again |
+| `edcCable` | a thing | USB-C, Lightning, Micro-USB, Own charger, Spare batteries, or his own words |
+| `edcLasts` | a thing | his note, "3 days" |
+| `edc.lastGo` | the pouch | the moment it last became ready; read as the later of this and `checkedAt` (a device with 0.138 writes only that) |
+| `edc.back`, `edc.backAt` | the pouch | coming home: ticked back, and the last tap there (six hours, as `tickedAt`) |
+| `edc.missing` | the pouch | not back; never runs out |
+| `edc.missingWas` | the pouch | what was missing before the check under way began |
+| `edc.left` | the pouch | left behind on the last round: `aside` as it was after his last pack or ⊘ tap. No such key (0.138): `aside` as it lies |
+
+**The day of a charge** (`EDCCharge.swift`). A charge tick writes today once, when no pouch had the thing ticked charged; so one charge ticked in two
+pouches is one entry. Ticked again within 16 hours of the tick
+that wrote the day (22:00, cleared overnight, 07:00) it is the same charge and writes nothing. When the last of the ticks is taken back by hand, the entry goes that this very tick wrote, if
+it is today's or yesterday's (a tick before midnight). A tick in a trip's To charge (`setCharged`, also inside a kit) does the same for any thing with a battery; pouches and trips under way count together. Clearing after six hours, Start a new check and moving to another pouch write nothing. A list, not a date and a count: Undo, a merge of
+look-alikes (the days of both) and both devices on the same day come out right. A copy of a thing starts without days. Resting: last day 90 or more
+days ago; no known day = not resting. Getting old: 300 different days, on the thing's page only; the count starts with 0.139.
+
+**Charge tonight** (`EDCChargeScreen`, `edc-charge-tonight` on Home, `edc-charge-page`). Each battery of the pouches once, with the pouches that ask for it;
+left behind in all of them = not listed. Not charged = no charge tick in any pouch now, so a battery ticked yesterday is there again, with "Charged
+yesterday". `edc-tonight-n` ticks it in every pouch that asks for it (that is a tap there: their six hours start anew) and off wherever it is ticked. One ticked on the page
+keeps its place; those charged before stand last. No battery in any pouch: no button on Home.
+
+**Evening reminder** (`EDCReminder.swift`, iPhone only, off at first; time 19:30, so not the minute of a trip's messages, 7 days). The charge ticks are gone by the evening, so the rule goes by the day: an evening gets a
+reminder when a battery's last charge is N or more days before it, or when it was never ticked charged. ⊘ counts if it still stands at that hour. The next 14 evenings are planned at
+once (`edc-charge-<day>`) and again at each change and each time the app comes to the front; without a tick it comes every evening. What a trip's Charge tonight (spec 07 part 16) names that evening is left out, when this iPhone's trip messages are on. After 14 evenings
+without opening the app it stops; the line under the switch says so. A charge ticked on the Mac counts once the iPhone's app has received it. Permission is asked only at switching on;
+refused is said beside the switch. On but never asked (an iPhone set up from a backup): asked when the switch is next shown, and planned again. Keys on the device: `ams.edc.reminder`, `ams.edc.reminderTime`, `ams.edc.reminderDays`. A tap opens Charge tonight.
+The app's notification delegate now uses the completion-handler forms, answered on the main thread (the async ones crashed other apps at a tap).
+
+**The pouch's page.** The three figures stand above the list and do not scroll. `edc-only-missing` (this device, `ams.edc.onlyMissing`, all pouches) hides what is packed, charged and without care due, and
+what is left behind; line numbers stay. `edc-last-go` when it is not ready now. `edc-more`: Coming home, Check with another pouch (with two or more pouches), New task in PARAGON.
+
+**Coming home** (`EDCComingHome.swift`, `EDCComingHomeScreen`, `edc-back-n`). Asked for: the pouch's things, without those now in another pouch and those left
+behind (⊘) on its last round, which are named. From the first tick everything unticked is `missing`, so nothing has to be finished. The pouch says "Not back: …" (`edc-not-back`, red).
+Six hours later the ticks are gone and `missing` stays: the page then lists only those, and ticking one starts no new check; Check everything again (`edc-home-anew`) does; it is there while a check runs too, for a second homecoming. His only tick taken back
+ends the check and `missing` is as before. Packing a thing, in any pouch, also takes it off; a pack tap in this pouch ends its check.
+
+**Two pouches together** (`EDCTogether.swift`, `EDCTogetherScreen`, `both-…`). Stores nothing of its own. A thing in both is one line: packed or charged when it is in either, left behind only in both. A
+tick goes to the pouch it is in, else to the first one. So each pouch alone may still say that a shared thing is in the other one; under the panel
+(`both-shared-…`) stands which. Becoming right together writes `lastGo` on both. The panel and sound come once, here.
+
+**Sound** (`GoSound`, `ams.edc.goSound`, this device): Three rising notes, Two bells, Soft chime, Little fanfare, No sound; `EDCSettingsCard` in Settings, a tap plays it.
+
+**A task for PARAGON** (`ParagonTask.swift`, `ParagonTaskScreen`, `paragon-task-…`). One line in `capture-outbox.jsonl` in PARAGON's group: id, text, target inbox, `asTask` true, createdAt, no `files`. PARAGON (`CaptureItem`,
+`Vault.capture`) files it as `- [ ] words` in the Inbox when it is next in front. Not reachable or not written: said in the window, which stays open. A second press of Save writes no second line. Its colour is pink
+(`EDCLook.paragon`); violet is charging. The notebook's own PARAGON icon is still violet.
+
+**Two devices at once.** `Block.battery` (SavesThatCross): charge days, cable and lasts about lost to the other device's save are told, as a pouch's are. `edcChargeTick` is not.
+
+**Tests.** `EDCChargeTests` (15); screen test `testEDCChargeTonightAndTogether`.
+
+**Tests of 0.136.** `EDCTests` (5): the ready rule, the edit merge, photos and how-to, the waiting lists' format, a circled icon read from a
 blurred, turned scan. Screen test `testEDCPouchGoesToAllSystemsGo` (`-uiTestingEDC`).
 
 ## Open questions / discrepancies
@@ -3035,3 +3091,61 @@ keep their tag and say why they were left.
     keeps only the Save iCloud got last (section 7, step 3; spec 01 §5 "saves that cross"). An ORIGINAL list
     edited on both devices before either had stored it is merged since 0.97. Closing the rest needs a model
     change — spec 01 Open questions 32 says what would close it; his to decide.
+
+### 18b. The notebook: shelf, sizes, own icons, numbers (0.139, his picks 57 to 65 of 28 Dec 2026)
+
+**Files.** `Notebook.swift` (drawing, reading, handwriting), `NotebookRegister.swift` (numbers, own icons, the code, the week),
+`NotebookShelf.swift` (the pages kept), `NotebookScan.swift` (what a scan did not give, a page's name), `NotebookScreen.swift`, `NotebookShelfScreen.swift`, `NotebookIconsScreen.swift`, `NotebookFolds.swift`.
+
+**The paper.** One design, a part of 210 × 298 points (A4 / 8), made smaller for A5 (× 0.707) and A6 (× 0.5); words shrink less
+(× 1.15 and 1.3 of that). The same 8 parts, so a page is 74 × 105 mm on A4, 52 × 74 on A5, 37 × 52 on A6. A5 and A6 are printed on
+A4 (two on it upright, four on it lying, thick lines to cut along, each notebook its own number) or on paper of their own size.
+The iPhone asks the printer for the paper nearest to that. To write on: dots or squares every 5 mm on every size, or lines every 6 mm (5 on A6).
+Part 1 may be a week (Monday first, ISO week number, the weeks from this one to eight ahead; kept as "so many weeks ahead", so
+"This week" is always this week). Part 8 may be a pouch's list: its things as on its page, one or two columns; more than fit end in "and N more", and the page says so before printing.
+
+**The code.** 20 signs, the most a 21 × 21 square code holds: `AMSN`, page 1–8, one sign for size, pattern, week and list, the notebook's id
+(4 signs), its number (3, base 36), its start day (3, days since 1 Jan 2026, base 36), the ids of his own icons (2 + 2, `--` = none).
+The foot is where it was; his own icons stand in a row 42 points above it. A sheet printed until 0.138 carries `AMSPACKING-P<page>` and
+reads as before: no number, no own icons. Versions before 0.139 cannot read the new sheets.
+
+**Numbers.** One above the highest known here, from the printed ones (synced) and the pages on this device's shelf. Taken only when
+the printer says it printed; a print cancelled leaves no gap. The hidden id, not the number, tells notebooks apart: two
+devices printing before they have synced may both print a 7, their pages never mix, and the shelf then adds where each was printed.
+Kept in the library's notes (`meta`): `notebook:<id>` {number, start, size, pattern, device, icons}, one note a notebook, and
+`notebookIcons` [{id, name, icon}]. Both are in the backup (`prefs.notebooks`); a restore keeps the numbers an older file does not have.
+They do not count as "something in the library" for the first-run doors.
+
+**Copies.** Always one: two copies would be two notebooks with one number and one id. The iPhone's print window has no copies choice. On the
+Mac the print window comes up by itself, without copies and without Apple's small preview (the page shows the paper); after it the copies are set
+to one and the paper to the notebook's own, whatever a preset or another printer says, and only then it prints.
+
+**Reading a scan.** Picture by picture, without a limit; each picture is opened only when it is its turn, and its pages are written to the shelf before
+the next. "Reading 3 of 12…" meanwhile; Done, the swipe, Print, Shelf, How to fold and Edit wait. After 10 seconds "Stop reading" appears: it does not wait for a picture that hangs, opens the result with what was read and says how many pictures were not. The iPhone does not lock itself meanwhile. Then the result page says what is missing: how many
+pictures had no page that could be read, pictures that could not be opened (on the Mac by name), the pages of a whole sheet that are not in the scan, and, for A5 and A6, that a picture has room for more notebooks than were found (4 parts or more beyond the 8 of each).
+A whole sheet = three or more pages of one notebook in one picture, or, from the iPhone's scanner, a picture with room for six parts. A page found in
+another picture of the same scan is not missing. Sheets without a number are counted picture by picture.
+"Keeping and sending…" stands on the result page until every circled page is through; Done and the swipe wait. After 10 seconds "Close anyway" appears, and Mail opens
+without waiting for the others. A page is called "Notebook 12 page 3, 28 Dec 2026 18.20", as a file and in PARAGON; without a number "Notebook page 3, …".
+
+**Own icons.** Two at most, a name of 14 letters, a drawing from the template icons. Circled, the page is shelved in a folder of that
+name, also with the switch off. The folder is known by the icon's id: renamed, the folder's name follows; removed, its pages and
+folder stay. A printed sheet keeps its icons.
+
+**The shelf.** One folder on the device, `Application Support/AMS Packing/Notebook pages`: `<id>.jpg` (2000 pixels the long way, quality
+0.75, about 0.2 to 0.6 MB) and `<id>.json` (page, time, notebook, folders, words; unknown keys stay). Not in the synced store, on purpose: every
+change there reads all pictures again, AMS Inventory and Worth a look offer a picture that belongs to no thing for removal, and one refused
+record stops the whole sync. So it is on one device only, not in Packing's backup file, and gone when the app is removed from the iPhone
+(on the Mac the files stay); the app says so on the shelf. The picture is written first, then its note; a picture whose note is missing or damaged is still shown, under
+"Its number could not be read". A damaged note is put aside (`<id>.damaged-….json`) before a new one is written; one that cannot be opened now is left alone. A folder that cannot be
+read says so and never looks empty. Remove asks, then deletes the file: there is no undo. Scanning a page again keeps both. The big view holds only the page shown and the ones beside it in memory.
+
+**Handwriting.** Apple's text recognition on the device (`VNRecognizeTextRequest`, accurate, en-US and sv-SE, those the device
+has). The printed words of the page are covered first, all but the names on a pouch's list. Read one page after another after a scan; a page not read yet is tried again when the shelf opens. The search
+wants every word typed, ignores capitals and accents, and looks in the words, the folders (the name now and the name then) and "notebook 12".
+With nothing found it says how many pages are not read yet, and how many could not be read.
+
+**Limits.** Four A6 notebooks on an uncut A4 are too small to scan at once: cut them apart first. One scan of two uncut A5 works.
+A page of an A6 is 37 × 52 mm; its icons are 3 mm.
+
+**Tests.** `NotebookTests` (12); screen test `testNotebookShelf` (`-uiTestingEDC`; there Print takes the number without a printer).

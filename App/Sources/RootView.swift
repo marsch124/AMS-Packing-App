@@ -79,6 +79,8 @@ struct RootView: View {
         }
         .onDisappear { RootPages.closed(windowKey) }       // a window closed with its page up
         // New Thing under the app icon (iPhone) or in the Dock's menu (Mac), 0.105: Home opens it, as a Spotlight result.
+        // A tapped "EDC: charge tonight" (0.139): Home opens it.
+        .onReceive(EDCReminder.shared.$tapped) { if $0 { section = .home } }
         .onChange(of: model.newThingToOpen, initial: true) { _, asked in if asked { section = .home } }
         // Packing reminders (his idea 7): a tapped one opens its trip on Home; and
         // whenever the library settles after a change, the waiting ones are put right.
@@ -136,6 +138,7 @@ struct RootView: View {
         .onReceive(model.$library.debounce(for: .seconds(2), scheduler: RunLoop.main)) { library in
             Task { await PackingReminders.shared.reschedule(library) }
             Task { await InventoryReminders.shared.reschedule(library) }
+            EDCReminder.shared.reschedule(library)
             Task { await DoorChecks.shared.reschedule(library) }
             Task { await TripMessages.shared.reschedule(library) }
             // The grab lists Shortcuts offers by name follow his — and so do the four under
@@ -153,6 +156,7 @@ struct RootView: View {
             // change of the library.
             if phase == .active { Task { await PackingReminders.shared.reschedule(model.library) } }
             if phase == .active { Task { await InventoryReminders.shared.reschedule(model.library) } }
+            if phase == .active { EDCReminder.shared.reschedule(model.library) }
             if phase == .active { Task { await DoorChecks.shared.reschedule(model.library) } }
             if phase == .active { Task { await TripMessages.shared.reschedule(model.library) } }
             // The day alone moves a trip under way on — and so where a thing is, in Spotlight.

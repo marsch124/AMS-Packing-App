@@ -60,6 +60,9 @@ extension Library {
         // His activity areas, once he changed them (0.89) — ours too; the templates in one of
         // his own carry it in their `extra`, inside their own rows.
         if let areas = meta[Library.areasKey], areas.arrayValue?.isEmpty == false { prefs[Library.areasKey] = areas }
+        // His printed notebooks and own icons (0.139). The scanned pages are files on the device, not in here.
+        let books = meta.filter { Library.isNotebookNote($0.key) }
+        if !books.isEmpty { prefs[Library.backupNotebooksKey] = .object(books) }
         let places = orderedNamesFromRows(shared, "places")
         if !places.isEmpty { prefs["storageLocations"] = JSONValue(places) }
         let presets = presetsFromRows(shared)

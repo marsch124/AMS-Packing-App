@@ -30,6 +30,8 @@ public enum Block: Hashable, Comparable, Sendable {
     case kit(String)
     /// An EDC pouch: its list, ticks, charges and look (the pouch's id, 0.136).
     case pouch(String)
+    /// A battery: the days it was charged, its cable and how long it lasts (the thing's id, 0.139).
+    case battery(String)
     /// One of his lists in Your choices, by its kind: places, owners, people, conditions, phases.
     case choices(String)
     /// His kinds of thing.
@@ -46,6 +48,7 @@ public enum Block: Hashable, Comparable, Sendable {
         case .kinds: return "5|"
         case .emergency: return "8|"
         case .pouch(let id): return "6|" + id
+        case .battery(let id): return "7|" + id
         }
     }
     public static func < (a: Block, b: Block) -> Bool { a.sortKey < b.sortKey }
@@ -75,7 +78,13 @@ extension Library {
         case .pouch(let id):
             guard case .object(var o)? = items.first(where: { $0.id == id })?.extra[EDC_KEY] else { return nil }
             if !Library.edcFresh(Library.edcLastTap(o)) { o = Library.edcCleared(o) }      // run out: nothing to lose
-            o["checkedAt"] = nil; o["tickedAt"] = nil      // moments, not something he chose
+            if !Library.edcFresh(o["backAt"]?.stringValue ?? "") { o = Library.backCleared(o) }
+            for k in ["checkedAt", "tickedAt", "backAt", "lastGo", "left", "missingWas"] { o[k] = nil }      // moments, and what follows from the rest
+            return .object(o)
+        case .battery(let id):
+            guard let thing = items.first(where: { $0.id == id }) else { return nil }
+            var o: [String: JSONValue] = [:]
+            for k in Library.batteryKeys { o[k] = thing.extra[k] }
             return .object(o)
         case .choices(let kind):
             if kind == "phases" { return .array((phases.isEmpty ? DEFAULT_PHASES : phases).map(\.json)) }
@@ -86,6 +95,8 @@ extension Library {
             return emergencyValue
         }
     }
+
+    static let batteryKeys = [EDC_CHARGE_DAYS_KEY, EDC_CABLE_KEY, EDC_LASTS_KEY]
 
     /// A kind's rows as Your choices shows them: the factory list where none is stored, in order.
     static func shownRows(_ rows: [SharedRow], _ kind: String) -> [SharedRow] {
@@ -109,6 +120,7 @@ extension Library {
             for x in a.items { before[x.id] = x }
             for x in b.items where before[x.id] != x {
                 if before[x.id]?.extra[EDC_KEY] != x.extra[EDC_KEY] { check(.pouch(x.id)) }
+                if let was = before[x.id], Library.batteryKeys.contains(where: { was.extra[$0] != x.extra[$0] }) { check(.battery(x.id)) }
                 if let was = before[x.id], was.extra[KIT_CONTENTS_KEY] == x.extra[KIT_CONTENTS_KEY],
                    was.extra[KIT_OUT_KEY] == x.extra[KIT_OUT_KEY] { continue }
                 check(.kit(x.id))
@@ -186,6 +198,9 @@ extension Library {
         case .pouch(let id):
             guard let mine = page.items.first(where: { $0.id == id })?.extra[EDC_KEY], items.contains(where: { $0.id == id }) else { return }
             _ = updateThing(id: id) { $0.extra[EDC_KEY] = mine }
+        case .battery(let id):
+            guard let mine = page.items.first(where: { $0.id == id }), items.contains(where: { $0.id == id }) else { return }
+            _ = updateThing(id: id) { it in for k in Library.batteryKeys { it.extra[k] = mine.extra[k] } }
         case .choices(let kind):
             if kind == "phases" { phases = page.phases; return }
             shared.removeAll { $0.kind == kind }
@@ -212,6 +227,8 @@ extension Library {
             return "What the \(items.first { $0.id == id }?.name ?? "kit") holds"
         case .pouch(let id):
             return "The \(items.first { $0.id == id }?.name ?? "EDC") pouch"
+        case .battery(let id):
+            return "The battery of the \(items.first { $0.id == id }?.name ?? "thing")"
         case .choices(let kind):
             switch kind {
             case "places": return "Your storage places"

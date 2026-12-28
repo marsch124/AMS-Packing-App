@@ -24,6 +24,7 @@ struct EDCCardsItems: View {
     let open: (EDCCardsPage) -> Void
     var body: some View {
         ForEach(EDCCardsPage.allCases) { p in
+            if p == .emergency { Divider() }
             Button(p.title) { open(p) }.accessibilityIdentifier("edc-more-\(p.rawValue)")
         }
     }
@@ -44,28 +45,6 @@ extension View {
             }
             .environmentObject(model)
         }
-    }
-}
-
-/// The door on the pouch's page: More, with its own sheet.
-struct EDCCardsDoor: View {
-    let pouchId: String
-    let tint: Color
-    @EnvironmentObject var model: LibraryModel
-    @State private var page: EDCCardsPage?
-    var body: some View {
-        Menu { EDCCardsItems { page = $0 } } label: {
-            HStack(spacing: 3) {
-                Text("More").font(.system(.footnote, weight: .semibold))
-                IconMark(path: "M6 9l6 6 6-6", size: 13, weight: 2.4)
-            }
-            .foregroundStyle(tint).padding(.horizontal, 10).padding(.vertical, 4)
-            .background(Capsule().fill(tint.opacity(0.10))).overlay(Capsule().stroke(tint.opacity(0.6), lineWidth: 1))
-            .frame(minHeight: Metrics.compact).contentShape(Rectangle())
-        }
-        .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().focusEffectDisabled()
-        .accessibilityIdentifier("edc-more")
-        .edcCards($page, pouchId: pouchId, model: model)
     }
 }
 

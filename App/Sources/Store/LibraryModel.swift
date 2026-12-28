@@ -757,6 +757,8 @@ extension LibraryModel {
             return LibraryModel(store: MemoryStore(SampleLibrary.battery(byPlane: byPlane, toDo: toDo).records()), usesICloud: false, sky: sky)
         }
         if args.contains("-uiTestingEDC") {
+            // This device's EDC choices of an earlier run (0.139).
+            for k in [EDCReminder.onKey, EDCReminder.timeKey, EDCReminder.daysKey, GoSound.key, "ams.edc.onlyMissing"] { UserDefaults.standard.removeObject(forKey: k) }
             return LibraryModel(store: MemoryStore(SampleLibrary.edc().records()), usesICloud: false, sky: sky)
         }
         if args.contains("-uiTestingKits") {

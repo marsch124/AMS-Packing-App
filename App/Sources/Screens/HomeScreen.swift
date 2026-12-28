@@ -46,6 +46,9 @@ struct HomeScreen: View {
     /// EDC (0.136): a pouch's page, the list of them, the paper notebook.
     @State private var pouch: Opened?
     @State private var showingEDCs = false
+    /// Charge tonight (0.139), by its button or a tapped evening reminder.
+    @State private var showingCharge = false
+    @ObservedObject private var evening = EDCReminder.shared
     @State private var showingNotebook = false
     /// "Which grab list?" — the Action button's menu, asked for through the model.
     @State private var menuShown = false
@@ -130,7 +133,8 @@ struct HomeScreen: View {
                 .homeCard(id: "home-grab-frame")
 
                 // EDC pouches (0.136).
-                EDCFrame(open: { pouch = Opened(id: $0) }, edit: { showingEDCs = true }, notebook: { showingNotebook = true })
+                EDCFrame(open: { pouch = Opened(id: $0) }, edit: { showingEDCs = true }, notebook: { showingNotebook = true },
+                         charge: { showingCharge = true })
 
                 library
 
@@ -202,7 +206,13 @@ struct HomeScreen: View {
         .sheet(isPresented: $showingGrabLists) { GrabCollectionScreen().environmentObject(model) }
         .sheet(item: $pouch) { EDCScreen(pouchId: $0.id).environmentObject(model) }
         .sheet(isPresented: $showingEDCs) { EDCListScreen().environmentObject(model) }
-        .sheet(isPresented: $showingNotebook) { NotebookScreen() }
+        .sheet(isPresented: $showingNotebook) { NotebookScreen().environmentObject(model) }
+        .sheet(isPresented: $showingCharge) { EDCChargeScreen().environmentObject(model) }
+        .onChange(of: evening.tapped, initial: true) { _, tapped in
+            guard tapped else { return }
+            evening.tapped = false
+            if !showingCharge { whenFree { showingCharge = true } }
+        }
         // The Action button's "Choose a grab list" (field test 2.3): the menu of them all.
         .sheet(isPresented: $menuShown) { GrabMenuScreen().environmentObject(model) }
         .onChange(of: model.grabMenuOpen, initial: true) { _, open in
@@ -396,10 +406,10 @@ struct HomeScreen: View {
         if EmergencyHold.typing { EmergencyHold.run { whenFree(open) }; return }          // 0.140
         // A page the window opened over its tab with ⌘N or Quick open (0.105, `RootPages`) makes way too.
         let busy = searching || showingGrabLists || opened != nil || grab != nil || menuShown || placeShown != nil
-            || thingShown != nil || bagShown != nil || creating || pouch != nil || showingEDCs || showingNotebook || RootPages.anyOpen
+            || thingShown != nil || bagShown != nil || creating || pouch != nil || showingEDCs || showingNotebook || showingCharge || RootPages.anyOpen
         guard busy else { open(); return }
         searching = false; showingGrabLists = false; opened = nil; grab = nil; menuShown = false; placeShown = nil
-        thingShown = nil; bagShown = nil; creating = false; pouch = nil; showingEDCs = false; showingNotebook = false
+        thingShown = nil; bagShown = nil; creating = false; pouch = nil; showingEDCs = false; showingNotebook = false; showingCharge = false
         RootPages.closeAll()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { open() }
     }

@@ -178,6 +178,8 @@ public enum Importer {
         if let areas = prefs?[Library.areasKey]?.arrayValue, !areas.isEmpty {
             lib.setActivityAreas(areas.map { ActivityArea(id: $0["id"]?.stringValue ?? "", name: $0["name"]?.stringValue ?? "") })
         }
+        // His printed notebooks and own icons (0.139).
+        for (key, value) in prefs?[Library.backupNotebooksKey]?.objectValue ?? [:] where Library.isNotebookNote(key) { lib.meta[key] = value }
         if let grab = prefs?["grab"]?.objectValue {
             let items = grab["items"]?.objectValue ?? [:]
             let looks = grab["meta"]?.objectValue ?? [:]

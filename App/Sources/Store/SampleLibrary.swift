@@ -702,6 +702,9 @@ enum SampleLibrary {
         let bank = thing("Power bank"), light = thing("Flashlight"), tool = thing("Multi-tool")
         for id in [bank, light] { _ = lib.updateThing(id: id) { Library.setBattery(&$0, true) } }
         _ = lib.updateThing(id: light) { Library.setHowTo(&$0, text: "Press once: on. Press again: off.\nHold while on: brighter, dimmer.\nPress twice: full power.") }
+        // 0.139: the Flashlight was charged a hundred days ago, so it is resting; the Power bank has its cable.
+        _ = lib.updateThing(id: light) { $0.extra[EDC_CHARGE_DAYS_KEY] = .array([.string(addDays(day, -130)), .string(addDays(day, -100))]); Library.setCable(&$0, "Micro-USB") }
+        _ = lib.updateThing(id: bank) { Library.setCable(&$0, "USB-C"); Library.setLasts(&$0, "3 days") }
         _ = lib.updateThing(id: tool) { $0.maintenance = Maintenance(notes: "Oil the hinges", intervalDays: 90, lastDone: addDays(day, -97)) }
         for n in ["Flashlight", "Power bank", "Multi-tool", "USB-C cable", "Keys", "Pen"] { lib.addToEDC(id: p[1].id, thingId: thing(n), today: day) }
         for n in ["Power bank", "Notebook"] { lib.addToEDC(id: p[0].id, thingId: thing(n), today: day); lib.setEDCPacked(id: p[0].id, thingId: thing(n), true, today: day) }
