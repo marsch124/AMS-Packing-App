@@ -33,7 +33,7 @@ public struct ScanReport: Equatable, Sendable {
             sheets[key]!.pages.insert(f.page); here[key, default: []].insert(f.page)
         }
         // A5 or A6, uncut: a whole notebook can go unread beside one that was.
-        if found.contains(where: { $0.ref.map { $0.size != .a4 } == true }), room >= 12 * Double(here.count) { roomy = true }
+        if found.contains(where: { $0.ref.map { $0.size != .a4 } == true }), room >= 8 * Double(here.count) + 4 { roomy = true }
         // One page, or two side by side in the open booklet, is no whole sheet; three are.
         for (key, pages) in here where pages.count > 2 || room >= 6 { sheets[key]!.whole = true }
     }

@@ -3122,7 +3122,7 @@ to one and the paper to the notebook's own, whatever a preset or another printer
 
 **Reading a scan.** Picture by picture, without a limit; each picture is opened only when it is its turn, and its pages are written to the shelf before
 the next. "Reading 3 of 12…" meanwhile; Done, the swipe, Print, Shelf, How to fold and Edit wait. After 10 seconds "Stop reading" appears: it does not wait for a picture that hangs, opens the result with what was read and says how many pictures were not. The iPhone does not lock itself meanwhile. Then the result page says what is missing: how many
-pictures had no page that could be read, pictures that could not be opened (on the Mac by name), the pages of a whole sheet that are not in the scan, and, for A5 and A6, that a picture has room for more notebooks than were found (12 parts or more for each).
+pictures had no page that could be read, pictures that could not be opened (on the Mac by name), the pages of a whole sheet that are not in the scan, and, for A5 and A6, that a picture has room for more notebooks than were found (4 parts or more beyond the 8 of each).
 A whole sheet = three or more pages of one notebook in one picture, or, from the iPhone's scanner, a picture with room for six parts. A page found in
 another picture of the same scan is not missing. Sheets without a number are counted picture by picture.
 "Keeping and sending…" stands on the result page until every circled page is through; Done and the swipe wait. After 10 seconds "Close anyway" appears, and Mail opens

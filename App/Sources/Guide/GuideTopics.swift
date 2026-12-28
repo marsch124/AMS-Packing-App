@@ -284,7 +284,7 @@ extension HowItWorksScreen {
             L("Three books on a board, brown: the notebook shelf; also what your own icons do."),
             L("A sheet with a folded corner, violet: how to fold the notebook."),
             L("In the folding pictures: dashed line = a fold, thick line = the cut, violet = what your hands do."),
-            L("Green tick with \u{201C}Kept\u{201D}: the page is on the shelf. Green tick with \u{201C}Sent\u{201D}: it is in the other app."),
+            L("Green tick with \u{201C}Kept\u{201D}: the page is on the shelf. Green tick with \u{201C}Sent\u{201D}: handed to the other app; PARAGON and Seedboard show it when you next open them."),
             L("Numbered circle on a picture in this guide: the line with the same number explains it."),
             L("Part colours: Home blue, Trips green, Templates violet, Care orange, To do red, Settings grey. (Inventory has its own app, AMS Inventory, in indigo.)"),
             L("The main button is always full colour; a button that is only a symbol has a word beside it, except \u{FF0B}, the pen, the printer and the gear."),

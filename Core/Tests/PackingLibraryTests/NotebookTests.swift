@@ -163,6 +163,8 @@ final class NotebookTests: XCTestCase {
         let small = NotebookRef(id: "K7QY", number: 13, start: today, size: .a5, pattern: .dots, icons: [])
         var two = ScanReport(); two.add((1...8).map { (small, $0) }, room: 16); two.notRead(3)
         XCTAssertEqual(two.words, ["3 pictures were not read.", "There may be another notebook in the picture that could not be read. Cut them apart and scan again."])
+        var four = ScanReport(); four.add((0..<24).map { (NotebookRef(id: "K7Q\($0 / 8)", number: $0 / 8 + 1, start: today, size: .a6, pattern: .dots, icons: []), $0 % 8 + 1) }, room: 32)
+        XCTAssertTrue(four.roomy, "three of four A6 read")
         var cut = ScanReport(); cut.add((1...8).map { (small, $0) }, room: 8); XCTAssertEqual(cut.words, [])
     }
 
