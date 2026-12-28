@@ -3212,7 +3212,7 @@ A page of an A6 is 37 × 52 mm; its icons are 3 mm.
 - A label's code is `AMSPACKING://T/<code>`, the link things already have; no new link was needed. The code is saved on the pouch before anything is printed.
 
 #### The emergency page
-- Its door on Home is the last line of the EDC frame, under the pouches at the right; Charge tonight keeps the frame's first line. In a pouch's More the lines stand in three groups: check, take or print, emergency.
+- Its door on Home is the last line of the EDC frame, under the pouches at the right; Charge tonight keeps the frame's first line. It is also the last line of a pouch's More.
 - Kept in `meta`, one record for each part, so it is in his private iCloud database and on both devices: `emergency.contact.<id>` {name, phone, order}, `emergency.medical` (his words), `emergency.aid` (the id of a thing or pouch).
 - A backup carries them in `prefs.emergency`. Restoring one without them keeps the page that is on the device. Older versions keep these records but do not show them, and a backup made by an older version leaves them out.
 - Save writes only what he changed since the page opened. Two devices changing two contacts keep both. When both changed the free words, every line of both stays; also when both wrote them before iCloud brought the other's (`mergeEDCTwins`: the newer one's lines first, the same on both devices).
