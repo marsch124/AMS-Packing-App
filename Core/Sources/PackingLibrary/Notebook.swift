@@ -68,8 +68,12 @@ public struct NotebookSheet: @unchecked Sendable {
     public var list: (title: String, names: [String])?
     /// Seven small days, on part 1.
     public var week: NotebookWeek?
-    public init(fold: NotebookFold, ref: NotebookRef? = nil, icons: [Icon] = [], list: (title: String, names: [String])? = nil, week: NotebookWeek? = nil) {
+    /// What else a part is printed as. A week on part 1 and a list on part 8 come before it.
+    public var parts: [Int: NotebookTemplate] = [:]
+    public init(fold: NotebookFold, ref: NotebookRef? = nil, icons: [Icon] = [], list: (title: String, names: [String])? = nil, week: NotebookWeek? = nil,
+                parts: [Int: NotebookTemplate] = [:]) {
         self.fold = fold; self.ref = ref; self.list = list; self.week = week
+        self.parts = parts.filter { !($0.key == 1 && week != nil) && !($0.key == 8 && list != nil) }
         self.ref?.week = week != nil; self.ref?.list = list != nil
         // Only what its code says is on it.
         self.icons = (ref?.icons ?? []).compactMap { id in icons.first { $0.id == id } }
@@ -190,12 +194,13 @@ public enum Notebook {
     private static func drawPart(_ page: Int, _ s: NotebookSheet, _ ctx: CGContext) {
         let w = part.width, right = w - margin, f = words(s.size)
         // One line at the top: the number, the heading, the date. A list or a week has its name there.
-        let named = page == 8 ? s.list?.title : page == 1 ? s.week.map { "Week \($0.number)" } : nil
+        let template = s.parts[page]
+        let named = template?.title ?? (page == 8 ? s.list?.title : page == 1 ? s.week.map { "Week \($0.number)" } : nil)
         ctx.setStrokeColor(gray: 0.68, alpha: 1); ctx.setLineWidth(0.6)
         text("\(page)", x: margin, y: 37, size: 11 * f, align: 0, ctx)
         let start = margin + 12 * f, dateLine = right - 39, dateWord = dateLine - 15 * f
         if let named {
-            text(named, x: start, y: 37, size: 8 * f, align: 0, fit: (page == 1 ? right : dateWord - 4) - start, ctx)
+            text(named, x: start, y: 37, size: 8 * f, align: 0, fit: (page == 1 && template == nil ? right : dateWord - 4) - start, ctx)
         } else {
             text("Heading", x: start, y: 37, size: 6 * f, align: 0, ctx)
             stroke(ctx, start + 25 * f, 38, dateWord - 4, 38)
@@ -206,13 +211,53 @@ public enum Notebook {
         }
         if let r = s.ref { text("Notebook \(r.number) \u{00B7} \(day(r.start))", x: margin, y: 48, size: 5 * f, align: 0, ctx) }
         let end = bottom(s)
-        if page == 1, let week = s.week { drawWeek(week, to: end, f, ctx) }
+        if let template { drawArt(TemplateArt(template, in: templateArea(to: end), f: f, seed: seed(s.ref, page)), ctx) }
+        else if page == 1, let week = s.week { drawWeek(week, to: end, f, ctx) }
         else {
             var from = top
             if page == 8, let list = s.list { from = drawList(list.names, to: end, f, ctx) }
             drawPattern(s.ref?.pattern ?? .dots, from: from, to: end, step: 14.17 / scale(s.size), ctx)
         }
         drawFoot(page, s, f, ctx)
+    }
+
+    static func templateArea(to end: CGFloat) -> CGRect { CGRect(x: margin, y: top - 2, width: part.width - 2 * margin, height: end - top + 2) }
+    private static func seed(_ ref: NotebookRef?, _ page: Int) -> Int { (ref?.number ?? 1) * 8 + page }
+
+    private static func drawArt(_ art: TemplateArt, bold: Bool = false, _ ctx: CGContext) {
+        for op in art.ops {
+            ctx.setStrokeColor(gray: bold ? 0.45 : 0.74, alpha: 1); ctx.setLineWidth(bold ? 0.9 : 0.5)
+            switch op {
+            case .line(let a, let b, let strong):
+                if strong { ctx.setStrokeColor(gray: bold ? 0.3 : 0.55, alpha: 1); ctx.setLineWidth(bold ? 1.2 : 0.7) }
+                stroke(ctx, a.x, a.y, b.x, b.y)
+            case .box(let r): ctx.stroke(r)
+            case .ring(let r): ctx.strokeEllipse(in: r)
+            case .dot(let p):
+                let r: CGFloat = bold ? 1.2 : 0.7
+                ctx.setFillColor(gray: bold ? 0.4 : 0.55, alpha: 1); ctx.fillEllipse(in: CGRect(x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r))
+            case .word(let s, let x, let y, let size, let align, let fit): text(s, x: x, y: y, size: size, align: align, fit: fit, ink: bold ? 0.3 : 0.55, ctx)
+            }
+        }
+    }
+
+    /// A template's measures for a small picture of it.
+    public static let pictureSize = templateArea(to: part.height - 74).insetBy(dx: -6, dy: -6).size
+    /// A template (nil = free to write on) as a small picture, y up, in the measures of `pictureSize`. Darker than on paper, or nothing could be seen.
+    public static func drawPicture(_ t: NotebookTemplate?, pattern: NotebookPattern, in ctx: CGContext) {
+        let area = templateArea(to: part.height - 74)
+        ctx.saveGState()
+        ctx.translateBy(x: 6 - area.minX, y: pictureSize.height + area.minY - 6); ctx.scaleBy(x: 1, y: -1)
+        if let t { drawArt(TemplateArt(t, in: area, f: 1), bold: true, ctx) } else { drawPattern(pattern, from: area.minY, to: area.maxY, step: 14.17, ctx) }
+        ctx.restoreGState()
+    }
+
+    /// One part of a sheet alone, upright, y up, in the measures of `part`.
+    public static func drawPage(_ page: Int, _ s: NotebookSheet, in ctx: CGContext) {
+        ctx.saveGState()
+        ctx.translateBy(x: 0, y: part.height); ctx.scaleBy(x: 1, y: -1)
+        drawPart(page, s, ctx)
+        ctx.restoreGState()
     }
 
     /// Dots and squares every 5 mm on every size of paper, lines every 6 mm (5 on A6).
@@ -316,7 +361,7 @@ public enum Notebook {
                 let small = max(size * 0.7, size * fit / wide)
                 var short = s
                 while short.count > 1, measure(short == s ? s : short + "\u{2026}", small) > fit * 1.001 { short.removeLast() }
-                return text(short == s ? s : short + "\u{2026}", x: x, y: y, size: small, align: align, ctx)
+                return text(short == s ? s : short + "\u{2026}", x: x, y: y, size: small, align: align, font: name, ink: ink, ctx)
             }
         }
         let font = CTFontCreateWithName(name as CFString, size, nil)
@@ -331,7 +376,7 @@ public enum Notebook {
         ctx.restoreGState()
     }
 
-    private static func measure(_ s: String, _ size: CGFloat) -> CGFloat {
+    static func measure(_ s: String, _ size: CGFloat) -> CGFloat {
         let attrs = [kCTFontAttributeName: CTFontCreateWithName("Helvetica" as CFString, size, nil)] as CFDictionary
         guard let a = CFAttributedStringCreate(nil, s as CFString, attrs) else { return 0 }
         return CGFloat(CTLineGetTypographicBounds(CTLineCreateWithAttributedString(a), nil, nil, nil))
@@ -520,8 +565,8 @@ extension Notebook {
     }
 
     /// What is written on a page (`page`: the part alone, upright), read on this device only. nil = it could
-    /// not be read now; "" = nothing found. `number`: which part it is. Slow: off the main thread.
-    public static func handwriting(_ page: CGImage, number: Int, ref: NotebookRef?) -> String? {
+    /// not be read now; "" = nothing found. `number`: which part it is, `template`: what it was printed as. Slow: off the main thread.
+    public static func handwriting(_ page: CGImage, number: Int, ref: NotebookRef?, template: NotebookTemplate? = nil) -> String? {
         let f = words(ref?.size ?? .a4)
         // The printed words are covered first, or "Heading" and "Mail" would be found on every page.
         let w = page.width, h = page.height, k = CGFloat(w) / part.width
@@ -532,11 +577,18 @@ extension Notebook {
         ctx.setFillColor(gray: 0.96, alpha: 1)
         let foot = ref?.icons.isEmpty == false ? ownY - 14 : footY - 20
         ctx.fill(CGRect(x: 0, y: foot, width: part.width, height: part.height - foot))
-        let named = (number == 1 && ref?.week == true) || (number == 8 && ref?.list == true)       // a printed name in place of the heading
+        let named = (number == 1 && ref?.week == true) || (number == 8 && ref?.list == true) || template != nil       // a printed name in place of the heading
         ctx.fill(CGRect(x: margin - 1, y: 37 - 8.5 * f, width: named ? part.width - 2 * margin - 40 - 17 * f : 37 * f, height: 10.5 * f))
         if number == 1, ref?.week == true {
             let end = ref?.icons.isEmpty == false ? ownY - 23 : part.height - 74, h = (end - top + 4) / 7
             for n in 0..<7 { ctx.fill(CGRect(x: margin - 1, y: top - 3.5 + CGFloat(n) * h, width: 35 * f, height: 8.5 * f)) }
+        }
+        if let template {
+            let end = ref?.icons.isEmpty == false ? ownY - 23 : part.height - 74
+            for case .word(let s, let x, let y, let size, let align, let fit) in TemplateArt(template, in: templateArea(to: end), f: f, seed: seed(ref, number)).ops {
+                let wide = min(measure(s, size), fit)
+                ctx.fill(CGRect(x: x - wide * align - 0.5, y: y - size * 0.8, width: wide + 1, height: size * 1.05))
+            }
         }
         ctx.fill(CGRect(x: part.width - margin - 40 - 15 * f, y: 37 - 5 * f, width: 15 * f, height: 7 * f))
         if ref != nil { ctx.fill(CGRect(x: margin - 1, y: 48 - 4.2 * f, width: 72 * f, height: 5.6 * f)) }

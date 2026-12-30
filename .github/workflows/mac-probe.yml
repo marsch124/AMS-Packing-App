@@ -1,0 +1,34 @@
+name: Mac probe
+on:
+  push:
+    branches: ['probe/notebook141']
+jobs:
+  mac:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen && xcodegen generate
+      - name: The templates on the Mac
+        run: |
+          set -o pipefail
+          xcodebuild test -project AMSPacking.xcodeproj -scheme AMSPacking -destination "platform=macOS" \
+            -derivedDataPath build -resultBundlePath R.xcresult -collect-test-diagnostics never \
+            -only-testing:AMSPackingUITests/AMSPackingUITests/testProbeTemplatesMac \
+            CODE_SIGN_IDENTITY="-" CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM="" PROVISIONING_PROFILE_SPECIFIER="" | grep -E "error:|Test Case|\*\*"
+      - name: Start check - runs, has a window, calm
+        if: always()
+        run: |
+          APP=$(find build/Build/Products/Debug -maxdepth 1 -name "AMS*.app" ! -name "*Runner*" | head -1); EXE="$APP/Contents/MacOS/$(defaults read "$PWD/$APP/Contents/Info" CFBundleExecutable)"
+          open -n "$APP" --args -ApplePersistenceIgnoreState YES -uiTesting; sleep 25
+          PID=$(pgrep -f "$EXE" | head -1); [ -n "$PID" ] || { echo "START CHECK FAILED: not running"; exit 1; }
+          echo 'import CoreGraphics
+          let l = CGWindowListCopyWindowInfo([.optionAll], kCGNullWindowID) as? [[String: Any]] ?? []
+          print(l.filter { ($0[kCGWindowOwnerPID as String] as? Int) == Int(CommandLine.arguments[1])! && ($0[kCGWindowLayer as String] as? Int) == 0 && (($0[kCGWindowBounds as String] as? [String: Any])?["Width"] as? Double ?? 0) > 200 }.count)' > w.swift
+          N=$(swift w.swift $PID); for i in 1 2 3; do ps -o %cpu= -p $PID; sleep 2; done | tee cpu; A=$(awk '{s+=$1} END {print int(s/NR)}' cpu)
+          echo "windows $N, processor $A %"; [ "$N" -ge 1 ] && [ "$A" -lt 20 ] && echo "START CHECK PASSED"
+      - if: always()
+        run: xcrun xcresulttool export attachments --path R.xcresult --output-path shots
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: shots, path: shots }

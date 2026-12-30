@@ -220,3 +220,80 @@ final class NotebookTests: XCTestCase {
         CGImageDestinationAddImage(d, i, nil); CGImageDestinationFinalize(d)
     }
 }
+
+/// The templates of 0.141.
+final class NotebookTemplateTests: XCTestCase {
+    /// On every paper, with and without own icons: inside the part, and no two printed words on each other.
+    func testEveryTemplateFitsItsPart() {
+        XCTAssertEqual(NotebookTemplate.allCases.count, 50)
+        XCTAssertEqual(NotebookTemplate.Group.allCases.flatMap(\.templates).count, 50)
+        XCTAssertEqual(Set(NotebookTemplate.allCases.map(\.title)).count, 50)
+        for t in NotebookTemplate.allCases { for f in [1, 1.15, 1.3] as [CGFloat] { for end in [Notebook.part.height - 74, Notebook.ownY - 23] {
+            let area = Notebook.templateArea(to: end), room = area.insetBy(dx: -0.6, dy: -0.6), ops = TemplateArt(t, in: area, f: f).ops, says = "\(t) × \(f) to \(Int(end))"
+            XCTAssertGreaterThan(ops.count, 5, says)
+            var words: [(String, CGRect)] = []
+            for op in ops {
+                switch op {
+                case .line(let a, let b, _): XCTAssertTrue(room.contains(a) && room.contains(b), "\(says) line \(a) \(b)")
+                case .box(let r), .ring(let r): XCTAssertTrue(room.contains(r), "\(says) box \(r)")
+                case .dot(let p): XCTAssertTrue(room.contains(p), "\(says) dot \(p)")
+                case .word(let s, let x, let y, let size, let align, let fit):
+                    let own = Notebook.measure(s, size)
+                    XCTAssertGreaterThanOrEqual(fit, own * 0.7 - 0.01, "\(says) \u{201C}\(s)\u{201D} is cut: \(own) in \(fit)")
+                    let k = min(1, fit / max(own, 0.1)), r = CGRect(x: x - own * k * align, y: y - size * k * 0.72, width: own * k, height: size * k * 0.72)
+                    XCTAssertTrue(room.contains(r), "\(says) \u{201C}\(s)\u{201D} \(r)")
+                    for (o, q) in words where q.insetBy(dx: 0.2, dy: 0.2).intersects(r) { XCTFail("\(says) \u{201C}\(s)\u{201D} on \u{201C}\(o)\u{201D}") }
+                    words.append((s, r))
+                }
+            }
+        } } }
+    }
+
+    func testASudokuHasOneAnswerAndIsAlwaysTheSame() {
+        for seed in [9, 16, 97, 8_000] {
+            let p = Sudoku.puzzle(seed)
+            XCTAssertEqual(Sudoku.answers(p, 2), 1); XCTAssertEqual(p, Sudoku.puzzle(seed)); XCTAssertLessThan(p.filter { $0 > 0 }.count, 40)
+        }
+        XCTAssertNotEqual(Sudoku.puzzle(9), Sudoku.puzzle(17))
+    }
+
+    /// Kept with the notebook, through a backup too; a name from a newer version is left out, a week and a list come first.
+    func testThePartsAreKeptWithTheNotebook() throws {
+        let parts: [Int: NotebookTemplate] = [1: .month, 3: .recipe, 8: .sudoku]
+        XCTAssertEqual(NotebookTemplate.parts(NotebookTemplate.kept(parts)), parts)
+        XCTAssertEqual(NotebookTemplate.parts("month,fromTheFuture,recipe"), [1: .month, 3: .recipe]); XCTAssertEqual(NotebookTemplate.parts(""), [:])
+        var lib = Library()
+        lib.keepPrinted(lib.nextNotebooks(1, today: "2026-12-30", size: .a4, pattern: .dots), device: "Mac", parts: parts)
+        XCTAssertEqual(lib.printedNotebooks().first?.parts, parts)
+        XCTAssertEqual(try Importer.read(lib.backupData()).library.printedNotebooks().first?.parts, parts)
+        let s = NotebookSheet(fold: .plain, list: ("City", ["Pen"]), week: NotebookWeek(today: "2026-12-30", ahead: 0), parts: parts)
+        XCTAssertEqual(s.parts, [3: .recipe])
+    }
+
+    /// All 50 on paper: every page still found by its code, nothing taken for a pen's circle, no printed word taken for handwriting.
+    func testASheetOfTemplatesIsReadBack() throws {
+        let all = NotebookTemplate.allCases
+        for (n, from) in stride(from: 0, to: all.count, by: 8).enumerated() {
+            let parts = Dictionary(uniqueKeysWithValues: (0..<8).map { ($0 + 1, all[(from + $0) % all.count]) })
+            let ref = NotebookRef(id: "T00\(n)", number: n + 1, start: "2026-12-30", size: .a4, pattern: .dots, icons: [])
+            let k: CGFloat = 3.6, W = Int(Notebook.sheet.width * k), H = Int(Notebook.sheet.height * k)
+            let ctx = try XCTUnwrap(CGContext(data: nil, width: W, height: H, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
+            ctx.setFillColor(gray: 1, alpha: 1); ctx.fill(CGRect(x: 0, y: 0, width: W, height: H)); ctx.scaleBy(x: k, y: k)
+            Notebook.draw([NotebookSheet(fold: .plain, ref: ref, parts: parts)], cutA4: false, in: ctx)
+            let scan = try XCTUnwrap(ctx.makeImage())
+            if let dir = ProcessInfo.processInfo.environment["EDC_PICTURES"],
+               let d = CGImageDestinationCreateWithURL(URL(fileURLWithPath: "\(dir)/templates-\(n + 1).png") as CFURL, "public.png" as CFString, 1, nil) { CGImageDestinationAddImage(d, scan, nil); CGImageDestinationFinalize(d) }
+            if let dir = ProcessInfo.processInfo.environment["EDC_PICTURES"] {
+                // The tightest: A6 with own icons.
+                let mark = CGPath(ellipseIn: CGRect(x: 5, y: 5, width: 14, height: 14), transform: nil), own = NotebookRef(id: "T00\(n)", number: n + 1, start: "2026-12-30", size: .a6, pattern: .dots, icons: ["A1"])
+                try Notebook.pdf([NotebookSheet(fold: .plain, ref: own, icons: [.init(id: "A1", name: "Recipes", mark: mark)], parts: parts)]).write(to: URL(fileURLWithPath: "\(dir)/tight-\(n + 1).pdf"))
+            }
+            let read = Notebook.read(scan)
+            XCTAssertEqual(read.map(\.page), Array(1...8)); XCTAssertTrue(read.allSatisfy { $0.circled.isEmpty && $0.ref == ref })
+            for r in read {
+                let words = try XCTUnwrap(Notebook.handwriting(r.image, number: r.page, ref: ref, template: parts[r.page]))
+                XCTAssertNil(words.range(of: "[A-Za-z]{4}", options: .regularExpression), "\(parts[r.page]!): \(words)")
+            }
+        }
+    }
+}

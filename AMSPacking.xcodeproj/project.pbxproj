@@ -170,6 +170,7 @@
 		CB67027EEE405DEC1363BF58 /* thing-deodorant.jpg in Resources */ = {isa = PBXBuildFile; fileRef = DE3C47B39CF645147BE058D5 /* thing-deodorant.jpg */; };
 		CB68D90AEA6B080067EE8BCB /* NewList.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2C5987DFEB47FC294A078D4D /* NewList.swift */; };
 		CE9F7F844B02914111C3E8E4 /* ChoiceDropDown.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79BB950979BE60A59DD34766 /* ChoiceDropDown.swift */; };
+		CF69271525366067ED9194AA /* NotebookTemplatesScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FBBCFFC1FC0C365B02B2760 /* NotebookTemplatesScreen.swift */; };
 		D0291362798E52571D7BA017 /* EDCPouchPages.swift in Sources */ = {isa = PBXBuildFile; fileRef = C71173ECFE4330438E12B852 /* EDCPouchPages.swift */; };
 		D0D4A2EA2FA240B7D980E71C /* KitDashboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 112E88E5E56E46CAA3F002CE /* KitDashboard.swift */; };
 		D105E6CC01A99CC0BE25F875 /* Loop.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA08386166D3DBA4C2883F24 /* Loop.swift */; };
@@ -303,6 +304,7 @@
 		5A986BF2DF0FA5E39E42559C /* Words.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Words.swift; sourceTree = "<group>"; };
 		5B03C5C037D6D777B7D3BFFC /* NotebookIconsScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotebookIconsScreen.swift; sourceTree = "<group>"; };
 		5D88FA9EA0BC448F857072B9 /* WorldMap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorldMap.swift; sourceTree = "<group>"; };
+		5FBBCFFC1FC0C365B02B2760 /* NotebookTemplatesScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotebookTemplatesScreen.swift; sourceTree = "<group>"; };
 		61946E344209EE542B58B829 /* QuickActions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickActions.swift; sourceTree = "<group>"; };
 		6250D8D69B24236FE30918C3 /* EDCReminder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EDCReminder.swift; sourceTree = "<group>"; };
 		648AFDD703D25071725F2F8F /* KindRemoveCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KindRemoveCard.swift; sourceTree = "<group>"; };
@@ -687,6 +689,7 @@
 				5B03C5C037D6D777B7D3BFFC /* NotebookIconsScreen.swift */,
 				768245CDA96219D77D6B1DA6 /* NotebookScreen.swift */,
 				8C4171F2AF16FC66A87F4EA5 /* NotebookShelfScreen.swift */,
+				5FBBCFFC1FC0C365B02B2760 /* NotebookTemplatesScreen.swift */,
 				263958326455E83D01F2A70A /* OnlySomeTrips.swift */,
 				44D18DE1235701F7E07558F6 /* OnSiteScreen.swift */,
 				02F7BB784EDAC5A44B54172A /* OnTripCard.swift */,
@@ -972,6 +975,7 @@
 				53420525B59119AC567626BD /* NotebookIconsScreen.swift in Sources */,
 				3CBB1538D92A602E09DB77A0 /* NotebookScreen.swift in Sources */,
 				BA227D5131B420945470DCCD /* NotebookShelfScreen.swift in Sources */,
+				CF69271525366067ED9194AA /* NotebookTemplatesScreen.swift in Sources */,
 				BB0C23866929DEBDF46E6D5C /* ObjCExceptions.m in Sources */,
 				E942A15DD0530D3181AEBD4C /* OnSiteScreen.swift in Sources */,
 				09699A8C1693EDB3DF8E3B65 /* OnTripCard.swift in Sources */,
@@ -1193,7 +1197,7 @@
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
-				MARKETING_VERSION = 0.140;
+				MARKETING_VERSION = 0.141;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -1286,7 +1290,7 @@
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
-				MARKETING_VERSION = 0.140;
+				MARKETING_VERSION = 0.141;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";

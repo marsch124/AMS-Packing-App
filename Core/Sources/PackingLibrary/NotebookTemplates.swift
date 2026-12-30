@@ -1,0 +1,538 @@
+import Foundation
+import CoreGraphics
+
+// What a part of the notebook can be printed as (0.141, his ask of 30 Dec 2026: 25 to 50 templates, after the
+// kinds pocketmod.com names). All drawn here, for our own page. A template is a list of strokes and words, so the
+// paper, its small picture on the page and the reading of a scan (which covers the printed words) share one source.
+
+public enum NotebookTemplate: String, CaseIterable, Sendable, Identifiable {
+    // Plan
+    case day, today, weekGrid, month, year, taskChart, habits, timetable, project
+    // Lists
+    case todo, todoTwo, shopping, packing, gifts, holiday, lent, readWatch
+    // Notes
+    case meeting, cornell, call, contacts, prosCons, fourBoxes, mindMap, journal
+    // Paper
+    case smallSquares, triangles, handwriting, music, storyboard
+    // Food
+    case recipe, meals, coffee
+    // On the way
+    case travelDay, expenses, car, measures
+    // Sport and health
+    case workout, trainingWeek, raceDay, dive, golf, medicine, pressure, healthInfo
+    // Games
+    case sudoku, dotsAndBoxes, noughts, battleships, score
+
+    public var id: String { rawValue }
+
+    public enum Group: String, CaseIterable, Sendable, Identifiable {
+        case plan = "Plan", lists = "Lists", notes = "Notes", paper = "Paper", food = "Food", way = "On the way", sport = "Sport and health", games = "Games"
+        public var id: String { rawValue }
+        public var templates: [NotebookTemplate] { NotebookTemplate.allCases.filter { $0.group == self } }
+    }
+
+    public var group: Group {
+        switch self {
+        case .day, .today, .weekGrid, .month, .year, .taskChart, .habits, .timetable, .project: return .plan
+        case .todo, .todoTwo, .shopping, .packing, .gifts, .holiday, .lent, .readWatch: return .lists
+        case .meeting, .cornell, .call, .contacts, .prosCons, .fourBoxes, .mindMap, .journal: return .notes
+        case .smallSquares, .triangles, .handwriting, .music, .storyboard: return .paper
+        case .recipe, .meals, .coffee: return .food
+        case .travelDay, .expenses, .car, .measures: return .way
+        case .workout, .trainingWeek, .raceDay, .dive, .golf, .medicine, .pressure, .healthInfo: return .sport
+        case .sudoku, .dotsAndBoxes, .noughts, .battleships, .score: return .games
+        }
+    }
+
+    /// Its name, in the app and at the top of the printed part.
+    public var title: String {
+        switch self {
+        case .day: return "Day by the hour"
+        case .today: return "Three things today"
+        case .weekGrid: return "Week, three times a day"
+        case .month: return "Month"
+        case .year: return "Year"
+        case .taskChart: return "Chores of the week"
+        case .habits: return "Habits, 31 days"
+        case .timetable: return "Timetable"
+        case .project: return "Project"
+        case .todo: return "To do"
+        case .todoTwo: return "To do, two columns"
+        case .shopping: return "Shopping"
+        case .packing: return "Packing"
+        case .gifts: return "Gift ideas"
+        case .holiday: return "Holiday countdown"
+        case .lent: return "Lent and borrowed"
+        case .readWatch: return "To read and watch"
+        case .meeting: return "Meeting"
+        case .cornell: return "Notes with cues"
+        case .call: return "Phone call"
+        case .contacts: return "Contacts"
+        case .prosCons: return "For and against"
+        case .fourBoxes: return "Urgent or important"
+        case .mindMap: return "Mind map"
+        case .journal: return "Diary"
+        case .smallSquares: return "Small squares"
+        case .triangles: return "Triangles"
+        case .handwriting: return "Writing lines"
+        case .music: return "Music"
+        case .storyboard: return "Storyboard"
+        case .recipe: return "Recipe"
+        case .meals: return "Meals of the week"
+        case .coffee: return "Coffee tasting"
+        case .travelDay: return "Travel day"
+        case .expenses: return "Expenses"
+        case .car: return "Car log"
+        case .measures: return "Measurements"
+        case .workout: return "Workout"
+        case .trainingWeek: return "Training week"
+        case .raceDay: return "Race day"
+        case .dive: return "Dive"
+        case .golf: return "Golf card"
+        case .medicine: return "Medicines"
+        case .pressure: return "Blood pressure"
+        case .healthInfo: return "Health card"
+        case .sudoku: return "Sudoku"
+        case .dotsAndBoxes: return "Dots and boxes"
+        case .noughts: return "Noughts and crosses"
+        case .battleships: return "Battleships"
+        case .score: return "Score sheet"
+        }
+    }
+
+    // MARK: Which part has which
+
+    /// The eight parts as one line to keep: names with commas between, empty = free to write on.
+    public static func parts(_ kept: String) -> [Int: NotebookTemplate] {
+        var out: [Int: NotebookTemplate] = [:]
+        for (n, s) in kept.split(separator: ",", omittingEmptySubsequences: false).prefix(8).enumerated() { out[n + 1] = NotebookTemplate(rawValue: String(s)) }
+        return out
+    }
+    public static func kept(_ parts: [Int: NotebookTemplate]) -> String {
+        parts.isEmpty ? "" : (1...8).map { parts[$0]?.rawValue ?? "" }.joined(separator: ",")
+    }
+}
+
+/// Strokes and words on a part, in its own measures (points, y down).
+struct TemplateArt {
+    enum Op {
+        case line(CGPoint, CGPoint, strong: Bool)
+        case box(CGRect)
+        case ring(CGRect)
+        case dot(CGPoint)
+        /// `y` is the baseline; `fit`: no wider than this.
+        case word(String, x: CGFloat, y: CGFloat, size: CGFloat, align: CGFloat, fit: CGFloat)
+    }
+    private(set) var ops: [Op] = []
+    let area: CGRect
+    /// How much larger words and rows are on small paper.
+    let f: CGFloat
+    /// Makes a sudoku its own: the notebook's number and the part.
+    let seed: Int
+
+    init(_ t: NotebookTemplate, in area: CGRect, f: CGFloat, seed: Int = 1) {
+        self.area = area; self.f = f; self.seed = seed
+        make(t)
+    }
+
+    // MARK: Tools
+
+    private var l: CGFloat { area.minX }
+    private var r: CGFloat { area.maxX }
+    private var t: CGFloat { area.minY }
+    private var b: CGFloat { area.maxY }
+    private var w: CGFloat { area.width }
+    /// A row to write in: 5 mm on A4.
+    private var row: CGFloat { 14 * f }
+    private var small: CGFloat { 5.5 * f }
+
+    private mutating func h(_ y: CGFloat, _ x1: CGFloat, _ x2: CGFloat, strong: Bool = false) { ops.append(.line(CGPoint(x: x1, y: y), CGPoint(x: x2, y: y), strong: strong)) }
+    private mutating func v(_ x: CGFloat, _ y1: CGFloat, _ y2: CGFloat, strong: Bool = false) { ops.append(.line(CGPoint(x: x, y: y1), CGPoint(x: x, y: y2), strong: strong)) }
+    private mutating func word(_ s: String, _ x: CGFloat, _ y: CGFloat, _ size: CGFloat? = nil, align: CGFloat = 0, fit: CGFloat? = nil) {
+        ops.append(.word(s, x: x, y: y, size: size ?? small, align: align, fit: fit ?? (align == 0 ? r - x : w)))
+    }
+    private func rows(_ from: CGFloat, _ to: CGFloat, _ high: CGFloat? = nil) -> Int { max(1, Int((to - from) / (high ?? row) + 0.001)) }
+
+    /// Lines to write on, evenly down to `to`.
+    private mutating func lines(_ from: CGFloat, _ to: CGFloat, x1: CGFloat? = nil, x2: CGFloat? = nil) {
+        let n = rows(from, to), high = (to - from) / CGFloat(n)
+        for i in 1...n { h(from + CGFloat(i) * high, x1 ?? l, x2 ?? r) }
+    }
+    /// Boxes to tick, each with its line.
+    private mutating func ticks(_ from: CGFloat, _ to: CGFloat, x1: CGFloat? = nil, x2: CGFloat? = nil, _ names: [String] = []) {
+        let a = x1 ?? l, e = x2 ?? r, n = names.isEmpty ? rows(from, to, 13 * f) : max(names.count, rows(from, to, 13 * f)), high = (to - from) / CGFloat(n), box = min(6 * f, high * 0.62)
+        for i in 0..<n {
+            let y = from + CGFloat(i + 1) * high
+            ops.append(.box(CGRect(x: a, y: y - box - 1, width: box, height: box)))
+            h(y, a + box + 3, e)
+            if names.indices.contains(i) { word(names[i], a + box + 4, y - 2, min(small, high * 0.7), fit: e - a - box - 5) }
+        }
+    }
+    /// A word and a line behind it, one under the other. Returns where they end.
+    @discardableResult
+    private mutating func fields(_ names: [String], _ from: CGFloat, _ high: CGFloat? = nil, x1: CGFloat? = nil, x2: CGFloat? = nil, label: CGFloat = 40) -> CGFloat {
+        let a = x1 ?? l, e = x2 ?? r, high = high ?? row
+        for (i, s) in names.enumerated() {
+            let y = from + CGFloat(i + 1) * high
+            word(s, a, y - 2, min(small, high * 0.7), fit: label * f - 3)
+            h(y, a + label * f, e)
+        }
+        return from + CGFloat(names.count) * high
+    }
+    /// A heading above, then columns to the end. Widths are parts of the whole; `first` fills the first column.
+    private mutating func table(_ heads: [(String, CGFloat)], _ from: CGFloat, _ to: CGFloat, first: [String] = [], count: Int? = nil) {
+        let all = heads.map(\.1).reduce(0, +), top = from + 9 * f
+        let n = count ?? (first.isEmpty ? rows(top, to) : first.count), high = (to - top) / CGFloat(n)
+        var x = l
+        for (i, c) in heads.enumerated() {
+            let wide = w * c.1 / all
+            word(c.0, x + 2, top - 2.5 * f, fit: wide - 3)
+            if i > 0 { v(x, from, to) }
+            x += wide
+        }
+        h(top, l, r, strong: true)
+        for i in 1...n { h(top + CGFloat(i) * high, l, r) }
+        let wide = w * heads[0].1 / all
+        for (i, s) in first.enumerated() { word(s, l + 2, top + (CGFloat(i) + 0.5) * high + 2 * f, min(small, high * 0.75), fit: wide - 3) }
+    }
+    /// Boxes in columns, each with its name in the corner.
+    private mutating func boxes(_ names: [String], columns: Int, _ from: CGFloat, _ to: CGFloat) {
+        let down = (names.count + columns - 1) / columns, wide = w / CGFloat(columns), high = (to - from) / CGFloat(down)
+        for (i, s) in names.enumerated() {
+            let x = l + CGFloat(i % columns) * wide, y = from + CGFloat(i / columns) * high
+            ops.append(.box(CGRect(x: x, y: y, width: wide, height: high)))
+            if !s.isEmpty { word(s, x + 2.5, y + 7 * f, fit: wide - 5) }
+        }
+    }
+    /// A square net; every `strong`th line darker.
+    private mutating func net(_ x: CGFloat, _ y: CGFloat, _ cell: CGFloat, _ across: Int, _ down: Int, strong: Int = 0) {
+        for i in 0...across { v(x + CGFloat(i) * cell, y, y + CGFloat(down) * cell, strong: strong > 0 && i % strong == 0) }
+        for i in 0...down { h(y + CGFloat(i) * cell, x, x + CGFloat(across) * cell, strong: strong > 0 && i % strong == 0) }
+    }
+    private mutating func title(_ s: String, _ y: CGFloat) -> CGFloat { word(s, l, y + 9 * f, 6 * f); return y + 10 * f }
+
+    private static let days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+
+    // MARK: The templates
+
+    private mutating func make(_ template: NotebookTemplate) {
+        let days = Self.days
+        switch template {
+        // Plan
+        case .day:
+            let hours = Array(7...21), high = (b - t) / CGFloat(hours.count)
+            for (i, hour) in hours.enumerated() {
+                let y = t + CGFloat(i + 1) * high
+                word(hour < 10 ? "0\(hour)" : "\(hour)", l, y - 2, min(small, high * 0.75), fit: 14 * f)
+                h(y, l + 14 * f, r)
+            }
+        case .today:
+            var y = title("The three that matter", t)
+            let high = (b - y) * 0.42 / 3
+            for n in 1...3 {
+                let line = y + CGFloat(n) * high
+                word("\(n)", l, line - 2, 9 * f, fit: 12 * f); h(line, l + 12 * f, r, strong: true)
+            }
+            y = title("If there is time", y + 3 * high + 2)
+            ticks(y, b)
+        case .weekGrid: table([("", 0.6), ("Morning", 1), ("Afternoon", 1), ("Evening", 1)], t, b, first: days)
+        case .month:
+            let top = t + 9 * f, cell = w / 7, high = (b - top) / 6
+            for (i, d) in days.enumerated() { word(d, l + (CGFloat(i) + 0.5) * cell, top - 2.5 * f, align: 0.5, fit: cell) }
+            for i in 0...7 { v(l + CGFloat(i) * cell, top, b) }
+            for i in 0...6 { h(top + CGFloat(i) * high, l, r) }
+        case .year: boxes(["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], columns: 3, t, b)
+        case .taskChart: table([("What", 3.4)] + days.map { ($0, 1) }, t, b)
+        case .habits:
+            // Three habits, a round to fill for each day.
+            let high = (b - t) / 3
+            for n in 0..<3 {
+                let y = t + CGFloat(n) * high
+                word("Habit", l, y + 10 * f, fit: 20 * f); h(y + 11 * f, l + 20 * f, r)
+                let from = y + 13 * f, cell = min(w / 11, (y + high - from) / 3), wide = w / 11
+                for d in 1...31 {
+                    let x = l + (CGFloat((d - 1) % 11) + 0.5) * wide, m = from + (CGFloat((d - 1) / 11) + 0.5) * cell, size = cell * 0.86
+                    ops.append(.ring(CGRect(x: x - size / 2, y: m - size / 2, width: size, height: size)))
+                    word("\(d)", x, m + cell * 0.15, min(5 * f, cell * 0.42), align: 0.5, fit: size)
+                }
+            }
+        case .timetable: table([("Time", 0.8)] + days.prefix(5).map { ($0, 1) }, t, b)
+        case .project:
+            var y = fields(["Project", "Goal", "Ready by"], t)
+            y = title("Next steps", y + 1); let mid = l + w * 0.62
+            word("Who", mid + 3, y - 1 * f, fit: w * 0.17); word("By", l + w * 0.81 + 3, y - 1 * f, fit: w * 0.18)
+            ticks(y, b, x2: mid); let n = rows(y, b, 13 * f), high = (b - y) / CGFloat(n)
+            for i in 1...n { h(y + CGFloat(i) * high, mid + 3, l + w * 0.8); h(y + CGFloat(i) * high, l + w * 0.81 + 3, r) }
+        // Lists
+        case .todo: ticks(t, b)
+        case .todoTwo: ticks(t, b, x2: l + w / 2 - 4); ticks(t, b, x1: l + w / 2 + 4)
+        case .shopping:
+            let names = [["Fruit and vegetables", "Bread", "Frozen"], ["Milk and cheese", "Meat and fish", "Home"]], high = (b - t) / 3
+            for (c, side) in names.enumerated() { for (i, s) in side.enumerated() {
+                let x = l + CGFloat(c) * (w / 2 + 4), y = t + CGFloat(i) * high
+                word(s, x, y + 9 * f, 6 * f, fit: w / 2 - 4); ticks(y + 10 * f, y + high, x1: x, x2: x + w / 2 - 4)
+            } }
+        case .packing:
+            let names = [("Clothes", ["Shirts", "Underwear", "Socks", "Jacket"]), ("Wash bag", ["Toothbrush", "Medicines", "Sunscreen"]),
+                         ("Papers", ["Passport", "Tickets", "Cards"]), ("Devices", ["Phone", "Charger", "Headphones"])], high = (b - t) / 2
+            for (i, part) in names.enumerated() {
+                let x = l + CGFloat(i % 2) * (w / 2 + 4), y = t + CGFloat(i / 2) * high
+                word(part.0, x, y + 9 * f, 6 * f, fit: w / 2 - 4); ticks(y + 10 * f, y + high, x1: x, x2: x + w / 2 - 4, part.1)
+            }
+        case .gifts: table([("Who", 1), ("Idea", 1.8), ("Price", 0.6), ("Got it", 0.55)], t, b)
+        case .holiday:
+            let high = (b - t) / 3
+            for (i, s) in ["Two weeks before", "The week before", "The day itself"].enumerated() {
+                let y = title(s, t + CGFloat(i) * high); ticks(y, t + CGFloat(i + 1) * high)
+            }
+        case .lent: table([("What", 1.6), ("Who", 1), ("Since", 0.7), ("Back", 0.6)], t, b)
+        case .readWatch:
+            let mid = t + (b - t) / 2
+            var y = title("To read", t); ticks(y, mid)
+            y = title("To watch", mid + 1); ticks(y, b)
+        // Notes
+        case .meeting:
+            var y = fields(["About", "With"], t)
+            let left = b - y
+            y = title("Said", y + 1); lines(y, t + 2 * row + left * 0.42)
+            y = title("Decided", t + 2 * row + left * 0.42 + 1); lines(y, t + 2 * row + left * 0.68)
+            y = title("To do", t + 2 * row + left * 0.68 + 1); ticks(y, b)
+        case .cornell:
+            let foot = b - (b - t) * 0.24, x = l + w * 0.3
+            word("Cues", l, t + 7 * f, 6 * f, fit: w * 0.3 - 4); word("Notes", x + 4, t + 7 * f, 6 * f)
+            v(x, t, foot, strong: true); lines(t + 9 * f, foot, x1: x + 4); h(foot, l, r, strong: true)
+            let y = title("In short", foot + 1); lines(y, b)
+        case .call:
+            var y = fields(["Who", "Number", "About"], t)
+            y = title("Notes", y + 1); let end = b - 2 * row
+            lines(y, end); fields(["Call back", "Next step"], end)
+        case .contacts:
+            let n = max(2, Int((b - t) / (3 * 13 * f))), high = (b - t) / CGFloat(n)
+            for i in 0..<n { fields(["Name", "Phone", "Mail"], t + CGFloat(i) * high, (high - 4) / 3, label: 24) }
+        case .prosCons:
+            let y = fields(["Question"], t), end = b - row, mid = l + w / 2, top = y + 10 * f
+            word("For", l, top - 2.5 * f, 6 * f, fit: w / 2 - 5); word("Against", mid + 5, top - 2.5 * f, 6 * f, fit: w / 2 - 5)
+            h(top, l, r, strong: true); v(mid, y + 2, end - 2, strong: true)
+            lines(top, end - 2, x2: mid - 5); lines(top, end - 2, x1: mid + 5); fields(["So"], end)
+        case .fourBoxes: boxes(["Urgent and important", "Important, not urgent", "Urgent, not important", "Neither"], columns: 2, t, b)
+        case .mindMap:
+            let c = CGPoint(x: area.midX, y: area.midY), rx = w * 0.19, ry = (b - t) * 0.12
+            ops.append(.ring(CGRect(x: c.x - rx, y: c.y - ry, width: 2 * rx, height: 2 * ry)))
+            for (dx, dy) in [(-1.0, -1.0), (0, -1), (1, -1), (-1, 1), (0, 1), (1, 1)] {
+                let ex = w * 0.155, ey = (b - t) * 0.09, e = CGPoint(x: c.x + dx * (w / 2 - ex), y: c.y + dy * ((b - t) / 2 - ey))
+                ops.append(.ring(CGRect(x: e.x - ex, y: e.y - ey, width: 2 * ex, height: 2 * ey)))
+                let from = CGPoint(x: c.x + dx * rx * 0.72, y: c.y + dy * ry * (dx == 0 ? 1 : 0.69)), to = CGPoint(x: e.x - dx * ex * 0.55, y: e.y - dy * ey * (dx == 0 ? 1 : 0.84))
+                ops.append(.line(from, to, strong: false))
+            }
+        case .journal:
+            var y = fields(["Where", "Weather", "With"], t)
+            y = title("What happened", y + 1); let end = b - row
+            lines(y, end); fields(["Best of it"], end)
+        // Paper
+        case .smallSquares:
+            let cell = 7.085 * (f > 1 ? f * 1.2 : 1), across = Int(w / cell), down = Int((b - t) / cell)
+            net(l + (w - CGFloat(across) * cell) / 2, t, cell, across, down, strong: 5)
+        case .triangles:
+            // Three directions of lines through one net of points, each cut at the frame.
+            let side = 14.17 * f, high = side * 0.8660254, down = Int((b - t) / high), end = t + CGFloat(down) * high, tan60: CGFloat = 1.7320508
+            for i in 0...down { h(t + CGFloat(i) * high, l, r) }
+            let reach = (end - t) / tan60
+            let out = Int((reach / side).rounded(.up)), across = Int((w / side).rounded(.up))
+            for k in -out...(across + out) {
+                for way in [CGFloat(1), -1] {
+                    // From the top at `s` down to the right (or left).
+                    let s = l + CGFloat(k) * side
+                    if way > 0 ? s >= r || s + reach <= l : s <= l || s - reach >= r { continue }
+                    var p = CGPoint(x: s, y: t), q = CGPoint(x: s + way * reach, y: end)
+                    if p.x < l { p = CGPoint(x: l, y: t + (l - s) * way * tan60) }; if p.x > r { p = CGPoint(x: r, y: t + (r - s) * way * tan60) }
+                    if q.x > r { q = CGPoint(x: r, y: t + (r - s) * way * tan60) }; if q.x < l { q = CGPoint(x: l, y: t + (l - s) * way * tan60) }
+                    if q.y - p.y > 0.5 { ops.append(.line(p, q, strong: false)) }
+                }
+            }
+        case .handwriting:
+            // Four lines a row: up, middle, base, down.
+            let n = rows(t, b, 24 * f), high = (b - t) / CGFloat(n), gap = high * 0.27
+            for i in 0..<n { for k in 0..<4 { h(t + CGFloat(i) * high + CGFloat(k) * gap + 1, l, r, strong: k == 2) } }
+        case .music:
+            let n = rows(t, b, 32 * f), high = (b - t) / CGFloat(n), gap = high * 0.14
+            for i in 0..<n {
+                let y = t + CGFloat(i) * high + high * 0.2
+                for k in 0..<5 { h(y + CGFloat(k) * gap, l, r) }
+                v(l, y, y + 4 * gap); v(r, y, y + 4 * gap)
+            }
+        case .storyboard:
+            let wide = (w - 8) / 2, high = (b - t) / 3
+            for i in 0..<6 {
+                let x = l + CGFloat(i % 2) * (wide + 8), y = t + CGFloat(i / 2) * high
+                ops.append(.box(CGRect(x: x, y: y, width: wide, height: high - 12 * f)))
+                word("\(i + 1)", x, y + high - 4 * f, fit: 7 * f); h(y + high - 3 * f, x + 7 * f, x + wide)
+            }
+        // Food
+        case .recipe:
+            let y = fields(["Name"], t), half = l + w / 2
+            fields(["For"], y, x2: half - 5, label: 24); fields(["Time"], y, x1: half + 5, label: 24)
+            var z = title("What you need", y + row + 1); let mid = z + (b - z) * 0.42
+            lines(z, mid, x2: half - 4); lines(z, mid, x1: half + 4)
+            z = title("How to make it", mid + 1); lines(z, b)
+        case .meals: table([("", 0.5), ("Lunch", 1), ("Dinner", 1), ("To buy", 0.8)], t, b, first: days)
+        case .coffee:
+            let y = fields(["Coffee", "Roaster", "Grams, water", "Grind, time"], t, label: 44)
+            let names = ["Aroma", "Acidity", "Sweetness", "Body", "Aftertaste"], end = b - row * 1.2, high = (end - y - 2) / CGFloat(names.count)
+            for (i, s) in names.enumerated() {
+                let m = y + 2 + (CGFloat(i) + 0.5) * high, d = min(8 * f, high * 0.8)
+                word(s, l, m + 2 * f, min(small, high * 0.75), fit: 60 * f)
+                for k in 0..<5 { ops.append(.ring(CGRect(x: l + w * 0.45 + CGFloat(k) * w * 0.11, y: m - d / 2, width: d, height: d))) }
+            }
+            fields(["Again?"], b - row, label: 44)
+        // On the way
+        case .travelDay:
+            let y = fields(["From", "To", "Booking", "Seat, gate", "Sleeping at"], t, min(row, (b - t) / 10), label: 40)
+            table([("Time", 0.5), ("What", 2)], y + 3, b)
+        case .expenses:
+            table([("Day", 0.6), ("What", 2), ("Paid with", 0.9), ("Amount", 0.9)], t, b - row)
+            word("Together", l + w * 0.6, b - 2, 6 * f, fit: w * 0.18); h(b, l + w * 0.79, r, strong: true)
+        case .car: table([("Day", 0.7), ("Km", 1), ("Litres or kWh", 1), ("Price", 0.8), ("Service", 1.1)], t, b)
+        case .measures:
+            let foot = b - 4 * row * 0.86, step = 14.17 * f, across = Int(w / step), down = max(1, Int((foot - t - 3) / step))
+            let x = l + (w - CGFloat(across) * step) / 2
+            for i in 0...across { for k in 0...down { ops.append(.dot(CGPoint(x: x + CGFloat(i) * step, y: t + 1 + CGFloat(k) * step))) } }
+            table([("What", 1.6), ("Length", 1), ("Width", 1), ("Height", 1)], foot, b, count: 3)
+        // Sport and health
+        case .workout:
+            table([("Exercise", 2), ("Set 1", 0.8), ("Set 2", 0.8), ("Set 3", 0.8), ("Set 4", 0.8)], t, b - row); fields(["It felt"], b - row, label: 28)
+        case .trainingWeek: table([("", 0.55), ("Swim", 1), ("Bike", 1), ("Run", 1), ("Strength", 1)], t, b, first: days + ["Sum"])
+        case .raceDay:
+            var y = fields(["Race", "Start", "Goal"], t, min(row, (b - t) / 11), label: 28)
+            y += 3; let end = b - (b - y) * 0.36
+            table([("", 0.55), ("Time", 0.8), ("Plan", 1.4), ("Eat, drink", 1.1)], y, end, first: ["Swim", "T1", "Bike", "T2", "Run"])
+            y = title("Do not forget", end + 1); ticks(y, b, x2: l + w / 2 - 4); ticks(y, b, x1: l + w / 2 + 4)
+        case .dive:
+            let mid = l + w / 2, n = 5, high = min(row, (b - t) * 0.6 / CGFloat(n))
+            fields(["Place"], t, high, label: 28)
+            fields(["In", "Depth, m", "Bar, start", "Water, \u{00B0}C"], t + high, high, x2: mid - 5, label: 34)
+            fields(["Out", "Minutes", "Bar, end", "Sight, m"], t + high, high, x1: mid + 5, label: 34)
+            let y = title("Seen", t + CGFloat(n) * high + 1); lines(y, b - row); fields(["Buddy"], b - row, label: 28)
+        case .golf:
+            // Two halves beside each other: 1–9 and 10–18.
+            let gap: CGFloat = 8, wide = (w - gap) / 2, top = t + row, end = b, high = (end - top - 9 * f) / 10
+            fields(["Course"], t, row - 3, label: 28)
+            for side in 0..<2 {
+                let x = l + CGFloat(side) * (wide + gap), y = top + 9 * f, cols: [(String, CGFloat)] = [("Hole", 0.24), ("Par", 0.22), ("Strokes", 0.30), ("Putts", 0.24)]
+                var at = x
+                for (i, c) in cols.enumerated() {
+                    word(c.0, at + 1.5, y - 2.5 * f, fit: wide * c.1 - 2.5)
+                    if i > 0 { v(at, top, end) }
+                    at += wide * c.1
+                }
+                h(y, x, x + wide, strong: true)
+                for n in 0..<10 {
+                    word(n == 9 ? "Sum" : "\(n + 1 + side * 9)", x + 1.5, y + (CGFloat(n) + 0.5) * high + 2 * f, min(small, high * 0.75), fit: wide * 0.24 - 2.5)
+                    h(y + CGFloat(n + 1) * high, x, x + wide, strong: n == 8)
+                }
+            }
+        case .medicine: table([("Medicine", 2.6), ("Dose", 1.1)] + days.map { ($0, 0.8) }, t, b)
+        case .pressure: table([("Day", 0.9), ("Time", 0.8), ("Upper", 0.8), ("Lower", 0.8), ("Pulse", 0.8), ("Note", 1.3)], t, b)
+        case .healthInfo:
+            let names = ["Name", "Born", "Blood group", "Illnesses", "", "Medicines", "", "", "Allergies", "Doctor", "Please call"]
+            fields(names, t, min(row, (b - t) / CGFloat(names.count)), label: 40)
+        // Games
+        case .sudoku:
+            let cell = min(w, b - t) / 9, x = area.midX - 4.5 * cell
+            net(x, t, cell, 9, 9, strong: 3)
+            for (i, n) in Sudoku.puzzle(seed).enumerated() where n > 0 {
+                word("\(n)", x + (CGFloat(i % 9) + 0.5) * cell, t + (CGFloat(i / 9) + 0.72) * cell, cell * 0.62, align: 0.5, fit: cell)
+            }
+        case .dotsAndBoxes:
+            let step = 14.17 * f, across = Int((w - 2) / step), down = Int((b - t - 2) / step), x = l + (w - CGFloat(across) * step) / 2
+            for i in 0...across { for k in 0...down { ops.append(.dot(CGPoint(x: x + CGFloat(i) * step, y: t + 1 + CGFloat(k) * step))) } }
+        case .noughts:
+            let wide = w / 3, high = (b - t) / 3, side = min(wide, high) * 0.8
+            for i in 0..<9 {
+                let x = l + (CGFloat(i % 3) + 0.5) * wide - side / 2, y = t + (CGFloat(i / 3) + 0.5) * high - side / 2
+                for k in 1...2 { v(x + CGFloat(k) * side / 3, y, y + side); h(y + CGFloat(k) * side / 3, x, x + side) }
+            }
+        case .battleships:
+            // My sea and yours: 8 × 8 each, side by side, the ships below.
+            let gap: CGFloat = 8, cell = min((w - gap) / 2 / 9, (b - t - 10 * f) / 14)
+            for side in 0..<2 {
+                let x = l + CGFloat(side) * (w + gap) / 2, y = t + 9 * f
+                word(side == 0 ? "My sea" : "Your sea", x, t + 7 * f, 6 * f, fit: w / 2 - gap)
+                for i in 0..<8 {
+                    word(String(UnicodeScalar(UInt8(65 + i))), x + (CGFloat(i) + 1.5) * cell, y + cell * 0.75, cell * 0.6, align: 0.5, fit: cell)
+                    word("\(i + 1)", x + cell * 0.5, y + (CGFloat(i) + 1.72) * cell, cell * 0.6, align: 0.5, fit: cell)
+                }
+                net(x + cell, y + cell, cell, 8, 8)
+            }
+            let from = t + 9 * f + 9 * cell + 6, high = (b - from) / 4
+            for (i, n) in [4, 3, 3, 2].enumerated() {
+                let d = min(cell, high * 0.75), y = from + CGFloat(i) * high
+                for k in 0..<n { ops.append(.box(CGRect(x: l + CGFloat(k) * d, y: y, width: d, height: d))) }
+                word(["Battleship, 4", "Cruiser, 3", "Cruiser, 3", "Destroyer, 2"][i], l + 5 * d, y + d * 0.75, min(small, high * 0.75), fit: w / 2)
+            }
+        case .score:
+            table([("Round", 0.7), ("", 1), ("", 1), ("", 1), ("", 1)], t, b - row)
+            word("Sum", l + 2, b - 3, 6 * f, fit: w * 0.13); h(b, l, r, strong: true)
+            for k in 0..<4 { v(l + w * (0.7 + CGFloat(k)) / 4.7, b - row, b) }
+        }
+    }
+}
+
+/// A sudoku with one answer, always the same for the same seed.
+enum Sudoku {
+    private struct Dice { var s: UInt64; mutating func next(_ n: Int) -> Int { s = s &* 6364136223846793005 &+ 1442695040888963407; return Int((s >> 33) % UInt64(n)) } }
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var made: [Int: [Int]] = [:]
+
+    static func puzzle(_ seed: Int) -> [Int] {
+        lock.lock(); defer { lock.unlock() }
+        if let have = made[seed] { return have }
+        let new = make(seed)
+        if made.count > 60 { made.removeAll() }
+        made[seed] = new
+        return new
+    }
+
+    private static func make(_ seed: Int) -> [Int] {
+        var d = Dice(s: UInt64(bitPattern: Int64(seed)) &* 0x9E3779B97F4A7C15 &+ 11)
+        func mixed(_ n: Int) -> [Int] { var a = Array(0..<n); for i in stride(from: n - 1, to: 0, by: -1) { a.swapAt(i, d.next(i + 1)) }; return a }
+        // A full board that is right by its making, then rows, columns and figures mixed within the rules.
+        let figures = mixed(9), rows = mixed(3).flatMap { b in mixed(3).map { b * 3 + $0 } }, columns = mixed(3).flatMap { b in mixed(3).map { b * 3 + $0 } }
+        var board = rows.flatMap { r in columns.map { c in figures[(r * 3 + r / 3 + c) % 9] + 1 } }
+        var left = 81
+        for cell in mixed(81) where left > 34 {                             // 34 figures: an easy to middling one
+            let was = board[cell]; board[cell] = 0
+            if answers(board, 2) == 1 { left -= 1 } else { board[cell] = was }
+        }
+        return board
+    }
+
+    /// How many answers, counted up to `most`.
+    static func answers(_ start: [Int], _ most: Int) -> Int {
+        var board = start, rows = [Int](repeating: 0, count: 9), cols = rows, boxes = rows
+        for i in 0..<81 where board[i] > 0 {
+            let bit = 1 << board[i], x = i / 27 * 3 + i % 9 / 3
+            if (rows[i / 9] | cols[i % 9] | boxes[x]) & bit != 0 { return 0 }
+            rows[i / 9] |= bit; cols[i % 9] |= bit; boxes[x] |= bit
+        }
+        func go() -> Int {
+            // The free cell with the fewest figures left.
+            var best = -1, can = 0, few = 10
+            for i in 0..<81 where board[i] == 0 {
+                let free = ~(rows[i / 9] | cols[i % 9] | boxes[i / 27 * 3 + i % 9 / 3]) & 0x3FE, n = free.nonzeroBitCount
+                if n < few { best = i; can = free; few = n; if n < 2 { break } }
+            }
+            if best < 0 { return 1 }
+            var found = 0
+            let r = best / 9, c = best % 9, x = best / 27 * 3 + best % 9 / 3
+            for n in 1...9 where can & (1 << n) != 0 {
+                let bit = 1 << n
+                board[best] = n; rows[r] |= bit; cols[c] |= bit; boxes[x] |= bit
+                found += go()
+                board[best] = 0; rows[r] &= ~bit; cols[c] &= ~bit; boxes[x] &= ~bit
+                if found >= most { break }
+            }
+            return found
+        }
+        return go()
+    }
+}

@@ -3150,6 +3150,30 @@ A page of an A6 is 37 × 52 mm; its icons are 3 mm.
 
 **Tests.** `NotebookTests` (12); screen test `testNotebookShelf` (`-uiTestingEDC`; there Print takes the number without a printer).
 
+### 18b-2. The notebook's templates (0.141, his ask of 30 Dec 2026: "add 25-50 templates", after pocketmod.com)
+
+**Source.** The kinds pocketmod.com names on its public pages (its chooser is behind a login and was not opened); every drawing is our own.
+
+**Files.** `NotebookTemplates.swift` (`NotebookTemplate`, `TemplateArt`, `Sudoku`), `NotebookTemplatesScreen.swift` (the chooser, `TemplateLook`, `PartPicture`), `Notebook.swift` (`drawArt`, `drawPicture`, `drawPage`).
+
+**The 50**, by group, each group its own colour in the app: Plan 9 (blue), Lists 8 (green), Notes 8 (violet), Paper 5 (slate), Food 3 (orange),
+On the way 4 (brown), Sport and health 8 (plum), Games 5 (indigo). The names are in `NotebookTemplate.title`; the raw values are kept on paper's record, so they never change.
+
+**Drawing.** A template is a list of lines, boxes, rings, dots and words in the free area of a part: 178 points wide, 170 high, 133 with own icons.
+Its name stands where "Heading" is; number, date and foot are as on every part. Words and rows grow × 1.15 on A5 and × 1.3 on A6, so there are
+fewer rows; templates with a fixed count (hours, weekdays, habits, holes, health card) keep it and get tighter: on A6 with own icons a row is about 1.6 mm and a habit's day number about 2 pt. A word may shrink to 70 %, never less, and is never cut. The free part's dots, lines or squares do not touch a template.
+
+**Sudoku.** Made from the notebook's number and the part, so the preview is what is printed and each notebook has a new one. One answer, about 34 figures given.
+
+**Choosing.** Notebook page, "What is on each part": eight tiles, upright and in order (`notebook-part-1` … `-8`). A tap opens the chooser
+(`template-page`): Only part N / All 8 parts (`template-all`), Find a template (`template-search`, name or group), Free to write on (`template-free`), `template-<raw value>`. A tap takes it and closes;
+Cancel leaves all as it was. The last choice counts: on part 1 a template and the week, on part 8 a template and a pouch's list, put each other out. Kept on the device: `ams.notebook.parts`, eight raw values with commas between.
+
+**Printed.** `notebook:<id>` gets `parts` (the same line) when there is a template. The square code has no room for it. An older version reads the sheets and
+passes over the key. Reading handwriting covers exactly the template's words; on a device that does not know the notebook yet they are read as handwriting, and stay in that page's words.
+
+**Tests.** `NotebookTemplateTests` (4): every template inside its part with no word on another in all sizes, with and without own icons; the sudoku; kept through a backup; all 50 read back from a scan. Screen test `testNotebookTemplates`.
+
 ### 18c. Things, photos and care (0.140, his picks 21, 22, 26, 29, 31, 32, 34, 36, 39 to 41, 44 to 47 of 28 Dec 2026)
 
 **Where it is kept.** No new kind of record. All keys are optional; older versions and AMS Inventory keep them unread.

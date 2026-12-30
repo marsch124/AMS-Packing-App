@@ -64,8 +64,11 @@ enum ShelfKeeper {
     /// Pages tried without success; tried again when the shelf opens.
     @Published private(set) var failed = Set<String>()
     private var again = false
+    /// What the pages were printed as, by notebook: their printed words are no handwriting.
+    private var parts: [String: [Int: NotebookTemplate]] = [:]
 
-    func readNew() {
+    func readNew(_ library: Library) {
+        parts = Dictionary(library.printedNotebooks().map { ($0.id, $0.parts) }, uniquingKeysWith: { a, _ in a })
         guard !reading else { again = true; return }
         reading = true
         Task {
@@ -75,8 +78,9 @@ enum ShelfKeeper {
                 let new = ((try? ShelfKeeper.shelf.pages()) ?? []).filter { $0.words == nil && !tried.contains($0.id) }
                 for p in new {
                     tried.insert(p.id)
+                    let template = p.ref.flatMap { parts[$0.id]?[p.page] }
                     // Not read now: it stays "not read yet" and is tried again when the shelf opens.
-                    let words = await Task.detached(priority: .utility) { ShelfKeeper.image(p.id, side: 2000).flatMap { Notebook.handwriting($0, number: p.page, ref: p.ref) } }.value
+                    let words = await Task.detached(priority: .utility) { ShelfKeeper.image(p.id, side: 2000).flatMap { Notebook.handwriting($0, number: p.page, ref: p.ref, template: template) } }.value
                     if let words, (try? ShelfKeeper.shelf.setWords(p.id, words)) != nil { failed.remove(p.id); done += 1 } else { failed.insert(p.id) }
                 }
             } while again
@@ -169,7 +173,7 @@ struct ShelfScreen: View {
             }
         }
         .background(Theme.bg.ignoresSafeArea())
-        .onAppear { load(); ShelfReader.shared.readNew() }
+        .onAppear { load(); ShelfReader.shared.readNew(model.library) }
         .onChange(of: reader.done) { load() }
         #if os(iOS)
         .fullScreenCover(item: $open, onDismiss: load) { ShelfPageScreen(pages: $0.pages, at: $0.id).environmentObject(model) }
