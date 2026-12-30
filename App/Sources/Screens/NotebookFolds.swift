@@ -6,6 +6,8 @@ enum NotebookFolds {
     /// A sheet with its corner folding over.
     static let mark = "M5 4.5h14v10l-5 5H5Z M14 19.5v-5h5 M9.7 4.5v15 M14.3 4.5v6"
 
+    static let printing = "Print at full size (100 %), on one side. Never \u{201C}Fit to page\u{201D}: the folds would miss the parts."
+
     enum Step: Hashable {
         case apart(Int), creases, cut, lengthwise, push, round, book
         case half, quarter, eighth, plainDone
@@ -56,6 +58,14 @@ struct FoldGuide: View {
             .pickerStyle(.segmented).labelsHidden().padding(.horizontal, 16).padding(.bottom, 10).accessibilityIdentifier("folds-which")
             ScrollView {
                 VStack(spacing: 8) {
+                    // Scaled to fit the page, the parts would not meet the folds (0.141, his yes).
+                    HStack(spacing: 10) {
+                        IconMark(path: EDCMark.printer, size: 24).foregroundStyle(AppSection.home.color)
+                        Text(NotebookFolds.printing).font(.system(.callout)).foregroundStyle(Theme.ink).fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.vertical, 4)
+                    .accessibilityElement(children: .combine).accessibilityIdentifier("folds-print")
                     ForEach(Array(NotebookFolds.steps(fold, cut: cut).enumerated()), id: \.element) { n, s in
                         HStack(alignment: .center, spacing: 12) {
                             FoldPicture(step: s).frame(width: 168, height: 112)

@@ -3170,7 +3170,9 @@ fewer rows; templates with a fixed count (hours, weekdays, habits, holes, health
 Cancel leaves all as it was. The last choice counts: on part 1 a template and the week, on part 8 a template and a pouch's list, put each other out. Kept on the device: `ams.notebook.parts`, eight raw values with commas between.
 
 **Printed.** `notebook:<id>` gets `parts` (the same line) when there is a template. The square code has no room for it. An older version reads the sheets and
-passes over the key. Reading handwriting covers exactly the template's words; on a device that does not know the notebook yet they are read as handwriting, and stay in that page's words.
+passes over the key. Reading handwriting covers exactly the template's words; on a device with an older version, on one that does not know the notebook yet, or when the app was closed before the print was kept, they are read as handwriting, and stay in that page's words.
+
+**How to fold** begins with one line on printing (0.141, his yes 30 Dec 2026; `NotebookFolds.printing`, `folds-print`): full size (100 %), one side, never "Fit to page". The app sets one side itself, and full size on the Mac; the iPhone's print sheet can still scale.
 
 **Tests.** `NotebookTemplateTests` (4): every template inside its part with no word on another in all sizes, with and without own icons; the sudoku; kept through a backup; all 50 read back from a scan. Screen test `testNotebookTemplates`.
 
