@@ -131,6 +131,7 @@ final class PackingReminders: NSObject, UNUserNotificationCenterDelegate {
 
     private static func tapped(_ info: [String: String]) {
         if info["edc"] == "care" { EDCCareDay.shared.tapped = true; return }      // care day (0.140): All care
+        if info["edc"] == "notebook" { SundayNotebook.shared.tapped = true; return }      // Sunday notebook (0.143)
         // The EDC pouches' evening reminder (0.139): Charge tonight.
         if info["edc"] != nil { EDCReminder.shared.tapped = true; return }
         // A warranty or care reminder (0.120): the Inventory tab.

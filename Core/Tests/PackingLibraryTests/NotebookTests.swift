@@ -225,12 +225,12 @@ final class NotebookTests: XCTestCase {
 final class NotebookTemplateTests: XCTestCase {
     /// On every paper, with and without own icons: inside the part, and no two printed words on each other.
     func testEveryTemplateFitsItsPart() {
-        XCTAssertEqual(NotebookTemplate.allCases.count, 50)
-        XCTAssertEqual(NotebookTemplate.Group.allCases.flatMap(\.templates).count, 50)
-        XCTAssertEqual(Set(NotebookTemplate.allCases.map(\.title)).count, 50)
+        XCTAssertEqual(NotebookTemplate.allCases.count, 53)
+        XCTAssertEqual(NotebookTemplate.Group.allCases.flatMap(\.templates).count, 53)
+        XCTAssertEqual(Set(NotebookTemplate.allCases.map(\.title)).count, 53)
         for t in NotebookTemplate.allCases { for f in [1, 1.15, 1.3] as [CGFloat] { for end in [Notebook.part.height - 74, Notebook.ownY - 23] {
-            let area = Notebook.templateArea(to: end), room = area.insetBy(dx: -0.6, dy: -0.6), ops = TemplateArt(t, in: area, f: f).ops, says = "\(t) × \(f) to \(Int(end))"
-            XCTAssertGreaterThan(ops.count, 5, says)
+            let area = Notebook.templateArea(to: end), room = area.insetBy(dx: -0.6, dy: -0.6), ops = TemplateArt(t, in: area, f: f, fill: NotebookFill(card: info("Asthma", 1).emergencyCard(country: "ES"))).ops, says = "\(t) × \(f) to \(Int(end))"
+            XCTAssertGreaterThan(ops.count, t == .emergency ? 3 : 5, says)
             var words: [(String, CGRect)] = []
             for op in ops {
                 switch op {
@@ -270,7 +270,7 @@ final class NotebookTemplateTests: XCTestCase {
         XCTAssertEqual(s.parts, [3: .recipe])
     }
 
-    /// All 50 on paper: every page still found by its code, nothing taken for a pen's circle, no printed word taken for handwriting.
+    /// All of them on paper: every page still found by its code, nothing taken for a pen's circle, no printed word taken for handwriting.
     func testASheetOfTemplatesIsReadBack() throws {
         let all = NotebookTemplate.allCases
         for (n, from) in stride(from: 0, to: all.count, by: 8).enumerated() {
@@ -295,5 +295,97 @@ final class NotebookTemplateTests: XCTestCase {
                 XCTAssertNil(words.range(of: "[A-Za-z]{4}", options: .regularExpression), "\(parts[r.page]!): \(words)")
             }
         }
+    }
+
+    // MARK: 0.143 — filled in by the app, ready-made, next week
+
+    private func info(_ medical: String, _ contacts: Int) -> Library {
+        var lib = Library()
+        XCTAssertEqual(lib.saveEmergency(EmergencyInfo(contacts: (0..<contacts).map { EmergencyContact(name: "Kim Example-Longname \($0)", phone: "+46 70 000 00 0\($0)") }, medical: medical), opened: EmergencyInfo()), "")
+        return lib
+    }
+
+    /// Every language and ten, every country, the longest his page may get: inside the part, no word on another, none cut.
+    func testWhatIsFilledInFits() {
+        for s in LearnWords.sets { XCTAssertEqual(s.rows.count, 10); for r in s.rows { XCTAssertEqual(r.split(separator: "|").count, 7, r) } }
+        for m in EmergencyAbroad.medical { XCTAssertEqual(m.is.split(separator: "|").count, 15, m.his[0]) }
+        XCTAssertEqual(Set((1...8).map { LearnWords.set(5 * 8 + $0) }).count, 8, "two parts of one notebook with the same words")
+        XCTAssertNotEqual(LearnWords.set(5 * 8 + 1), LearnWords.set(6 * 8 + 1))
+        let short = info("Allergic to nuts", 1), long = info((0..<30).map { "Medicine \($0): twice a day with a glass of water, never with grapefruit juice" }.joined(separator: "\n"), 4)
+        var pages: [(String, NotebookTemplate, NotebookFill, Int)] = []
+        for l in LearnWords.languages { for n in 0..<10 { pages.append(("\(l.code) \(n)", .words, NotebookFill(language: l.code), (n + 1) * 8 + 1 + n % 2)) } }
+        for c in EmergencyAbroad.choices { for lib in [short, long] { pages.append((c.name, .emergency, NotebookFill(card: lib.emergencyCard(country: c.code)), 9)) } }
+        for (name, t, fill, seed) in pages { for f in [1, 1.3] as [CGFloat] { for end in [Notebook.part.height - 74, Notebook.ownY - 23] {
+            let area = Notebook.templateArea(to: end), room = area.insetBy(dx: -0.6, dy: -0.6), says = "\(name) \(f) \(Int(end))"
+            var words: [(String, CGRect)] = []
+            for case .word(let s, let x, let y, let size, let align, let fit) in TemplateArt(t, in: area, f: f, seed: seed, fill: fill).ops {
+                let own = Notebook.measure(s, size), k = min(1, fit / max(own, 0.1)), r = CGRect(x: x - own * k * align, y: y - size * k * 0.72, width: own * k, height: size * k * 0.72)
+                XCTAssertGreaterThanOrEqual(fit, own * 0.7 - 0.01, "\(says) \u{201C}\(s)\u{201D} is cut")
+                XCTAssertTrue(room.contains(r), "\(says) \u{201C}\(s)\u{201D} \(r)")
+                for (o, q) in words where q.insetBy(dx: 0.2, dy: 0.2).intersects(r) { XCTFail("\(says) \u{201C}\(s)\u{201D} on \u{201C}\(o)\u{201D}") }
+                words.append((s, r))
+            }
+            if t == .emergency, fill.card!.medical.count > 20 { XCTAssertTrue(words.contains { $0.0.contains("more in the app") }, "\(says): cut without a word") }
+        } } }
+    }
+
+    func testTheEmergencyPageAbroad() {
+        let lib = info("Allergic to NUTS, bee stings\nPeanuts too. No asthma-spray", 1), es = lib.emergencyCard(country: "ES")!
+        XCTAssertEqual(es.numbers.map(\.number), ["112"]); XCTAssertEqual(es.medical.first, "Allergic to NUTS, bee stings")
+        XCTAssertEqual(es.known, ["peanuts = cacahuetes", "nuts = frutos secos", "bee stings = picadura de abeja"])
+        XCTAssertEqual(lib.emergencyCard(country: "NO")!.numbers.map { "\($0.name) \($0.number)" }, ["Ambulanse 113", "Politi 112", "Brann 110"])
+        XCTAssertEqual(info("Doughnuts, a fishing trip", 0).emergencyCard(country: "FR")!.known, [])
+        for s in ["No nut allergy", "Inte allergisk mot nötter", "Keine Allergie gegen Nüsse", "Nut free"] { XCTAssertEqual(info(s, 0).emergencyCard(country: "ES")!.known, [], s) }
+        XCTAssertEqual(lib.emergencyCard(country: "CH")!.others.count, 2)
+        for z in ["America/Indiana/Indianapolis", "America/Boise", "America/Adak"] { XCTAssertEqual(EmergencyAbroad.country(zone: z), "US") }
+        XCTAssertEqual(EmergencyAbroad.country(zone: "America/Moncton"), "CA"); XCTAssertEqual(EmergencyAbroad.country(zone: "America/Chihuahua"), "MX"); XCTAssertEqual(EmergencyAbroad.country(zone: "Asia/Ho_Chi_Minh"), "")
+        let all = EmergencyAbroad.countries.flatMap(\.zones); XCTAssertEqual(Set(all).count, all.count, "a time zone in two countries")
+        XCTAssertNil(lib.emergencyCard(country: "MA"), "a country the sources do not agree on")
+        XCTAssertEqual(EmergencyAbroad.country(zone: "Atlantic/Canary"), "ES"); XCTAssertEqual(EmergencyAbroad.country(zone: "Australia/Perth"), "AU"); XCTAssertEqual(EmergencyAbroad.country(zone: "Africa/Casablanca"), "")
+        for c in EmergencyAbroad.countries { XCTAssertNotNil(EmergencyAbroad.words[c.language]); XCTAssertTrue(c.three.count == 3 || !c.all.isEmpty) }
+    }
+
+    func testReadyMadeAndOwnNotebooks() throws {
+        var lib = Library()
+        XCTAssertEqual(lib.saveNotebookSet(name: "  ", parts: [:], week: false), "Give it a name first.")
+        XCTAssertEqual(lib.saveNotebookSet(name: "Garden", parts: [2: .todo], week: true), "")
+        XCTAssertNotEqual(lib.saveNotebookSet(name: "garden", parts: [:], week: false), ""); XCTAssertNotEqual(lib.saveNotebookSet(name: "Golf day", parts: [:], week: false), "")
+        XCTAssertTrue(lib.isEmpty)
+        let back = try Importer.read(lib.backupData()).library
+        XCTAssertEqual(back.ownNotebookSets().map(\.name), ["Garden"]); XCTAssertEqual(back.ownNotebookSets()[0].parts, [2: .todo]); XCTAssertTrue(back.ownNotebookSets()[0].week)
+        XCTAssertEqual(lib.printedNotebooks().count, 0, "a set is no printed notebook")
+        lib.removeNotebookSet(id: lib.ownNotebookSets()[0].id); XCTAssertEqual(lib.ownNotebookSets(), [])
+        for s in NotebookSet.ready { XCTAssertFalse(s.week && s.parts[1] != nil, s.name) }
+        XCTAssertEqual(sundayNotebookWeek(today: "2027-01-03"), 1); XCTAssertEqual(sundayNotebookWeek(today: "2027-01-04"), 0); XCTAssertEqual(sundayNotebookWeek(today: "2027-01-02"), 0)
+    }
+
+    /// The filled ones on paper: read back by their codes, and nothing printed is taken for handwriting.
+    func testAFilledSheetIsReadBack() throws {
+        var week = try XCTUnwrap(NotebookWeek(today: "2026-12-30", ahead: 1))
+        XCTAssertEqual(week.dates.first, "2027-01-04")
+        week.events = [["09:00 Dentist", "12:30 Lunch with Kim", "18:00 Choir", "20:00 Film"], [], ["Holiday"], ["07:15 Swim"], [], [], ["10:00 Long ride with the whole club to the lighthouse and back"]]
+        let photo = try XCTUnwrap(Notebook.sampleScan()), lib = info("Allergic to nuts and penicillin\nAsthma", 2)
+        let parts: [Int: NotebookTemplate] = [2: .words, 3: .words, 4: .emergency, 5: .cover]
+        let fill = NotebookFill(language: "fr", card: lib.emergencyCard(country: "CH"), coverTitle: "Summer by the sea", coverPhoto: photo)
+        let ref = NotebookRef(id: "F143", number: 4, start: "2026-12-30", size: .a4, pattern: .dots, icons: []), s = NotebookSheet(fold: .booklet, ref: ref, week: week, parts: parts, fill: fill)
+        let k: CGFloat = 3.6, W = Int(Notebook.sheet.width * k), H = Int(Notebook.sheet.height * k)
+        let ctx = try XCTUnwrap(CGContext(data: nil, width: W, height: H, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
+        ctx.setFillColor(gray: 1, alpha: 1); ctx.fill(CGRect(x: 0, y: 0, width: W, height: H)); ctx.scaleBy(x: k, y: k)
+        Notebook.draw([s], cutA4: false, in: ctx)
+        let scan = try XCTUnwrap(ctx.makeImage())
+        if let dir = ProcessInfo.processInfo.environment["EDC_PICTURES"],
+           let d = CGImageDestinationCreateWithURL(URL(fileURLWithPath: "\(dir)/filled.png") as CFURL, "public.png" as CFString, 1, nil) { CGImageDestinationAddImage(d, scan, nil); CGImageDestinationFinalize(d) }
+        let read = Notebook.read(scan)
+        XCTAssertEqual(read.map(\.page), Array(1...8)); XCTAssertTrue(read.allSatisfy { $0.circled.isEmpty })
+        for r in read {
+            let words = try XCTUnwrap(Notebook.handwriting(r.image, number: r.page, ref: r.ref, template: parts[r.page], fill: fill, events: week.events))
+            XCTAssertNil(words.range(of: "[A-Za-z]{4}", options: .regularExpression), "page \(r.page): \(words)")
+        }
+        // Only what stood on the paper is kept, and it is masked the same.
+        let shown = Notebook.printedEvents(s)
+        XCTAssertEqual(shown[0], ["09:00 Dentist", "12:30 Lunch with Kim", "2 more"])
+        XCTAssertNil(Notebook.handwriting(read[0].image, number: 1, ref: read[0].ref, events: shown)?.range(of: "[A-Za-z]{4}", options: .regularExpression))
+        var kept = Library(); kept.keepPrinted([ref], device: "Mac", parts: parts, language: "fr", events: shown)
+        XCTAssertEqual(kept.printedNotebooks()[0].events, shown); XCTAssertEqual(kept.printedNotebooks()[0].language, "fr")
     }
 }

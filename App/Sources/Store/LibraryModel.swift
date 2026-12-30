@@ -758,7 +758,7 @@ extension LibraryModel {
         }
         if args.contains("-uiTestingEDC") {
             // This device's EDC choices of an earlier run (0.139).
-            for k in [EDCReminder.onKey, EDCReminder.timeKey, EDCReminder.daysKey, GoSound.key, "ams.edc.onlyMissing"] { UserDefaults.standard.removeObject(forKey: k) }
+            for k in [EDCReminder.onKey, EDCReminder.timeKey, EDCReminder.daysKey, GoSound.key, "ams.edc.onlyMissing", CalendarWeek.onKey, CalendarWeek.offKey, SundayNotebook.onKey, SundayNotebook.setKey, EmergencyPlace.key, EmergencyPlace.zoneKey, CoverPage.titleKey, "ams.notebook.weekMonday"] { UserDefaults.standard.removeObject(forKey: k) }
             return LibraryModel(store: MemoryStore(SampleLibrary.edc().records()), usesICloud: false, sky: sky)
         }
         if args.contains("-uiTestingKits") {

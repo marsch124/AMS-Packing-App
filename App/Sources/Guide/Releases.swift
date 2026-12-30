@@ -18,6 +18,18 @@ struct Release: Identifiable {
 
 enum Releases {
     static let all: [Release] = [
+        Release(version: "0.143", date: "30 Dec 2026", title: "The notebook fills itself in",
+                new: ["Ready-made notebooks. Before, you chose each of the 8 parts by itself. Now \u{201C}Ready-made\u{201D} on the Notebook page fills all 8 with one tap: My week, Race weekend, Dive trip, Golf day or Meeting day. \u{201C}Put the old one back\u{201D} brings back what was there, as long as the page is open.",
+                      "Your own ready-made notebooks. Choose the parts as you like them, give them a name under \u{201C}Your own\u{201D}, Save. They are on all your devices. Remove asks first.",
+                      "Your real week. Before, the week on part 1 was empty. With \u{201C}With my calendar\u{201D} on, what is in your calendar is printed beside each day. \u{201C}Which\u{201D} says which calendars. When a day has more than there is room for, its last line says how many more. The app only reads your calendar; the lines it printed are kept with that notebook, so that a scan does not take them for your handwriting.",
+                      "Sunday notebook, on the iPhone. Switch on \u{201C}Next week\u{2019}s, every Sunday\u{201D}, choose the time and which ready-made one. The reminder opens the notebook with next week on part 1; you only press Print.",
+                      "Three new templates, so there are now 53. Before, there were 50. They stand under \u{201C}Filled in for you\u{201D}.",
+                      "Ten words to learn: Spanish, Swedish, French, Italian, German or Portuguese on one half, the English on the other. Fold the outer half back and test yourself. There are 10 sets of ten, and each notebook brings the next.",
+                      "Front page: your photo and a title. It prints in colour when the printer can. The photo stays on this device.",
+                      "Emergency page: the emergency number, \u{201C}I need a doctor\u{201D} in the language of the country, the people to call, and your allergies and medicines.",
+                      "The same page is in the app: Home, EDC, Emergency, \u{201C}In another language\u{201D}. It knows the country from the time on your device, and you can choose another. When it does not know, it asks; it never shows another country\u{2019}s number. On the iPhone a tap on the number calls. It works without the internet, and you can print or share it."],
+                changed: ["Your own words on the emergency page are never translated, because a wrong word there is dangerous. With them stand the ones the app knows for sure, such as \u{201C}nuts = frutos secos\u{201D}. A sentence with a \u{201C}no\u{201D} in it, such as \u{201C}No nut allergy\u{201D}, gives none.",
+                          "Countries whose numbers could not be confirmed are not in the list."]),
         Release(version: "0.142", date: "30 Dec 2026", title: "The notebook is easier to find",
                 changed: ["Home, EDC: the printer now has the word \u{201C}Notebook\u{201D} beside it. Before, it was only a drawing. It opens the same page: print, scan, the shelf, How to fold and the 50 templates.",
                           "On the iPhone, \u{201C}Charge tonight\u{201D} and \u{201C}Care\u{201D} now go under the EDC heading when the row is too short for all four buttons. Before, the four always shared one row. On the Mac they stay in one row when the window is wide enough."]),

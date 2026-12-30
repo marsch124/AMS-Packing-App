@@ -65,10 +65,10 @@ enum ShelfKeeper {
     @Published private(set) var failed = Set<String>()
     private var again = false
     /// What the pages were printed as, by notebook: their printed words are no handwriting.
-    private var parts: [String: [Int: NotebookTemplate]] = [:]
+    private var printed: [String: PrintedNotebook] = [:]
 
     func readNew(_ library: Library) {
-        parts = Dictionary(library.printedNotebooks().map { ($0.id, $0.parts) }, uniquingKeysWith: { a, _ in a })
+        printed = Dictionary(library.printedNotebooks().map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         guard !reading else { again = true; return }
         reading = true
         Task {
@@ -78,9 +78,9 @@ enum ShelfKeeper {
                 let new = ((try? ShelfKeeper.shelf.pages()) ?? []).filter { $0.words == nil && !tried.contains($0.id) }
                 for p in new {
                     tried.insert(p.id)
-                    let template = p.ref.flatMap { parts[$0.id]?[p.page] }
+                    let book = p.ref.flatMap { printed[$0.id] }, template = book?.parts[p.page], fill = NotebookFill(language: book?.language ?? "es"), events = book?.events ?? []
                     // Not read now: it stays "not read yet" and is tried again when the shelf opens.
-                    let words = await Task.detached(priority: .utility) { ShelfKeeper.image(p.id, side: 2000).flatMap { Notebook.handwriting($0, number: p.page, ref: p.ref, template: template) } }.value
+                    let words = await Task.detached(priority: .utility) { ShelfKeeper.image(p.id, side: 2000).flatMap { Notebook.handwriting($0, number: p.page, ref: p.ref, template: template, fill: fill, events: events) } }.value
                     if let words, (try? ShelfKeeper.shelf.setWords(p.id, words)) != nil { failed.remove(p.id); done += 1 } else { failed.insert(p.id) }
                 }
             } while again

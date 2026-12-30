@@ -3178,6 +3178,36 @@ passes over the key. Reading handwriting covers exactly the template's words; on
 
 **Tests.** `NotebookTemplateTests` (4): every template inside its part with no word on another in all sizes, with and without own icons; the sudoku; kept through a backup; all 50 read back from a scan. Screen test `testNotebookTemplates`.
 
+### 18b-3. Filled in by the app (0.143, his picks 6, 8, 9, 10, 14 and 22 of 30 Dec 2026)
+
+**Files.** `NotebookFill.swift` (`NotebookFill`, `LearnWords`, `EmergencyAbroad`, `EmergencyCard`, `NotebookSet`, `sundayNotebookWeek`), `NotebookSetsScreen.swift` (`NotebookSetsScreen`, `CoverPage`), `CalendarWeek.swift` (`CalendarWeek`, `CalendarChoice`), `SundayNotebook.swift`, `EmergencyAbroadScreen.swift` (`EmergencyPlace`).
+
+**Three templates more, 53 in nine groups.** "Filled in for you" (dark gold): `words`, `emergency`, `cover`.
+
+**Ready-made (6).** `notebook-sets` opens `sets-page`: `set-week`, `set-race`, `set-dive`, `set-golf`, `set-meeting`, then his own (`set-own-<name>`). A tap replaces all eight parts, the week and part 8's list.
+A set with a week takes this week from Monday to Thursday and the next from Friday on. `notebook-put-back` restores what was there before the first one was taken, while the page is open.
+Saving (`set-name`, `set-save`): 24 letters at most, a name neither the app's nor his own have, capitals ignored. Remove asks under the row (`set-remove-<name>`, `set-remove-yes`, `set-keep`).
+Kept as `notebookSet:<id>` in `meta` (name, parts, week, pouch), one note each, so two devices never write over each other; in iCloud and the backup, passed over by older versions, no reason for "not empty". A pouch removed since then leaves part 8 free.
+
+**The week with his calendar (8).** Under "Part 1: week", when a week is chosen: `notebook-calendar` (`ams.notebook.calendar`, off at first) and `notebook-calendars` (`ams.notebook.calendarsOff`: a line for each one that is off: id, account, name; the last two count once that id is gone, because the system may change it; a new calendar is on). Full access is asked for once (`NSCalendarsFullAccessUsageDescription`); nothing is written. After a no the page says where to allow it, and the switch stays off.
+Lines: all-day ones first, then by time "10:30 Dentist"; an entry begun on a day before has no time; the same line twice in a day once; cancelled and declined ones left out. A day has room for three lines on A4 (fewer on A6 or with own icons), the last then says "2 more". They are read when the page opens, when the calendar changes, and again as Print is pressed; if that fails nothing is printed and it says so.
+
+**Sunday (9), iPhone only.** `notebook-sunday` (`ams.notebook.sunday`), time (`ams.notebook.sundayTime`, 18:00), set (`ams.notebook.sundaySet`, "week"). One repeating notification, id `notebook-sunday`, `userInfo["edc"] = "notebook"`. A tap opens the Notebook page with that set and the week on part 1: on Sunday the next week, on another day the one it is in. While a scan is being read the tap waits. Put the old one back works here too. A refusal by iOS is said in red under it.
+
+**Ten words (10).** 10 sets of ten in six languages, in the app. Set = notebook number × 8 + part, so a sheet has eight different ones and the next notebook goes on. The English is on the outer half (odd parts right, even left); the middle line is the fold. Language: `notebook-language` (`ams.notebook.language`, es).
+
+**Front page (14).** Photo filled to its frame, title under it (`notebook-cover-title`, `ams.notebook.coverTitle`), no heading, no date; the foot stays, so the sheet can still be read. The photo is a file on this device (Application Support, "Notebook front page.jpg"), not in iCloud and not in the backup. Printed in colour with a photo, in grey otherwise.
+
+**Emergency page abroad (22).** On paper and in the app (`emergency-abroad` opens `abroad-page`). Country: his own choice while the time zone is the one it was made in (`ams.emergency.country`, `ams.emergency.countryZone`), else from the device's time zone. Not known: the page asks (`abroad-unknown`) and names 112 as what many countries' mobile networks take; the notebook does not print until it is chosen. Never another country's number. Every number is in `EmergencyAbroad.countries`, checked on 30 Dec 2026; countries where the sources disagree (Morocco, Indonesia, Maldives and others) are left out rather than guessed.
+Title, call for help, "I speak English", "Please call" and "Allergies and medicines" are in the country's language, or English where the app has none, and the page says so. The call for help stands in Dutch too for Belgium, French and Italian for Switzerland, French for Canada. On paper the country's name stands beside the number. His own words are printed as written; under them only terms the app knows (22 medical ones, whole words, capitals ignored); a sentence with a no, not, without, free, inte, ingen, utan, kein, nicht, ohne in it gives none. On paper the known ones come first, so they are the last to go; it shrinks to fit, never cuts a word, and says "more in the app" when a line had to go.
+On the iPhone the number calls after the system's question; the Mac shows it.
+
+**Printed.** `notebook:<id>` also gets `language` (with words) and `events` (the calendar's lines as printed, no others), so a scan does not take printed words for handwriting. Front page and emergency page are not searched for handwriting.
+
+**Tests.** `NotebookTemplateTests`: every language, set and country inside its part, none cut; the emergency page's numbers and words; sets saved, refused, backed up; a filled sheet read back. Screen tests `testNotebookReadyMade`, `testNotebookCalendarAndFrontPage`, `testNotebookSundayAndEmergencyAbroad`, `testNotebookFromTheReminderAndNoCountry` (`-sundayTapped`, `-unknownCountry`).
+
+**A chosen week stays that week:** its Monday is kept (`ams.notebook.weekMonday`), so "Next week" chosen on Sunday is "This week" on Monday.
+
 ### 18c. Things, photos and care (0.140, his picks 21, 22, 26, 29, 31, 32, 34, 36, 39 to 41, 44 to 47 of 28 Dec 2026)
 
 **Where it is kept.** No new kind of record. All keys are optional; older versions and AMS Inventory keep them unread.

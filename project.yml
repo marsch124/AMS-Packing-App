@@ -12,7 +12,7 @@ settings:
     DEVELOPMENT_TEAM: D24ENP83QQ
     CODE_SIGN_STYLE: Automatic
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "0.142"
+    MARKETING_VERSION: "0.143"
     CURRENT_PROJECT_VERSION: "2"
 packages:
   # The model — everything the app knows about packing, with no screen in it.
@@ -89,6 +89,8 @@ targets:
         # What the device says when the buy list first goes to Reminders (0.50).
         NSRemindersFullAccessUsageDescription: Your To buy list goes into Reminders, to take to the shop; what you tick there is ticked here.
         NSRemindersUsageDescription: Your To buy list goes into Reminders, to take to the shop; what you tick there is ticked here.
+        # The notebook's week page (0.143): his calendar printed on it. Read only.
+        NSCalendarsFullAccessUsageDescription: The notebook's week page prints what is in your calendar. The app only reads it; it changes nothing.
         # A place's printed square code (0.69): the iPhone's Camera reads
         # amspacking://place/<name> and offers to open the app on that place.
         # A thing's result tapped in Spotlight (0.92) comes back as this activity

@@ -52,7 +52,10 @@ struct HomeScreen: View {
     @State private var showingCare = false
     @ObservedObject private var careDay = EDCCareDay.shared
     @ObservedObject private var evening = EDCReminder.shared
-    @State private var showingNotebook = false
+    /// `sunday`: opened by the Sunday reminder (0.143), with next week on it.
+    private struct NotebookOpen: Identifiable { let id = UUID(); var sunday = false }
+    @State private var notebook: NotebookOpen?
+    @ObservedObject private var sunday = SundayNotebook.shared
     /// "Which grab list?" — the Action button's menu, asked for through the model.
     @State private var menuShown = false
     /// Create new trip, its own page since 0.110 (`CreateTripPage`).
@@ -136,7 +139,7 @@ struct HomeScreen: View {
                 .homeCard(id: "home-grab-frame")
 
                 // EDC pouches (0.136).
-                EDCFrame(open: { pouch = Opened(id: $0) }, edit: { showingEDCs = true }, notebook: { showingNotebook = true },
+                EDCFrame(open: { pouch = Opened(id: $0) }, edit: { showingEDCs = true }, notebook: { notebook = NotebookOpen() },
                          charge: { showingCharge = true }, care: { showingCare = true })
 
                 library
@@ -209,13 +212,18 @@ struct HomeScreen: View {
         .sheet(isPresented: $showingGrabLists) { GrabCollectionScreen().environmentObject(model) }
         .sheet(item: $pouch) { EDCScreen(pouchId: $0.id).environmentObject(model) }
         .sheet(isPresented: $showingEDCs) { EDCListScreen().environmentObject(model) }
-        .sheet(isPresented: $showingNotebook) { NotebookScreen().environmentObject(model) }
+        .sheet(item: $notebook) { NotebookScreen(sunday: $0.sunday).environmentObject(model) }
         .sheet(isPresented: $showingCharge) { EDCChargeScreen().environmentObject(model) }
         .sheet(isPresented: $showingCare) { EDCCareScreen().environmentObject(model) }
         .onChange(of: careDay.tapped, initial: true) { _, tapped in
             guard tapped else { return }
             careDay.tapped = false
             if !showingCare { whenFree { showingCare = true } }
+        }
+        .onChange(of: sunday.tapped && !sunday.reading, initial: true) { _, tapped in
+            guard tapped else { return }
+            sunday.tapped = false
+            whenFree { notebook = NotebookOpen(sunday: true) }
         }
         .onChange(of: evening.tapped, initial: true) { _, tapped in
             guard tapped else { return }
@@ -415,10 +423,10 @@ struct HomeScreen: View {
         if EmergencyHold.typing { EmergencyHold.run { whenFree(open) }; return }          // 0.140
         // A page the window opened over its tab with ⌘N or Quick open (0.105, `RootPages`) makes way too.
         let busy = searching || showingGrabLists || opened != nil || grab != nil || menuShown || placeShown != nil
-            || thingShown != nil || bagShown != nil || creating || pouch != nil || showingEDCs || showingNotebook || showingCharge || showingCare || RootPages.anyOpen
+            || thingShown != nil || bagShown != nil || creating || pouch != nil || showingEDCs || notebook != nil || showingCharge || showingCare || RootPages.anyOpen
         guard busy else { open(); return }
         searching = false; showingGrabLists = false; opened = nil; grab = nil; menuShown = false; placeShown = nil
-        thingShown = nil; bagShown = nil; creating = false; pouch = nil; showingEDCs = false; showingNotebook = false; showingCharge = false; showingCare = false
+        thingShown = nil; bagShown = nil; creating = false; pouch = nil; showingEDCs = false; notebook = nil; showingCharge = false; showingCare = false
         RootPages.closeAll()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { open() }
     }

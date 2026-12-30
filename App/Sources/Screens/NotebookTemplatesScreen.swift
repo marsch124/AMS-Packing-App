@@ -1,7 +1,7 @@
 import SwiftUI
 import PackingLibrary
 
-// What a part of the notebook is printed as (0.141, his ask of 30 Dec 2026): 50 templates in eight groups, each
+// What a part of the notebook is printed as (0.141, his ask of 30 Dec 2026): 53 templates in nine groups, each
 // with its picture. A tap takes it and closes the page.
 
 enum TemplateLook {
@@ -16,6 +16,7 @@ enum TemplateLook {
         case .way: return ShelfLook.tint
         case .sport: return EDCLook.paragon
         case .games: return Color(light: 0x3c3489, dark: 0x9d95ee)
+        case .filled: return Color(light: 0x806200, dark: 0xe3bf4d)
         }
     }
 }

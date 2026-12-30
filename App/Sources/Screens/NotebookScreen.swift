@@ -1,6 +1,8 @@
 import SwiftUI
 import PackingLibrary
+import PackingCore
 import UniformTypeIdentifiers
+import EventKit
 #if os(iOS)
 import VisionKit
 import MessageUI
@@ -27,6 +29,27 @@ struct NotebookScreen: View {
     /// What the eight parts are printed as (names with commas between; empty = free to write on).
     @AppStorage("ams.notebook.parts") private var partsKept = ""
     @State private var choosing: Part?
+    /// Opened by the Sunday reminder: next week is put on once.
+    var sunday = false
+    @State private var sundayDone = false
+    /// His calendar on the week's page, and what it holds, by the week's first day.
+    @AppStorage(CalendarWeek.onKey) private var withCalendar = false
+    @AppStorage(CalendarWeek.offKey) private var calendarsOff = ""
+    @State private var events: [String: [[String]]] = [:]
+    /// Printing waits for the calendar.
+    @State private var preparing = false
+    @AppStorage("ams.notebook.language") private var language = "es"
+    @AppStorage(CoverPage.titleKey) private var coverTitle = ""
+    @State private var cover: CGImage?
+    /// Goes up with a new photo: the pictures are drawn again.
+    @State private var coverTurn = 0
+    @State private var country = ""
+    /// The Monday of the week he chose: once it is here, "Next week" is this week.
+    @AppStorage("ams.notebook.weekMonday") private var weekMonday = ""
+    /// As it was before a ready-made notebook was taken.
+    @State private var before: Kept?
+    @State private var taken = ""
+    private struct Kept { let parts: String, week: String, pouch: String }
     @AppStorage("ams.notebook.keep") private var keep = true
     /// Where Mail's ready mail goes, on this device only.
     @AppStorage("ams.notebook.mail") private var mailTo = ""
@@ -49,7 +72,7 @@ struct NotebookScreen: View {
     #endif
 
     struct Part: Identifiable { let id: Int }
-    enum Page: String, Identifiable { case shelf, folds, icons; var id: String { rawValue } }
+    enum Page: String, Identifiable { case shelf, folds, icons, sets, calendars; var id: String { rawValue } }
 
     private var fold: NotebookFold { NotebookFold(rawValue: foldRaw) ?? .booklet }
     private var size: NotebookSize { NotebookSize(rawValue: sizeRaw) ?? .a4 }
@@ -77,7 +100,7 @@ struct NotebookScreen: View {
             KeyboardAwayScroll {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack(spacing: 8) {
-                        main("Print on \(cutA4 ? "A4" : size.title)", EDCMark.printer, blue, "notebook-print") { if !reading { print() } }
+                        main("Print on \(cutA4 ? "A4" : size.title)", EDCMark.printer, blue, "notebook-print") { if !reading, !preparing { startPrint() } }
                         main(reading ? "Reading\(step)\u{2026}" : "Scan pages", EDCMark.scan, EDCLook.goFill, "notebook-scan") { if !reading { problem = ""; startScan() } }
                     }
                     if reading, slow {
@@ -100,11 +123,25 @@ struct NotebookScreen: View {
 
                     heading("The next one", blue)
                     let sheets = sheets(refs, library)
-                    SheetPreview(sheets: sheets, cutA4: cutA4, key: "\(refs) \(foldRaw) \(cutA4) \(icons) \(sheets.first?.list?.names ?? []) \(pouchId) \(sheets.first?.week?.days ?? []) \(partsKept)").equatable()
+                    SheetPreview(sheets: sheets, cutA4: cutA4, key: "\(refs) \(foldRaw) \(cutA4) \(icons) \(sheets.first?.list?.names ?? []) \(pouchId) \(sheets.first?.week?.days ?? []) \(partsKept) \(sheets.first.map(fillKey) ?? "")").equatable()
                     Text(refs.count == 1 ? "Notebook \(refs[0].number)" : "Notebooks \(refs[0].number) to \(refs[refs.count - 1].number), \(refs.count) on one A4")
                         .font(.system(.footnote)).foregroundStyle(Theme.muted).accessibilityIdentifier("notebook-number")
-                    Text("What is on each part").font(.system(.subheadline, weight: .semibold)).foregroundStyle(blue)
+                    HStack {
+                        Text("What is on each part").font(.system(.subheadline, weight: .semibold)).foregroundStyle(blue)
+                        Spacer(minLength: 8)
+                        Button("Ready-made") { page = .sets }
+                            .buttonStyle(SmallOutlineButtonStyle(tint: blue)).focusEffectDisabled().disabled(reading).accessibilityIdentifier("notebook-sets")
+                    }
+                    if let before {
+                        HStack {
+                            Text("\u{201C}\(taken)\u{201D} is on.").font(.system(.subheadline, weight: .semibold)).foregroundStyle(EDCLook.go).accessibilityIdentifier("notebook-taken")
+                            Spacer(minLength: 8)
+                            Button("Put the old one back") { partsKept = before.parts; weekAhead = before.week; pouchId = before.pouch; self.before = nil }
+                                .buttonStyle(SmallOutlineButtonStyle(tint: blue)).focusEffectDisabled().accessibilityIdentifier("notebook-put-back")
+                        }
+                    }
                     if let first = sheets.first { partTiles(first, icons).disabled(reading).opacity(reading ? 0.45 : 1) }
+                    filled
                     choice("Paper") {
                         Picker("Paper", selection: $sizeRaw) { ForEach(NotebookSize.allCases, id: \.rawValue) { Text($0.title).tag($0.rawValue) } }
                             .pickerStyle(.segmented).labelsHidden().accessibilityIdentifier("notebook-size")
@@ -130,12 +167,17 @@ struct NotebookScreen: View {
                         HStack(spacing: 8) { ForEach(NotebookPattern.allCases, id: \.rawValue) { tile($0) } }
                     }
                     DropDown(title: "Part 1: week", heading: .beside, options: weeks, selected: weekAhead, id: "notebook-week", tint: blue, blank: "None") { weekAhead = $0; if !$0.isEmpty { put(nil, on: 1) } }
+                    if !weekAhead.isEmpty { calendarRow }
                     DropDown(title: "Part 8: list of", heading: .beside, options: pouches.map { ($0.id, $0.name) },
                              selected: pouches.contains { $0.id == pouchId } ? pouchId : "", id: "notebook-pouch", tint: blue, blank: "None") { pouchId = $0; if !$0.isEmpty { put(nil, on: 8) } }
                     if let n = sheets.first?.list?.names.count, n > Notebook.listHolds(size, icons: icons.count) {
                         note("\(Notebook.listHolds(size, icons: icons.count) - 1) of its \(n) things fit; the page says how many more there are.")
                     }
                     ownIcons(icons).disabled(reading).opacity(reading ? 0.45 : 1)
+
+                    #if os(iOS)
+                    SundayNotebookPart().environmentObject(model)
+                    #endif
 
                     heading("Send a page", EDCLook.go)
                     steps(["With a pen, circle one or more of the icons at the foot of the page. Keep the ring close to the icon.",
@@ -165,7 +207,22 @@ struct NotebookScreen: View {
             }
         }
         .background(Theme.bg.ignoresSafeArea())
-        .onAppear(perform: count)
+        .onAppear {
+            count()
+            if cover == nil { cover = CoverPage.photo() }
+            country = EmergencyPlace.now
+            if let ahead = Int(weekAhead), ahead > 0, let days = daysBetween(NotebookWeek(today: Today.local, ahead: 0)?.dates.first ?? "", weekMonday) {
+                weekAhead = "\(min(ahead, max(0, days / 7)))"
+            }
+            guard sunday, !sundayDone else { return }
+            sundayDone = true
+            take(SundayNotebook.set(model.library), week: sundayNotebookWeek(today: Today.local))
+        }
+        .onChange(of: weekAhead, initial: weekMonday.isEmpty) { _, w in weekMonday = Int(w).flatMap { NotebookWeek(today: Today.local, ahead: $0)?.dates.first } ?? "" }
+        .onChange(of: reading) { _, r in SundayNotebook.shared.reading = r }
+        .onDisappear { SundayNotebook.shared.reading = false }
+        .task(id: "\(weekAhead) \(withCalendar) \(calendarsOff)") { await readCalendar() }
+        .onReceive(NotificationCenter.default.publisher(for: .EKEventStoreChanged)) { _ in Task { await readCalendar() } }
         // A scan is not lost by a swipe: the page stays until every picture is read.
         .interactiveDismissDisabled(reading)
         .task(id: reading) {
@@ -179,6 +236,8 @@ struct NotebookScreen: View {
             case .shelf: ShelfScreen().environmentObject(model)
             case .folds: FoldGuide(fold: fold, cut: cutA4 ? Notebook.onA4(size) : 1)
             case .icons: NotebookIconsScreen().environmentObject(model)
+            case .sets: NotebookSetsScreen(now: NotebookSet(id: "", name: "", parts: parts, week: !weekAhead.isEmpty, pouch: pouchId, own: true)) { take($0, week: $0.comingWeek) }.environmentObject(model)
+            case .calendars: CalendarChoice()
             }
         }
         .sheet(item: $choosing) { p in
@@ -224,8 +283,80 @@ struct NotebookScreen: View {
         if let p = library.edcPouch(id: pouchId), library.edcPouches().contains(where: { $0.id == pouchId }) {
             list = (p.name, library.edcRows(id: pouchId, today: Today.local).map(\.item.name))
         }
-        let week = Int(weekAhead).flatMap { NotebookWeek(today: Today.local, ahead: $0) }
-        return refs.map { NotebookSheet(fold: fold, ref: $0, icons: icons, list: list, week: week, parts: parts) }
+        var week = Int(weekAhead).flatMap { NotebookWeek(today: Today.local, ahead: $0) }
+        if withCalendar, let first = week?.dates.first { week?.events = events[first] ?? [] }
+        return refs.map { NotebookSheet(fold: fold, ref: $0, icons: icons, list: list, week: week, parts: parts, fill: fill(library)) }
+    }
+
+    private func fill(_ library: Library) -> NotebookFill {
+        NotebookFill(language: language, card: library.emergencyCard(country: country), coverTitle: coverTitle, coverPhoto: cover)
+    }
+    /// What a picture of a part depends on beside its template.
+    private func fillKey(_ s: NotebookSheet) -> String {
+        "\(language) \(coverTitle) \(coverTurn) \(cover == nil) \(s.week?.events ?? []) \(s.parts.values.contains(.emergency) ? "\(String(describing: s.fill.card))" : "")"
+    }
+
+    /// All eight parts at once; what was there can be put back while the page is open.
+    private func take(_ s: NotebookSet, week: Int) {
+        if before == nil { before = Kept(parts: partsKept, week: weekAhead, pouch: pouchId) }
+        taken = s.name
+        partsKept = NotebookTemplate.kept(s.parts); weekAhead = s.week ? "\(week)" : ""
+        weekMonday = s.week ? NotebookWeek(today: Today.local, ahead: week)?.dates.first ?? "" : ""      // also when "1" stays "1": last Sunday's Monday must go
+        pouchId = model.library.edcPouches().contains { $0.id == s.pouch } ? s.pouch : ""
+    }
+
+    private func readCalendar() async {
+        guard withCalendar, let week = Int(weekAhead).flatMap({ NotebookWeek(today: Today.local, ahead: $0) }), let first = week.dates.first else { return }
+        if let got = await CalendarWeek.shared.events(week.dates) { events[first] = got } else { events[first] = nil }
+    }
+
+    /// What the words, the emergency page and the front page still ask for, when they are on a part.
+    @ViewBuilder private var filled: some View {
+        let on = Set(parts.values), gold = TemplateLook.tint(.filled)
+        if on.contains(.words) {
+            DropDown(title: "Ten words in", heading: .beside, options: LearnWords.languages.map { ($0.code, $0.name) }, selected: language, id: "notebook-language", tint: gold) { language = $0 }
+            note("Fold the outer half of that page back: the English is behind it. The next notebook has the next ten.")
+        }
+        if on.contains(.emergency) {
+            DropDown(title: "Emergency in", heading: .beside, options: EmergencyAbroad.choices.map { ($0.code, $0.name) }, selected: country, id: "notebook-country", tint: gold, blank: country.isEmpty ? "Choose the country" : nil) { country = $0; EmergencyPlace.keep($0) }
+            if model.library.emergency().isEmpty { note("Your emergency page is empty: only the number and the call for help are printed. Fill it in on Home, EDC, Emergency.") }
+        }
+        if on.contains(.cover) {
+            HStack(spacing: 8) {
+                Text("Front page").font(.system(.callout)).foregroundStyle(Theme.ink)
+                TextField("its title", text: $coverTitle).textFieldStyle(.plain).font(.system(.callout))
+                    .padding(.horizontal, 10).frame(minHeight: Metrics.compact)
+                    .background(RoundedRectangle(cornerRadius: 8).fill(Theme.card))
+                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.line, lineWidth: 1))
+                    .accessibilityIdentifier("notebook-cover-title")
+            }
+            PhotoTakers(id: "notebook-cover-photo", testTitle: "Photo for the front page", tint: gold) { jpeg in
+                guard let jpeg else { problem = "That is no picture the app can read."; return }
+                if CoverPage.keep(jpeg) { problem = ""; cover = CoverPage.photo(); coverTurn += 1 } else { problem = "The photo could not be kept. Try again." }
+            }
+            if cover != nil {
+                Button("Remove the photo") { CoverPage.remove(); cover = nil; coverTurn += 1 }
+                    .buttonStyle(SmallOutlineButtonStyle(tint: AppSection.actions.color)).focusEffectDisabled().accessibilityIdentifier("notebook-cover-remove")
+            }
+        }
+    }
+
+    @ViewBuilder private var calendarRow: some View {
+        HStack(spacing: 8) {
+            Toggle(isOn: Binding(get: { withCalendar }, set: { want in
+                Task {
+                    let ok = want ? await CalendarWeek.shared.ask() : false
+                    withCalendar = ok; problem = want && !ok ? CalendarWeek.refused : ""
+                }
+            })) { Text("With my calendar").font(.system(.callout)).foregroundStyle(Theme.ink) }
+                .tint(AppSection.events.color).accessibilityIdentifier("notebook-calendar")
+            if withCalendar {
+                Button("Which") { page = .calendars }
+                    .buttonStyle(SmallOutlineButtonStyle(tint: AppSection.home.color)).focusEffectDisabled()
+                    .accessibilityLabel("Which calendars").accessibilityIdentifier("notebook-calendars")
+            }
+        }
+        if withCalendar, !CalendarWeek.shared.allowed { note(CalendarWeek.refused) }
     }
 
     /// A pouch removed since then prints no list, so part 8 is free again.
@@ -250,7 +381,7 @@ struct NotebookScreen: View {
                 let tint = t.map { TemplateLook.tint($0.group) } ?? (name == nil ? Theme.muted : AppSection.home.color)
                 Button { choosing = Part(id: n) } label: {
                     VStack(spacing: 3) {
-                        PartPicture(page: n, sheet: s, key: "\(partsKept) \(patternRaw) \(sizeRaw) \(s.ref?.number ?? 0) \(icons) \(s.week?.days ?? []) \(s.list?.title ?? "") \(s.list?.names ?? [])").equatable()
+                        PartPicture(page: n, sheet: s, key: "\(partsKept) \(patternRaw) \(sizeRaw) \(s.ref?.number ?? 0) \(icons) \(s.week?.days ?? []) \(s.list?.title ?? "") \(s.list?.names ?? []) \(fillKey(s))").equatable()
                             .overlay(Rectangle().stroke(name == nil ? Theme.faint : tint, lineWidth: name == nil ? 1 : 2))
                         Text("\(n)  \(name ?? "Free")").font(.system(.footnote, weight: name == nil ? .regular : .semibold)).foregroundStyle(tint)
                             .lineLimit(2, reservesSpace: true).multilineTextAlignment(.center).minimumScaleFactor(0.85)
@@ -370,20 +501,32 @@ struct NotebookScreen: View {
 
     // MARK: Print
 
-    private func print() {
+    /// The calendar is read again first: what prints is what it holds now.
+    private func startPrint() {
         problem = ""; said = ""
+        if parts.values.contains(.emergency), country.isEmpty { problem = "Not printed. Choose the country of the emergency page first."; return }
+        guard withCalendar, let week = Int(weekAhead).flatMap({ NotebookWeek(today: Today.local, ahead: $0) }), let first = week.dates.first else { print(); return }
+        preparing = true
+        Task {
+            events[first] = await CalendarWeek.shared.events(week.dates)
+            preparing = false
+            if events[first] == nil { problem = "Not printed. \(CalendarWeek.refused) Or switch \u{201C}With my calendar\u{201D} off." } else { print() }
+        }
+    }
+
+    private func print() {
         let library = model.library
         let refs = library.nextNotebooks(cutA4 ? Notebook.onA4(size) : 1, seen: highest, today: Today.local, size: size, pattern: pattern)
-        let sheets = sheets(refs, library), parts = sheets.first?.parts ?? [:]          // as they are now, whatever he taps while it prints
+        let sheets = sheets(refs, library), parts = sheets.first?.parts ?? [:], events = sheets.first.map(Notebook.printedEvents) ?? [], language = language          // as they are now, whatever he taps while it prints
         let pdf = Notebook.pdf(sheets, cutA4: cutA4)
         guard !pdf.isEmpty else { problem = "The page could not be made."; return }
         let paper = Notebook.paper(size, cutA4: cutA4).size
         // A screen test never opens a printer's window.
-        if AMSPackingApp.testing { took(refs, parts); return }
+        if AMSPackingApp.testing { took(refs, parts, language, events); return }
         #if os(iOS)
         let c = UIPrintInteractionController.shared
         let info = UIPrintInfo(dictionary: nil)
-        info.jobName = "Notebook"; info.orientation = paper.width > paper.height ? .landscape : .portrait; info.outputType = .grayscale; info.duplex = .none
+        info.jobName = "Notebook"; info.orientation = paper.width > paper.height ? .landscape : .portrait; info.outputType = parts.values.contains(.cover) && cover != nil ? .general : .grayscale; info.duplex = .none
         c.printInfo = info
         // Each notebook has its own number: a second copy would be a second notebook with the same one.
         c.showsNumberOfCopies = false
@@ -392,7 +535,7 @@ struct NotebookScreen: View {
         c.delegate = PaperChooser.shared
         let up = c.present(animated: true) { c, done, wrong in
             c.showsNumberOfCopies = true
-            if done { took(refs, parts) } else if let wrong { problem = "Not printed: \(wrong.localizedDescription)" }
+            if done { took(refs, parts, language, events) } else if let wrong { problem = "Not printed: \(wrong.localizedDescription)" }
         }
         if !up { problem = "This iPhone cannot print now." }
         #else
@@ -416,12 +559,12 @@ struct NotebookScreen: View {
             op.jobTitle = "Notebook"; op.showsPrintPanel = false
             if let window {
                 let end = PrintEnd { done in
-                    if done { took(refs, parts) } else { problem = "Not printed." }
+                    if done { took(refs, parts, language, events) } else { problem = "Not printed." }
                     printed = nil
                 }
                 printed = end                                       // held until the print says how it went
                 op.runModal(for: window, delegate: end, didRun: #selector(PrintEnd.ran(_:success:info:)), contextInfo: nil)
-            } else if op.run() { took(refs, parts) } else { problem = "Not printed." }
+            } else if op.run() { took(refs, parts, language, events) } else { problem = "Not printed." }
         }
         if let window {
             // The next turn: the print window has gone by then, and another can come up.
@@ -431,8 +574,8 @@ struct NotebookScreen: View {
     }
 
     /// Printed: only now are the numbers taken, so a print he cancels leaves no gap.
-    private func took(_ refs: [NotebookRef], _ parts: [Int: NotebookTemplate]) {
-        let ok = model.change(undoable: false) { $0.keepPrinted(refs, device: SyncCard.device, parts: parts) }
+    private func took(_ refs: [NotebookRef], _ parts: [Int: NotebookTemplate], _ language: String, _ events: [[String]]) {
+        let ok = model.change(undoable: false) { $0.keepPrinted(refs, device: SyncCard.device, parts: parts, language: language, events: events) }
         if ok { said = refs.count == 1 ? "Notebook \(refs[0].number) printed." : "Notebooks \(refs[0].number) to \(refs[refs.count - 1].number) printed." }
         else { problem = "Printed, but its number could not be kept: the next one will carry it too. Their pages stay apart all the same." }
     }

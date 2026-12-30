@@ -291,6 +291,64 @@ final class AMSPackingUITests: XCTestCase {
         onAll("template-free"); up(); part(1, "free to write on"); part(8, "free to write on")
     }
 
+    // Filled in by the app (0.143): three tests, so they run side by side.
+    private func filledTools(_ app: XCUIApplication) -> (any: (String) -> XCUIElement, tap: (String) -> Void, flip: (String) -> Void, shot: (String) -> Void, see: (XCUIElement) -> Void) {
+        func any(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
+        func shot(_ n: String) { let a = XCTAttachment(screenshot: app.screenshot()); a.name = n; a.lifetime = .keepAlways; add(a) }
+        func see(_ e: XCUIElement) { for _ in 0..<6 where !(e.exists && e.isHittable) { app.swipeUp(velocity: .slow) }; for _ in 0..<8 where !(e.exists && e.isHittable) { app.swipeDown(velocity: .slow) } }
+        func tap(_ id: String) { let b = app.buttons[id].firstMatch; _ = b.waitForExistence(timeout: 6); see(b); XCTAssertTrue(b.exists, "no \(id)"); b.tap() }
+        func flip(_ id: String) { let s = app.switches[id].firstMatch; _ = s.waitForExistence(timeout: 6); see(s); XCTAssertTrue(s.exists, "no \(id)"); s.switches.firstMatch.exists ? s.switches.firstMatch.tap() : s.tap() }
+        return (any, tap, flip, shot, see)
+    }
+
+    /// A ready-made notebook goes on all parts and can be put back; one of his own is saved, and a name the app has is refused.
+    func testNotebookReadyMade() {
+        let app = launch("-uiTestingEDC"), t = filledTools(app)
+        func part(_ n: Int, _ says: String) { let b = app.buttons["notebook-part-\(n)"]; XCTAssertTrue(b.waitForExistence(timeout: 8)); XCTAssertEqual(b.label, "Part \(n): \(says). Change") }
+        t.tap("edc-notebook"); t.tap("notebook-sets"); XCTAssertTrue(t.any("set-race").waitForExistence(timeout: 6)); t.shot("f-sets")
+        t.tap("set-race"); part(1, "Race day"); t.tap("notebook-put-back"); XCTAssertNotEqual(app.buttons["notebook-part-1"].label, "Part 1: Race day. Change")
+        t.tap("notebook-sets"); t.tap("set-race"); part(1, "Race day")
+        t.tap("notebook-sets"); let name = app.textFields["set-name"]; t.see(name); name.tap(); name.typeText("Golf day"); t.tap("set-save")
+        XCTAssertTrue(t.any("set-problem").waitForExistence(timeout: 5), "a name the app has was taken")
+        name.tap(); name.typeText(" two"); t.tap("set-save"); XCTAssertTrue(app.buttons["set-own-Golf day two"].waitForExistence(timeout: 5)); t.shot("f-own")
+        t.tap("set-remove-Golf day two"); t.tap("set-remove-yes"); XCTAssertTrue(app.buttons["set-own-Golf day two"].waitForNonExistence(timeout: 5))
+    }
+
+    /// The week with his calendar (invented), the ten words, and the front page with a photo and a title.
+    func testNotebookCalendarAndFrontPage() {
+        let app = launch("-uiTestingEDC"), t = filledTools(app)
+        t.tap("edc-notebook"); t.tap("notebook-sets"); t.tap("set-week"); XCTAssertTrue(t.any("notebook-language").waitForExistence(timeout: 6))
+        t.flip("notebook-calendar"); XCTAssertTrue(app.buttons["notebook-calendars"].waitForExistence(timeout: 6)); t.shot("f-calendar")
+        t.tap("notebook-calendars"); XCTAssertTrue(t.any("calendar-1").waitForExistence(timeout: 5)); t.shot("f-calendars"); t.tap("calendars-done")
+        t.tap("notebook-part-8"); t.tap("template-cover"); t.tap("notebook-cover-photo")
+        let title = app.textFields["notebook-cover-title"]; t.see(title); title.tap(); title.typeText("By the sea\n")
+        XCTAssertTrue(t.any("notebook-cover-remove").waitForExistence(timeout: 6)); t.see(app.buttons["notebook-part-1"]); t.shot("f-parts")
+        XCUIDevice.shared.appearance = .dark; sleep(1); t.shot("f-parts-night"); XCUIDevice.shared.appearance = .light
+        t.tap("notebook-print"); XCTAssertTrue(app.staticTexts["notebook-said"].waitForExistence(timeout: 10))
+    }
+
+    /// The reminder tapped with the app closed: the notebook is up with a week and the set on it. And a country the app
+    /// does not know: it asks, shows no number, and the emergency page is not printed.
+    func testNotebookFromTheReminderAndNoCountry() {
+        let app = launch("-uiTestingEDC", ["-sundayTapped", "-unknownCountry"]), t = filledTools(app)
+        XCTAssertTrue(t.any("notebook-taken").waitForExistence(timeout: 10), "the reminder did not put the notebook on")
+        XCTAssertTrue(app.buttons["notebook-part-1"].label.contains("Week")); XCTAssertTrue(app.buttons["notebook-part-7"].label.contains("Ten words"))
+        t.tap("notebook-part-8"); t.tap("template-emergency"); t.tap("notebook-print")
+        XCTAssertTrue(app.staticTexts["Not printed. Choose the country of the emergency page first."].waitForExistence(timeout: 6)); t.shot("f-no-country-print")
+        t.tap("notebook-done"); t.tap("edc-emergency"); t.tap("emergency-abroad")
+        XCTAssertTrue(t.any("abroad-unknown").waitForExistence(timeout: 6)); XCTAssertFalse(t.any("abroad-number-0").exists); t.shot("f-unknown")
+    }
+
+    /// The Sunday reminder's choices, and the emergency page in another language.
+    func testNotebookSundayAndEmergencyAbroad() {
+        let app = launch("-uiTestingEDC"), t = filledTools(app)
+        t.tap("edc-notebook"); t.flip("notebook-sunday"); XCTAssertTrue(t.any("notebook-sunday-set").waitForExistence(timeout: 5)); t.shot("f-sunday")
+        t.tap("notebook-done"); t.tap("edc-emergency"); t.tap("emergency-abroad")
+        XCTAssertTrue(t.any("abroad-help").waitForExistence(timeout: 6)); XCTAssertTrue(t.any("abroad-help").label.contains("ambulancia")); t.shot("f-abroad")
+        t.tap("abroad-country"); let norway = app.buttons["abroad-country-27"]; XCTAssertTrue(app.buttons["abroad-country-0"].waitForExistence(timeout: 5)); t.see(norway); norway.tap()
+        XCTAssertTrue(t.any("abroad-number-2").waitForExistence(timeout: 5)); t.shot("f-abroad-three")
+    }
+
     /// The notebook's shelf (0.139): an own icon is made, a notebook printed (no printer in a test), a scanned
     /// page kept, found by its handwriting, looked at and removed.
     func testNotebookShelf() {

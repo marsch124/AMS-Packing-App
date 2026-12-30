@@ -39,6 +39,8 @@
 	<false/>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.travel</string>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>The notebook's week page prints what is in your calendar. The app only reads it; it changes nothing.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Photos of a packed bag to repack from, of your things on a room walk, reading a thing's serial number, and scanning a page of your notebook.</string>
 	<key>NSHealthShareUsageDescription</key>

@@ -964,6 +964,7 @@ against `Releases.swift`):
 
 | Version | Date | Title | Lines | Gist |
 |---|---|---|---|---|
+| 0.143 | 30 Dec 2026 | The notebook fills itself in | N9 C2 | Ready-made and own notebooks, the week with his calendar, Sunday reminder, ten words, front page, emergency page abroad (02 §18b-3) |
 | 0.142 | 30 Dec 2026 | The notebook is easier to find | C2 | The word Notebook beside the printer on Home; Charge and Care under the heading where the row is too short (spec 02 §18) |
 | 0.141 | 30 Dec 2026 | The notebook: 50 templates to print | N12 C2 | Eight parts, each free or one of 50 templates; chooser with search (spec 02 §18b-2) |
 | 0.138 | 28 Dec 2026 | EDC pouches: a fresh start after 6 hours, and leave behind | N2 C4 | Ticks, charges and ⊘ clear 6 h after the last tap; ⊘ leave behind; coloured icons (spec 02 §18) |

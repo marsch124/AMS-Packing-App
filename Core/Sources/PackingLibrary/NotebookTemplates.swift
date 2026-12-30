@@ -22,11 +22,13 @@ public enum NotebookTemplate: String, CaseIterable, Sendable, Identifiable {
     case workout, trainingWeek, raceDay, dive, golf, medicine, pressure, healthInfo
     // Games
     case sudoku, dotsAndBoxes, noughts, battleships, score
+    // Filled in by the app (0.143)
+    case words, emergency, cover
 
     public var id: String { rawValue }
 
     public enum Group: String, CaseIterable, Sendable, Identifiable {
-        case plan = "Plan", lists = "Lists", notes = "Notes", paper = "Paper", food = "Food", way = "On the way", sport = "Sport and health", games = "Games"
+        case plan = "Plan", lists = "Lists", notes = "Notes", paper = "Paper", food = "Food", way = "On the way", sport = "Sport and health", games = "Games", filled = "Filled in for you"
         public var id: String { rawValue }
         public var templates: [NotebookTemplate] { NotebookTemplate.allCases.filter { $0.group == self } }
     }
@@ -41,6 +43,7 @@ public enum NotebookTemplate: String, CaseIterable, Sendable, Identifiable {
         case .travelDay, .expenses, .car, .measures: return .way
         case .workout, .trainingWeek, .raceDay, .dive, .golf, .medicine, .pressure, .healthInfo: return .sport
         case .sudoku, .dotsAndBoxes, .noughts, .battleships, .score: return .games
+        case .words, .emergency, .cover: return .filled
         }
     }
 
@@ -97,6 +100,9 @@ public enum NotebookTemplate: String, CaseIterable, Sendable, Identifiable {
         case .noughts: return "Noughts and crosses"
         case .battleships: return "Battleships"
         case .score: return "Score sheet"
+        case .words: return "Ten words to learn"
+        case .emergency: return "Emergency page"
+        case .cover: return "Front page"
         }
     }
 
@@ -129,9 +135,10 @@ struct TemplateArt {
     let f: CGFloat
     /// Makes a sudoku its own: the notebook's number and the part.
     let seed: Int
+    let fill: NotebookFill
 
-    init(_ t: NotebookTemplate, in area: CGRect, f: CGFloat, seed: Int = 1) {
-        self.area = area; self.f = f; self.seed = seed
+    init(_ t: NotebookTemplate, in area: CGRect, f: CGFloat, seed: Int = 1, fill: NotebookFill = NotebookFill()) {
+        self.area = area; self.f = f; self.seed = seed; self.fill = fill
         make(t)
     }
 
@@ -473,7 +480,83 @@ struct TemplateArt {
             table([("Round", 0.7), ("", 1), ("", 1), ("", 1), ("", 1)], t, b - row)
             word("Sum", l + 2, b - 3, 6 * f, fit: w * 0.13); h(b, l, r, strong: true)
             for k in 0..<4 { v(l + w * (0.7 + CGFloat(k)) / 4.7, b - row, b) }
+        // Filled in by the app
+        case .words:
+            // The meaning on the outer half: the page is folded back along the middle line. Odd pages lie on the right.
+            let ten = LearnWords.ten(LearnWords.set(seed), fill.language), mid = area.midX, half = w / 2 - 5, outRight = seed % 2 == 1
+            let front = outRight ? l : mid + 5, back = outRight ? mid + 5 : l, top = t + 10 * f, high = (b - top) / CGFloat(ten.words.count)
+            word(LearnWords.name(fill.language), front, top - 3 * f, 6 * f, fit: half); word(ten.title, back, top - 3 * f, 6 * f, fit: half)
+            v(mid, t, b, strong: true); h(top, l, mid - 5, strong: true); h(top, mid + 5, r, strong: true)
+            for (i, pair) in ten.words.enumerated() {
+                let y = top + (CGFloat(i) + 1) * high, size = min(7 * f, high * 0.62)
+                word(pair.word, front, y - high * 0.3, size, fit: half); word(pair.means, back, y - high * 0.3, size, fit: half)
+                h(y, front, front + half)
+            }
+        case .emergency: emergency(fill.card)
+        case .cover:
+            // The photo and the title are drawn by `Notebook.drawCover`; this is their place, for the small picture.
+            let frame = CGRect(x: l, y: t, width: w, height: (b - t) * 0.76)
+            ops.append(.box(frame)); ops.append(.ring(CGRect(x: frame.maxX - 40, y: frame.minY + 14, width: 18, height: 18)))
+            let foot = frame.maxY - 8, a = CGPoint(x: l + w * 0.32, y: frame.minY + frame.height * 0.35), c = CGPoint(x: l + w * 0.68, y: frame.minY + frame.height * 0.55)
+            ops.append(.line(CGPoint(x: l + 8, y: foot), a, strong: true)); ops.append(.line(a, CGPoint(x: l + w * 0.56, y: foot), strong: true))
+            ops.append(.line(CGPoint(x: l + w * 0.5, y: foot - 14), c, strong: true)); ops.append(.line(c, CGPoint(x: r - 8, y: foot), strong: true))
+            word("Your title", area.midX, b - 8 * f, 12 * f, align: 0.5)
         }
+    }
+
+    /// The numbers large, then every line that must be read. Nothing is cut without saying so: smaller first, then the last line says there is more.
+    private mutating func emergency(_ card: EmergencyCard?) {
+        // Never a number of a country he did not choose.
+        guard let card else { word("Choose the country in the app", l, t + 10 * f, 7 * f, fit: w); return }
+        var y = t
+        // Which country it is for: a page kept from the last journey must not pass for this one.
+        word(card.country, r, y + 5 * f, 5 * f, align: 1, fit: w * 0.5); if card.numbers.count > 1 { y += 6 * f }
+        if card.numbers.count == 1 { word(card.numbers[0].number, l, y + 15 * f, 19 * f, fit: w * 0.45); y += 19 * f }
+        else {
+            for (i, n) in card.numbers.enumerated() {
+                let x = l + CGFloat(i) * w / 3
+                word(n.name, x, y + 5 * f, 5 * f, fit: w / 3 - 3); word(n.number, x, y + 16 * f, 13 * f, fit: w / 3 - 4)
+            }
+            y += 20 * f
+        }
+        h(y, l, r, strong: true)
+        var all: [(String, String)] = [(card.help, "")] + card.others.map { ($0, "") } + [(card.speaks, "")].filter { !$0.0.isEmpty }
+        if !card.contacts.isEmpty { all.append(("\(card.callTitle):", "")); all += card.contacts.map { ($0.name, $0.phone) } }
+        if !card.medical.isEmpty { all.append(("\(card.medicalTitle):", "")); all += (card.known + card.medical).map { ($0, "") } }
+        var size = 6.6 * f, rows: [(String, String)] = []
+        repeat {
+            rows = all.flatMap { left, right -> [(String, String)] in
+                right.isEmpty ? TemplateArt.wrapped(left, size, w - 1).map { ($0, "") }
+                    : Notebook.measure(left, size) + Notebook.measure(right, size) + 6 <= w ? [(left, right)] : TemplateArt.wrapped(left, size, w - 1).map { ($0, "") } + [("", right)]
+            }
+            if CGFloat(rows.count) * size * 1.22 <= b - y - 1 { break }
+            size -= 0.2
+        } while size > 4.4 * f
+        let room = max(1, Int((b - y - 1) / (size * 1.22)))
+        if rows.count > room { rows = Array(rows.prefix(room - 1)) + [("\u{2026} more in the app AMS Packing", "")] }
+        for (i, row) in rows.enumerated() {
+            let base = y + CGFloat(i + 1) * size * 1.22 - size * 0.1
+            if !row.0.isEmpty { word(row.0, l, base, size, fit: w) }
+            if !row.1.isEmpty { word(row.1, r, base, size, align: 1, fit: w) }
+        }
+    }
+
+    /// Broken between words, a word too long for a line inside it.
+    static func wrapped(_ s: String, _ size: CGFloat, _ wide: CGFloat) -> [String] {
+        var out: [String] = [], line = ""
+        for part in s.split(separator: " ").map(String.init) {
+            let next = line.isEmpty ? part : "\(line) \(part)"
+            if Notebook.measure(next, size) <= wide { line = next; continue }
+            if !line.isEmpty { out.append(line) }
+            line = part
+            while Notebook.measure(line, size) > wide, line.count > 1 {
+                var head = line
+                while head.count > 1, Notebook.measure(head, size) > wide { head.removeLast() }
+                out.append(head); line = String(line.dropFirst(head.count))
+            }
+        }
+        if !line.isEmpty { out.append(line) }
+        return out
     }
 }
 

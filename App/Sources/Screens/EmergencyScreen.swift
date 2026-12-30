@@ -72,6 +72,7 @@ struct EmergencyScreen: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @State private var editing = false
+    @State private var abroad = false
     @State private var problem = ""
     @State private var paper: EDCPaper?
     @State private var seen: SyncWatch.Seen? = SyncWatch.last
@@ -98,6 +99,8 @@ struct EmergencyScreen: View {
                     if !problem.isEmpty {
                         Text(problem).font(.system(.subheadline, weight: .semibold)).foregroundStyle(red).accessibilityIdentifier("emergency-problem")
                     }
+                    Button { abroad = true } label: { Text("In another language") }
+                        .buttonStyle(SmallOutlineButtonStyle(tint: AppSection.home.color)).focusEffectDisabled().accessibilityIdentifier("emergency-abroad")
                     if !facts.info.contacts.isEmpty {
                         heading("Call for me", AppSection.home.color)
                         EDCCardsBox {
@@ -149,6 +152,7 @@ struct EmergencyScreen: View {
         .task { if SyncWatch.on(model) { await SyncWatch.keepLooking(model) { seen = $0 } } }
         .onChange(of: facts, initial: true) { _, f in paper = EDCPaper.make("Emergency", EmergencyScreen.pages(f)) }
         .sheet(isPresented: $editing) { EmergencyEditScreen().environmentObject(model) }
+        .sheet(isPresented: $abroad) { EmergencyAbroadScreen().environmentObject(model) }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("emergency-page")
         #if os(macOS)

@@ -90,6 +90,9 @@ public struct PrintedNotebook: Equatable, Sendable, Identifiable {
     public var device: String
     /// What its parts were printed as.
     public var parts: [Int: NotebookTemplate] = [:]
+    /// The language of its ten words, and what stood on its week from the calendar (0.143).
+    public var language = "es"
+    public var events: [[String]] = []
     public var id: String { ref.id }
 }
 
@@ -97,7 +100,7 @@ extension Library {
     static let notebookIconsKey = "notebookIcons"
     static let notebookPrefix = "notebook:"
     static let backupNotebooksKey = "notebooks"
-    static func isNotebookNote(_ key: String) -> Bool { key == notebookIconsKey || key.hasPrefix(notebookPrefix) }
+    static func isNotebookNote(_ key: String) -> Bool { key == notebookIconsKey || key.hasPrefix(notebookPrefix) || key.hasPrefix(notebookSetPrefix) }
 
     private static func icon(_ v: JSONValue) -> NotebookIcon? {
         guard let id = v["id"]?.stringValue, id.count == 2, let name = v["name"]?.stringValue, !name.isEmpty else { return nil }
@@ -137,7 +140,8 @@ extension Library {
                                   size: NotebookSize(rawValue: v["size"]?.stringValue ?? "") ?? .a4,
                                   pattern: NotebookPattern(rawValue: v["pattern"]?.stringValue ?? "") ?? .dots, icons: icons.map(\.id))
             return PrintedNotebook(ref: ref, icons: icons, device: v["device"]?.stringValue ?? "",
-                                   parts: NotebookTemplate.parts(v["parts"]?.stringValue ?? ""))
+                                   parts: NotebookTemplate.parts(v["parts"]?.stringValue ?? ""), language: v["language"]?.stringValue ?? "es",
+                                   events: (v["events"]?.arrayValue ?? []).map { ($0.arrayValue ?? []).compactMap(\.stringValue) })
         }.sorted { ($0.ref.number, $0.ref.start, $0.id) < ($1.ref.number, $1.ref.start, $1.id) }
     }
 
@@ -154,7 +158,7 @@ extension Library {
     }
 
     /// Printed: now the number is taken.
-    public mutating func keepPrinted(_ refs: [NotebookRef], device: String, parts: [Int: NotebookTemplate] = [:]) {
+    public mutating func keepPrinted(_ refs: [NotebookRef], device: String, parts: [Int: NotebookTemplate] = [:], language: String = "es", events: [[String]] = []) {
         let icons = notebookIcons()
         for r in refs {
             var note: [String: JSONValue] = [
@@ -165,6 +169,8 @@ extension Library {
             ]
             // The printed code has no room for it, and older versions pass over a key they do not know.
             if !parts.isEmpty { note["parts"] = .string(NotebookTemplate.kept(parts)) }
+            if parts.values.contains(.words) { note["language"] = .string(language) }
+            if events.contains(where: { !$0.isEmpty }) { note["events"] = .array(events.map { .array($0.map { .string($0) }) }) }
             meta[Library.notebookPrefix + r.id] = .object(note)
         }
     }
@@ -180,6 +186,10 @@ public struct NotebookWeek: Equatable, Sendable {
     public var number: Int
     /// "Mon 28 Dec" …
     public var days: [String]
+    /// The same days, YYYY-MM-DD.
+    public var dates: [String]
+    /// What his calendar holds on each, a line for each entry; empty = not asked for.
+    public var events: [[String]] = []
     public var range: String { "\(days[0].split(separator: " ").dropFirst().joined(separator: " ")) \u{2013} \(days[6].split(separator: " ").dropFirst().joined(separator: " "))" }
 
     /// The week `ahead` weeks after the one `today` is in; nil when `today` is no date.
@@ -191,5 +201,7 @@ public struct NotebookWeek: Equatable, Sendable {
         number = cal.component(.weekOfYear, from: start)
         f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "EEE d MMM"
         days = (0..<7).compactMap { cal.date(byAdding: .day, value: $0, to: start).map(f.string) }
+        f.dateFormat = "yyyy-MM-dd"
+        dates = (0..<7).compactMap { cal.date(byAdding: .day, value: $0, to: start).map(f.string) }
     }
 }
