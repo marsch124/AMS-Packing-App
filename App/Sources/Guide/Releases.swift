@@ -18,6 +18,9 @@ struct Release: Identifiable {
 
 enum Releases {
     static let all: [Release] = [
+        Release(version: "0.142", date: "30 Dec 2026", title: "The notebook is easier to find",
+                changed: ["Home, EDC: the printer now has the word \u{201C}Notebook\u{201D} beside it. Before, it was only a drawing. It opens the same page: print, scan, the shelf, How to fold and the 50 templates.",
+                          "On the iPhone, \u{201C}Charge tonight\u{201D} and \u{201C}Care\u{201D} now go under the EDC heading when the row is too short for all four buttons. Before, the four always shared one row. On the Mac they stay in one row when the window is wide enough."]),
         Release(version: "0.141", date: "30 Dec 2026", title: "The notebook: 50 templates to print",
                 new: ["50 templates for the notebook. Before, a part was empty with dots, lines or squares; only part 1 could be a week and part 8 a pouch\u{2019}s list. Now each of the 8 parts can be a template of its own.",
                       "\u{201C}What is on each part\u{201D} on the Notebook page shows the 8 parts as they print. Tap one to choose. \u{201C}All 8 parts\u{201D} puts the same template on the whole sheet, and \u{201C}Free to write on\u{201D} brings the empty part back.",

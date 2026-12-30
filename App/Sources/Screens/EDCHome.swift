@@ -131,18 +131,55 @@ struct EDCFrame: View {
     /// Set up pressed while iCloud is still bringing things in.
     @State private var asking = false
 
+    private func heading(_ tint: Color) -> some View {
+        Text("EDC").font(.system(.headline, weight: .bold)).foregroundStyle(tint).fixedSize()
+            .accessibilityIdentifier("home-edc-heading")
+    }
+    /// The printer with its word (0.142, his yes 30 Dec 2026): the drawing alone was not found. As tall as the pen.
+    private func notebookDoor(_ tint: Color) -> some View {
+        Button(action: notebook) { HStack(spacing: 4) { IconMark(path: EDCMark.printer, size: 20).frame(height: Metrics.compact - 8); Text("Notebook").lineLimit(1) } }
+            .buttonStyle(SmallOutlineButtonStyle(tint: tint)).focusEffectDisabled()
+            .help("Print or scan the notebook")
+            .accessibilityLabel("Notebook, print or scan")
+            .accessibilityIdentifier("edc-notebook")
+    }
+    private func pen(_ tint: Color) -> some View {
+        EDCIconButton(path: EDCMark.pen, label: "Edit EDCs", id: "edc-edit-list", tint: tint, press: edit)
+    }
+
     var body: some View {
         let tint = AppSection.home.color
         let pouches = model.library.edcPouches()
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
-                Text("EDC").font(.system(.headline, weight: .bold)).foregroundStyle(tint)
-                    .accessibilityIdentifier("home-edc-heading")
-                Spacer(minLength: 4)
-                EDCChargeDoor(press: charge)
-                EDCCareDoor(press: care)
-                EDCIconButton(path: EDCMark.printer, label: "Print or scan the notebook", id: "edc-notebook", tint: tint, press: notebook)
-                EDCIconButton(path: EDCMark.pen, label: "Edit EDCs", id: "edc-edit-list", tint: tint, press: edit)
+            // One row where it has room (Mac, iPad); on an iPhone Charge and Care go under the heading (0.142).
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) {
+                    heading(tint)
+                    Spacer(minLength: 4)
+                    EDCChargeDoor(press: charge)
+                    EDCCareDoor(press: care)
+                    notebookDoor(tint)
+                    pen(tint)
+                }
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 8) {
+                        heading(tint)
+                        Spacer(minLength: 4)
+                        notebookDoor(tint)
+                        pen(tint)
+                    }
+                    HStack(spacing: 8) {
+                        EDCChargeDoor(press: charge)
+                        EDCCareDoor(press: care)
+                    }
+                }
+                // The largest text sizes: one under the other.
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 8) { heading(tint); Spacer(minLength: 4); pen(tint) }
+                    notebookDoor(tint)
+                    EDCChargeDoor(press: charge)
+                    EDCCareDoor(press: care)
+                }
             }
             if pouches.isEmpty {
                 Button { if stillComing { asking = true } else { setUp() } } label: {

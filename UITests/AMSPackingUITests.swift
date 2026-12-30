@@ -268,6 +268,13 @@ final class AMSPackingUITests: XCTestCase {
         func up() { for _ in 0..<5 where !(app.buttons["notebook-part-1"].exists && app.buttons["notebook-part-1"].isHittable) { app.swipeDown(velocity: .slow) } }
         func part(_ n: Int, _ says: String) { XCTAssertTrue(app.buttons["notebook-part-\(n)"].waitForExistence(timeout: 5), "no part \(n)"); XCTAssertEqual(app.buttons["notebook-part-\(n)"].label, "Part \(n): \(says). Change") }
         func onAll(_ id: String) { tap("notebook-part-8"); app.segmentedControls["template-all"].buttons["All 8 parts"].tap(); tap(id); XCTAssertTrue(app.buttons["template-cancel"].waitForNonExistence(timeout: 5)) }
+        // The way in says its name (0.142).
+        let door = app.buttons["edc-notebook"]
+        XCTAssertTrue(door.waitForExistence(timeout: 10)); for _ in 0..<5 where !door.isHittable { app.swipeUp() }
+        XCTAssertTrue(door.label.hasPrefix("Notebook")); XCTAssertGreaterThan(door.frame.width, 80, "the word is not beside the printer")
+        let charge = app.buttons["edc-charge-tonight"]; for _ in 0..<3 where !charge.isHittable { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(charge.isHittable); XCTAssertGreaterThan(charge.frame.minY, door.frame.minY, "Charge is not under the heading"); shot("home-edc")
+        XCUIDevice.shared.appearance = .dark; sleep(1); shot("home-edc-night"); XCUIDevice.shared.appearance = .light
         // The choices stay on the device: begin with none, whatever ran before.
         tap("edc-notebook"); onAll("template-free"); part(3, "free to write on")
         tap("notebook-part-3"); XCTAssertTrue(app.buttons["template-cancel"].waitForExistence(timeout: 5)); shot("tp-picker"); app.swipeUp(); shot("tp-picker-2")

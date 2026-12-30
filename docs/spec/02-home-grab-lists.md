@@ -2837,7 +2837,9 @@ the app's note says the pouch was also changed there (`Block.pouch`). Merging tw
 photos. A copy of a pouch is a plain thing. A thing gone or not in use is not asked for.
 
 **Screens.** `EDCHome.swift`: the frame (`home-edc-frame`, `edc-0…`, `edc-setup`, `edc-notebook`, `edc-edit-list`) and Your EDCs
-(`edcs-page`). `EDCScreen.swift`: the pouch (`edc-page`, `edc-tick-n`, `edc-charge-n`, `edc-move-n`, `edc-go`, `edc-restart`,
+(`edcs-page`). The frame's heading row (0.142, his yes 30 Dec 2026): EDC, Charge tonight, Care, the printer with the word
+"Notebook" (until 0.141 only the printer), the pen. Where that is wider than the frame (most iPhones with something to charge)
+`ViewThatFits` takes two rows: EDC, Notebook, pen; under it Charge tonight and Care, from the left; at the largest text sizes one under the other. `EDCScreen.swift`: the pouch (`edc-page`, `edc-tick-n`, `edc-charge-n`, `edc-move-n`, `edc-go`, `edc-restart`,
 `edc-add`), Edit (`edc-edit-…`), Add (`edc-add-page`), a photo, the thing (`edc-thing-page`) and its steps (`edc-howto-…`). Photo
 places in the rows show only when at least one thing in the pouch has a photo.
 

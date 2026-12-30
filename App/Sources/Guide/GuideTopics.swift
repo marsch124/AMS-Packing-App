@@ -270,11 +270,11 @@ extension HowItWorksScreen {
             L("Dot at the Library heading: the sync \u{2014} green, orange, red or grey."),
             L("Orange \u{201C}Sample\u{201D} tag: one of the sample things, never one of yours."),
             L("Red line above a button: what is still missing."),
-            L("Pen in a circle: edit what is beside it. Printer: the folded notebook."),
+            L("Pen in a circle: edit what is beside it. Printer with the word Notebook: the folded notebook."),
             L("The word Example on a thing in an EDC pouch: invented, not yours yet."),
             L("Blue bag, violet battery and orange wrench on an EDC pouch: packed, charge, care. A green tick beside the figure: that one is right."),
             L("\u{2298} in an EDC pouch: left behind, this time only; \u{21BB} takes it back. Ticks, charges and \u{2298} clear themselves 6 hours after your last tap."),
-            L("Green \u{201C}All charged\u{201D} beside EDC on Home: no battery left to charge. Violet \u{201C}Charge tonight\u{201D}: how many there are."),
+            L("Green \u{201C}All charged\u{201D} at EDC on Home: no battery left to charge. Violet \u{201C}Charge tonight\u{201D}: how many there are."),
             L("The word Resting under a battery: not charged for three months. Plug with a cable: which cable it needs."),
             L("Red \u{201C}Not back\u{201D} on an EDC pouch: missing since you came home; tick it back, or pack it again."),
             L("Small pouch icons behind a name, on the page of two pouches: the pouches it belongs to."),
@@ -297,7 +297,7 @@ extension HowItWorksScreen {
             L("On the emergency page, gold is allergies and medicines, brown is the first aid kit."),
             L("Numbered circle on a picture in this guide: the line with the same number explains it."),
             L("Part colours: Home blue, Trips green, Templates violet, Care orange, To do red, Settings grey. (Inventory has its own app, AMS Inventory, in indigo.)"),
-            L("The main button is always full colour; a button that is only a symbol has a word beside it, except \u{FF0B}, the pen, the printer and the gear."),
+            L("The main button is always full colour; a button that is only a symbol has a word beside it, except \u{FF0B}, the pen and the gear."),
         ]),
     ]
 }

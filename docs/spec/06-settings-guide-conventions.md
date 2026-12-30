@@ -964,6 +964,7 @@ against `Releases.swift`):
 
 | Version | Date | Title | Lines | Gist |
 |---|---|---|---|---|
+| 0.142 | 30 Dec 2026 | The notebook is easier to find | C2 | The word Notebook beside the printer on Home; Charge and Care under the heading where the row is too short (spec 02 §18) |
 | 0.141 | 30 Dec 2026 | The notebook: 50 templates to print | N12 C2 | Eight parts, each free or one of 50 templates; chooser with search (spec 02 §18b-2) |
 | 0.138 | 28 Dec 2026 | EDC pouches: a fresh start after 6 hours, and leave behind | N2 C4 | Ticks, charges and ⊘ clear 6 h after the last tap; ⊘ leave behind; coloured icons (spec 02 §18) |
 | 0.137 | 27 Dec 2026 | Your four EDC pouches, filled | N8 | Example things with pictures in the four EDC pouches (spec 02 §18) |
