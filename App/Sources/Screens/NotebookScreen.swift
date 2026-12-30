@@ -24,6 +24,9 @@ struct NotebookScreen: View {
     @AppStorage("ams.notebook.pouch") private var pouchId = ""
     /// The week on part 1, counted from this one ("" = none).
     @AppStorage("ams.notebook.week") private var weekAhead = ""
+    /// What the eight parts are printed as (names with commas between; empty = free to write on).
+    @AppStorage("ams.notebook.parts") private var partsKept = ""
+    @State private var choosing: Part?
     @AppStorage("ams.notebook.keep") private var keep = true
     /// Where Mail's ready mail goes, on this device only.
     @AppStorage("ams.notebook.mail") private var mailTo = ""
@@ -45,11 +48,13 @@ struct NotebookScreen: View {
     @State private var printed: PrintEnd?
     #endif
 
+    struct Part: Identifiable { let id: Int }
     enum Page: String, Identifiable { case shelf, folds, icons; var id: String { rawValue } }
 
     private var fold: NotebookFold { NotebookFold(rawValue: foldRaw) ?? .booklet }
     private var size: NotebookSize { NotebookSize(rawValue: sizeRaw) ?? .a4 }
     private var pattern: NotebookPattern { NotebookPattern(rawValue: patternRaw) ?? .dots }
+    private var parts: [Int: NotebookTemplate] { NotebookTemplate.parts(partsKept) }
     private var cutA4: Bool { size != .a4 && onA4 }
 
     var body: some View {
@@ -95,9 +100,11 @@ struct NotebookScreen: View {
 
                     heading("The next one", blue)
                     let sheets = sheets(refs, library)
-                    SheetPreview(sheets: sheets, cutA4: cutA4, key: "\(refs) \(foldRaw) \(cutA4) \(icons) \(sheets.first?.list?.names ?? []) \(pouchId) \(sheets.first?.week?.days ?? [])").equatable()
+                    SheetPreview(sheets: sheets, cutA4: cutA4, key: "\(refs) \(foldRaw) \(cutA4) \(icons) \(sheets.first?.list?.names ?? []) \(pouchId) \(sheets.first?.week?.days ?? []) \(partsKept)").equatable()
                     Text(refs.count == 1 ? "Notebook \(refs[0].number)" : "Notebooks \(refs[0].number) to \(refs[refs.count - 1].number), \(refs.count) on one A4")
                         .font(.system(.footnote)).foregroundStyle(Theme.muted).accessibilityIdentifier("notebook-number")
+                    Text("What is on each part").font(.system(.subheadline, weight: .semibold)).foregroundStyle(blue)
+                    if let first = sheets.first { partTiles(first, icons).disabled(reading).opacity(reading ? 0.45 : 1) }
                     choice("Paper") {
                         Picker("Paper", selection: $sizeRaw) { ForEach(NotebookSize.allCases, id: \.rawValue) { Text($0.title).tag($0.rawValue) } }
                             .pickerStyle(.segmented).labelsHidden().accessibilityIdentifier("notebook-size")
@@ -122,9 +129,9 @@ struct NotebookScreen: View {
                     choice("To write on") {
                         HStack(spacing: 8) { ForEach(NotebookPattern.allCases, id: \.rawValue) { tile($0) } }
                     }
-                    DropDown(title: "Part 1: week", heading: .beside, options: weeks, selected: weekAhead, id: "notebook-week", tint: blue, blank: "None") { weekAhead = $0 }
+                    DropDown(title: "Part 1: week", heading: .beside, options: weeks, selected: weekAhead, id: "notebook-week", tint: blue, blank: "None") { weekAhead = $0; if !$0.isEmpty { put(nil, on: 1) } }
                     DropDown(title: "Part 8: list of", heading: .beside, options: pouches.map { ($0.id, $0.name) },
-                             selected: pouches.contains { $0.id == pouchId } ? pouchId : "", id: "notebook-pouch", tint: blue, blank: "None") { pouchId = $0 }
+                             selected: pouches.contains { $0.id == pouchId } ? pouchId : "", id: "notebook-pouch", tint: blue, blank: "None") { pouchId = $0; if !$0.isEmpty { put(nil, on: 8) } }
                     if let n = sheets.first?.list?.names.count, n > Notebook.listHolds(size, icons: icons.count) {
                         note("\(Notebook.listHolds(size, icons: icons.count) - 1) of its \(n) things fit; the page says how many more there are.")
                     }
@@ -174,6 +181,9 @@ struct NotebookScreen: View {
             case .icons: NotebookIconsScreen().environmentObject(model)
             }
         }
+        .sheet(item: $choosing) { p in
+            NotebookTemplatePicker(part: p.id, now: parts[p.id], free: isFree(p.id), pattern: pattern) { choose($0, on: p.id, all: $1) }
+        }
         #if os(iOS)
         .fullScreenCover(isPresented: $scanning) {
             DocumentCamera { source, wrong in
@@ -215,7 +225,43 @@ struct NotebookScreen: View {
             list = (p.name, library.edcRows(id: pouchId, today: Today.local).map(\.item.name))
         }
         let week = Int(weekAhead).flatMap { NotebookWeek(today: Today.local, ahead: $0) }
-        return refs.map { NotebookSheet(fold: fold, ref: $0, icons: icons, list: list, week: week) }
+        return refs.map { NotebookSheet(fold: fold, ref: $0, icons: icons, list: list, week: week, parts: parts) }
+    }
+
+    /// A pouch removed since then prints no list, so part 8 is free again.
+    private func isFree(_ n: Int) -> Bool { parts[n] == nil && !(n == 1 && !weekAhead.isEmpty) && !(n == 8 && model.library.edcPouches().contains { $0.id == pouchId }) }
+
+    private func put(_ t: NotebookTemplate?, on n: Int) { var p = parts; p[n] = t; partsKept = NotebookTemplate.kept(p) }
+
+    /// The last choice counts: a template on part 1 takes the week's place, one on part 8 the list's.
+    private func choose(_ t: NotebookTemplate?, on part: Int, all: Bool) {
+        for n in all ? Array(1...8) : [part] {
+            put(t, on: n)
+            if n == 1 { weekAhead = "" }
+            if n == 8 { pouchId = "" }
+        }
+    }
+
+    /// The eight parts, upright and in order, as they print; a tap chooses what a part is.
+    private func partTiles(_ s: NotebookSheet, _ icons: [NotebookIcon]) -> some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
+            ForEach(1...8, id: \.self) { n in
+                let t = s.parts[n], name = t?.title ?? (n == 1 ? s.week.map { "Week \($0.number)" } : n == 8 ? s.list?.title : nil)
+                let tint = t.map { TemplateLook.tint($0.group) } ?? (name == nil ? Theme.muted : AppSection.home.color)
+                Button { choosing = Part(id: n) } label: {
+                    VStack(spacing: 3) {
+                        PartPicture(page: n, sheet: s, key: "\(partsKept) \(patternRaw) \(sizeRaw) \(s.ref?.number ?? 0) \(icons) \(s.week?.days ?? []) \(s.list?.title ?? "") \(s.list?.names ?? [])").equatable()
+                            .overlay(Rectangle().stroke(name == nil ? Theme.faint : tint, lineWidth: name == nil ? 1 : 2))
+                        Text("\(n)  \(name ?? "Free")").font(.system(.footnote, weight: name == nil ? .regular : .semibold)).foregroundStyle(tint)
+                            .lineLimit(2, reservesSpace: true).multilineTextAlignment(.center).minimumScaleFactor(0.85)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).focusEffectDisabled()
+                .accessibilityLabel("Part \(n): \(name ?? "free to write on"). Change").accessibilityIdentifier("notebook-part-\(n)")
+            }
+        }
+        .frame(maxWidth: 520)
     }
 
     private var weeks: [(value: String, label: String)] {
@@ -328,11 +374,12 @@ struct NotebookScreen: View {
         problem = ""; said = ""
         let library = model.library
         let refs = library.nextNotebooks(cutA4 ? Notebook.onA4(size) : 1, seen: highest, today: Today.local, size: size, pattern: pattern)
-        let pdf = Notebook.pdf(sheets(refs, library), cutA4: cutA4)
+        let sheets = sheets(refs, library), parts = sheets.first?.parts ?? [:]          // as they are now, whatever he taps while it prints
+        let pdf = Notebook.pdf(sheets, cutA4: cutA4)
         guard !pdf.isEmpty else { problem = "The page could not be made."; return }
         let paper = Notebook.paper(size, cutA4: cutA4).size
         // A screen test never opens a printer's window.
-        if AMSPackingApp.testing { took(refs); return }
+        if AMSPackingApp.testing { took(refs, parts); return }
         #if os(iOS)
         let c = UIPrintInteractionController.shared
         let info = UIPrintInfo(dictionary: nil)
@@ -345,7 +392,7 @@ struct NotebookScreen: View {
         c.delegate = PaperChooser.shared
         let up = c.present(animated: true) { c, done, wrong in
             c.showsNumberOfCopies = true
-            if done { took(refs) } else if let wrong { problem = "Not printed: \(wrong.localizedDescription)" }
+            if done { took(refs, parts) } else if let wrong { problem = "Not printed: \(wrong.localizedDescription)" }
         }
         if !up { problem = "This iPhone cannot print now." }
         #else
@@ -369,12 +416,12 @@ struct NotebookScreen: View {
             op.jobTitle = "Notebook"; op.showsPrintPanel = false
             if let window {
                 let end = PrintEnd { done in
-                    if done { took(refs) } else { problem = "Not printed." }
+                    if done { took(refs, parts) } else { problem = "Not printed." }
                     printed = nil
                 }
                 printed = end                                       // held until the print says how it went
                 op.runModal(for: window, delegate: end, didRun: #selector(PrintEnd.ran(_:success:info:)), contextInfo: nil)
-            } else if op.run() { took(refs) } else { problem = "Not printed." }
+            } else if op.run() { took(refs, parts) } else { problem = "Not printed." }
         }
         if let window {
             // The next turn: the print window has gone by then, and another can come up.
@@ -384,8 +431,8 @@ struct NotebookScreen: View {
     }
 
     /// Printed: only now are the numbers taken, so a print he cancels leaves no gap.
-    private func took(_ refs: [NotebookRef]) {
-        let ok = model.change(undoable: false) { $0.keepPrinted(refs, device: SyncCard.device) }
+    private func took(_ refs: [NotebookRef], _ parts: [Int: NotebookTemplate]) {
+        let ok = model.change(undoable: false) { $0.keepPrinted(refs, device: SyncCard.device, parts: parts) }
         if ok { said = refs.count == 1 ? "Notebook \(refs[0].number) printed." : "Notebooks \(refs[0].number) to \(refs[refs.count - 1].number) printed." }
         else { problem = "Printed, but its number could not be kept: the next one will carry it too. Their pages stay apart all the same." }
     }
@@ -432,7 +479,7 @@ struct NotebookScreen: View {
                     pages.append(p)
                 }
             }
-            ShelfReader.shared.readNew()
+            ShelfReader.shared.readNew(model.library)
             // The camera has closed before the result opens: a page opened meanwhile would be dropped.
             try? await Task.sleep(for: .milliseconds(600))
             reading = false; step = ""; count()
@@ -773,7 +820,7 @@ struct ScanSheet: View {
                 shelved[n] = try ShelfKeeper.shelf.add(jpeg: jpeg, page: p.page, ref: p.ref, folders: Dictionary((icons + p.own).map { ($0, icon($0).name) }, uniquingKeysWith: { a, _ in a }), at: result.at)
             }
             if unkept.remove(n) != nil { problem = unkept.isEmpty ? "" : Self.notKept(unkept.count, result.wrong ?? "") }
-            ShelfReader.shared.readNew()
+            ShelfReader.shared.readNew(model.library)
         } catch {
             unkept.insert(n)
             problem = Self.notKept(unkept.count, error.localizedDescription)

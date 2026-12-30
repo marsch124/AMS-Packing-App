@@ -88,6 +88,8 @@ public struct PrintedNotebook: Equatable, Sendable, Identifiable {
     public var icons: [NotebookIcon]
     /// "iPhone" or "Mac".
     public var device: String
+    /// What its parts were printed as.
+    public var parts: [Int: NotebookTemplate] = [:]
     public var id: String { ref.id }
 }
 
@@ -134,7 +136,8 @@ extension Library {
             let ref = NotebookRef(id: String(key.dropFirst(Library.notebookPrefix.count)), number: Int(n), start: v["start"]?.stringValue ?? "",
                                   size: NotebookSize(rawValue: v["size"]?.stringValue ?? "") ?? .a4,
                                   pattern: NotebookPattern(rawValue: v["pattern"]?.stringValue ?? "") ?? .dots, icons: icons.map(\.id))
-            return PrintedNotebook(ref: ref, icons: icons, device: v["device"]?.stringValue ?? "")
+            return PrintedNotebook(ref: ref, icons: icons, device: v["device"]?.stringValue ?? "",
+                                   parts: NotebookTemplate.parts(v["parts"]?.stringValue ?? ""))
         }.sorted { ($0.ref.number, $0.ref.start, $0.id) < ($1.ref.number, $1.ref.start, $1.id) }
     }
 
@@ -151,15 +154,18 @@ extension Library {
     }
 
     /// Printed: now the number is taken.
-    public mutating func keepPrinted(_ refs: [NotebookRef], device: String) {
+    public mutating func keepPrinted(_ refs: [NotebookRef], device: String, parts: [Int: NotebookTemplate] = [:]) {
         let icons = notebookIcons()
         for r in refs {
-            meta[Library.notebookPrefix + r.id] = .object([
+            var note: [String: JSONValue] = [
                 "number": .number(Double(r.number)), "start": .string(r.start), "size": .string(r.size.rawValue), "pattern": .string(r.pattern.rawValue),
                 "device": .string(device),
                 "icons": .array(r.icons.compactMap { id in icons.first { $0.id == id } }
                     .map { .object(["id": .string($0.id), "name": .string($0.name), "icon": .string($0.icon)]) }),
-            ])
+            ]
+            // The printed code has no room for it, and older versions pass over a key they do not know.
+            if !parts.isEmpty { note["parts"] = .string(NotebookTemplate.kept(parts)) }
+            meta[Library.notebookPrefix + r.id] = .object(note)
         }
     }
 

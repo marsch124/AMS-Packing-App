@@ -254,6 +254,36 @@ final class AMSPackingUITests: XCTestCase {
         XCTAssertTrue(any("edc-careday-next").waitForExistence(timeout: 5)); shot("th-careday"); tap("edc-care-close")
     }
 
+    /// Templates (0.141): one on a part, found by its name; it takes the week's place; one on all eight; free again.
+    func testNotebookTemplates() {
+        let app = launch("-uiTestingEDC")
+        func shot(_ n: String) { let a = XCTAttachment(screenshot: app.screenshot()); a.name = n; a.lifetime = .keepAlways; add(a) }
+        func tap(_ id: String) {
+            let b = app.buttons[id]
+            XCTAssertTrue(b.waitForExistence(timeout: 10), "no \(id)")
+            for _ in 0..<5 where !b.isHittable { app.swipeUp() }
+            b.tap()
+        }
+        // The tiles are above the drop-downs: back up to them first.
+        func up() { for _ in 0..<5 where !(app.buttons["notebook-part-1"].exists && app.buttons["notebook-part-1"].isHittable) { app.swipeDown(velocity: .slow) } }
+        func part(_ n: Int, _ says: String) { XCTAssertTrue(app.buttons["notebook-part-\(n)"].waitForExistence(timeout: 5), "no part \(n)"); XCTAssertEqual(app.buttons["notebook-part-\(n)"].label, "Part \(n): \(says). Change") }
+        func onAll(_ id: String) { tap("notebook-part-8"); app.segmentedControls["template-all"].buttons["All 8 parts"].tap(); tap(id); XCTAssertTrue(app.buttons["template-cancel"].waitForNonExistence(timeout: 5)) }
+        // The choices stay on the device: begin with none, whatever ran before.
+        tap("edc-notebook"); onAll("template-free"); part(3, "free to write on")
+        tap("notebook-part-3"); XCTAssertTrue(app.buttons["template-cancel"].waitForExistence(timeout: 5)); shot("tp-picker"); app.swipeUp(); shot("tp-picker-2")
+        let find = app.textFields["template-search"]
+        find.tap(); find.typeText("recipe"); shot("tp-found"); tap("template-recipe")
+        XCTAssertTrue(app.buttons["template-cancel"].waitForNonExistence(timeout: 5)); part(3, "Recipe"); part(4, "free to write on")
+        tap("notebook-week"); tap("notebook-week-0"); up(); XCTAssertTrue(app.buttons["notebook-part-1"].label.contains("Week"))
+        tap("notebook-part-1"); tap("template-month"); part(1, "Month"); shot("tp-parts")
+        XCUIDevice.shared.appearance = .dark; sleep(1); shot("tp-night"); tap("notebook-part-3"); sleep(1); shot("tp-night-picker"); tap("template-cancel"); XCUIDevice.shared.appearance = .light
+        onAll("template-day")
+        part(1, "Day by the hour"); part(3, "Day by the hour"); part(8, "Day by the hour"); shot("tp-all")
+        for _ in 0..<4 where !(app.buttons["notebook-print"].exists && app.buttons["notebook-print"].isHittable) { app.swipeDown() }
+        tap("notebook-print"); XCTAssertTrue(app.staticTexts["notebook-said"].waitForExistence(timeout: 5))
+        onAll("template-free"); up(); part(1, "free to write on"); part(8, "free to write on")
+    }
+
     /// The notebook's shelf (0.139): an own icon is made, a notebook printed (no printer in a test), a scanned
     /// page kept, found by its handwriting, looked at and removed.
     func testNotebookShelf() {
@@ -267,7 +297,7 @@ final class AMSPackingUITests: XCTestCase {
         }
         tap("edc-notebook")
         XCTAssertTrue(app.buttons["notebook-print"].waitForExistence(timeout: 10)); shot("nb-print")
-        tap("notebook-folds"); XCTAssertTrue(app.buttons["folds-done"].waitForExistence(timeout: 10)); shot("nb-folds"); app.swipeUp(); shot("nb-folds-2"); tap("folds-done")
+        tap("notebook-folds"); XCTAssertTrue(app.buttons["folds-done"].waitForExistence(timeout: 10)); XCTAssertTrue(app.descendants(matching: .any)["folds-print"].firstMatch.exists); shot("nb-folds"); app.swipeUp(); shot("nb-folds-2"); tap("folds-done")
         app.segmentedControls["notebook-size"].buttons["A6"].tap(); shot("nb-a6"); app.segmentedControls["notebook-size"].buttons["A4"].tap()
         tap("notebook-pattern-squares"); shot("nb-choices")
         tap("notebook-pouch"); tap("notebook-pouch-1")

@@ -18,6 +18,22 @@ struct Release: Identifiable {
 
 enum Releases {
     static let all: [Release] = [
+        Release(version: "0.141", date: "30 Dec 2026", title: "The notebook: 50 templates to print",
+                new: ["50 templates for the notebook. Before, a part was empty with dots, lines or squares; only part 1 could be a week and part 8 a pouch\u{2019}s list. Now each of the 8 parts can be a template of its own.",
+                      "\u{201C}What is on each part\u{201D} on the Notebook page shows the 8 parts as they print. Tap one to choose. \u{201C}All 8 parts\u{201D} puts the same template on the whole sheet, and \u{201C}Free to write on\u{201D} brings the empty part back.",
+                      "Plan (9): Day by the hour, Three things today, Week, Month, Year, Chores of the week, Habits, Timetable, Project.",
+                      "Lists (8): To do, To do in two columns, Shopping, Packing, Gift ideas, Holiday countdown, Lent and borrowed, To read and watch.",
+                      "Notes (8): Meeting, Notes with cues, Phone call, Contacts, For and against, Urgent or important, Mind map, Diary.",
+                      "Paper (5): Small squares, Triangles, Writing lines, Music, Storyboard.",
+                      "Food (3): Recipe, Meals of the week, Coffee tasting.",
+                      "On the way (4): Travel day, Expenses, Car log, Measurements.",
+                      "Sport and health (8): Workout, Training week, Race day, Dive, Golf card, Medicines, Blood pressure, Health card.",
+                      "Games (5): Sudoku, Dots and boxes, Noughts and crosses, Battleships, Score sheet. Each notebook gets a new sudoku with exactly one answer.",
+                      "Find a template by its name or its group.",
+                      "Every template prints on A5 and A6 too, and with your own icons at the foot. The full ones (Habits, Day by the hour, Health card, Golf card) are very small on A6: take A4 or A5 for them."],
+                changed: ["How to fold now begins with how to print: at full size (100 %), on one side. Before, it began with the first fold.",
+                          "The last choice counts: a template on part 1 takes the week\u{2019}s place, one on part 8 the list\u{2019}s, and the other way round.",
+                          "Scanning, circling an icon and the shelf work as before. The search in your handwriting leaves out the template\u{2019}s printed words. Two cases keep them: a page scanned on a device that still has an older version, or on one that iCloud has not brought the notebook to yet."]),
         Release(version: "0.140", date: "28 Dec 2026", title: "EDC pouches: headings, care, photos with dots, trips, cards and an emergency page",
                 new: ["Headings in a pouch. Before, a pouch was one long list. Now Edit has \u{201C}A new heading\u{201D}: write it, then drag it to its place. A thing belongs to the heading above it. When everything under a heading is right, it turns green and folds; tap it to open it, and it stays open.",
                       "Single examples. Before, the example things came all together with Set up. Now + Add shows the examples of that pouch with their pictures, and you pick one at a time. A thing you have already is put in as it is, not added twice.",
