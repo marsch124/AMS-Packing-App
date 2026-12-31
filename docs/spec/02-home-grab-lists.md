@@ -3147,6 +3147,13 @@ has). The printed words of the page are covered first, all but the names on a po
 wants every word typed, ignores capitals and accents, and looks in the words, the folders (the name now and the name then) and "notebook 12".
 With nothing found it says how many pages are not read yet, and how many could not be read.
 
+**Two looks (0.146).** The first look for the square codes: Core Image on the whole picture, Vision on 12 overlapping pieces. When a page is
+missing (`Notebook.missing`: nothing found; or the picture has room for one more part and a notebook has fewer than 8 pages, or it has room for
+one more whole notebook) a closer look follows: 30 overlapping pieces, grey, twice as large, through both readers. A page the first look found
+is kept as it was. Half a part of slack, for a picture cut to the paper's edge. A picture filled by one page, or of a whole sheet
+that was read, gets no second look; one with much table around its pages does. Stop reading ends the closer look too. Measured on a simulated iPhone, two A5 on
+one A4: first look 0 to 6 of 16, both 15 or 16 of 16.
+
 **Limits.** Four A6 notebooks on an uncut A4 are too small to scan at once: cut them apart first. One scan of two uncut A5 works.
 A page of an A6 is 37 × 52 mm; its icons are 3 mm.
 

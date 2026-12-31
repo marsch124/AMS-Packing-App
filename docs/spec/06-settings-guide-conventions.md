@@ -964,6 +964,7 @@ against `Releases.swift`):
 
 | Version | Date | Title | Lines | Gist |
 |---|---|---|---|---|
+| 0.146 | 31 Dec 2026 | Scanning finds more pages | C2 | A second, closer look for square codes where a page is missing (02 §18, Limits) |
 | 0.145 | 31 Dec 2026 | Your pouches: lend, test, ask and touch | N8 C2 | Lent out, the surprise test, what-if cards, check by voice, a sticker that opens a pouch (02 §18e) |
 | 0.144 | 31 Dec 2026 | Your pen comes back in | N9 C2 | Ticks and lines of To do pages, what is open printed again, habits counted by month, written dates to the calendar (02 §18b-4) |
 | 0.143 | 30 Dec 2026 | The notebook fills itself in | N9 C2 | Ready-made and own notebooks, the week with his calendar, Sunday reminder, ten words, front page, emergency page abroad (02 §18b-3) |

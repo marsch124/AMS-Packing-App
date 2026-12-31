@@ -511,7 +511,9 @@ public enum Notebook {
 
     /// Every part of the notebook in a scan — one part or the whole sheet, any way up — by its square
     /// code, with the icons circled on it. Slow: off the main thread.
-    public static func read(_ scan: CGImage) -> [Read] {
+    public static func read(_ scan: CGImage) -> [Read] { read(scan, onlyCloser: false) }
+    /// `onlyCloser`: without the first look, for a test of the second one.
+    static func read(_ scan: CGImage, onlyCloser: Bool) -> [Read] {
         guard let grey = Grey(scan) else { return [] }
         var out: [Read] = [], seen = Set<String>()
         func take(_ found: [(says: String, corners: [CGPoint])]) { for code in found {
@@ -524,7 +526,7 @@ public enum Notebook {
             out.append(Read(page: page, circled: NotebookDoor.allCases.filter { circled(doorX[$0]!, footY, t, grey) }, ref: new?.ref, own: own, image: picture,
                             room: Double(scan.width * scan.height) / Double(part.width * part.height * abs(t.a * t.d - t.b * t.c))))
         } }
-        take(codes(scan))
+        if !onlyCloser { take(codes(scan)) }
         // The first look can pass over a page (0.146): look closer, but only where one is missing.
         if missing(out) { take(closer(scan)) }
         return out.sorted { ($0.ref?.number ?? 0, $0.ref?.id ?? "", $0.page) < ($1.ref?.number ?? 0, $1.ref?.id ?? "", $1.page) }
@@ -534,19 +536,17 @@ public enum Notebook {
     static func missing(_ found: [Read]) -> Bool {
         guard let room = found.map(\.room).max() else { return true }
         let books = Dictionary(grouping: found) { $0.ref?.id ?? "" }.values
-        return Double(found.count + 1) <= room && (books.contains { $0.count < 8 } || room >= Double(8 * (books.count + 1)))
+        // Half a part to spare: a picture cut to the paper's edge measures a little under its eight.
+        return Double(found.count) + 0.5 <= room && (books.contains { $0.count < 8 } || room + 0.5 >= Double(8 * (books.count + 1)))
     }
 
-    /// Every square code in the picture with its corners in pixels, y down. Two readers, for they miss
-    /// different things: Core Image reads the small codes of a whole sheet, which Vision passes over
-    /// in a large picture; Vision reads blurred ones — piece by piece, so they are large enough.
     /// The second, closer look (0.146): small pieces, twice as large, through both readers. On an iPhone the first
     /// look sometimes passes over a page; this one takes longer, so it is only for a sheet with pages missing.
     private static func closer(_ scan: CGImage) -> [(says: String, corners: [CGPoint])] {
         let W = CGFloat(scan.width), H = CGFloat(scan.height), cols = 6, rows = 5, wide = W * 0.25, high = H * 0.28, by: CGFloat = 2
         var out: [(String, [CGPoint])] = []
         let d = CIDetector(ofType: CIDetectorTypeQRCode, context: nil, options: [CIDetectorAccuracy: CIDetectorAccuracyHigh])
-        for row in 0..<rows { for col in 0..<cols { autoreleasepool {
+        for row in 0..<rows { for col in 0..<cols where !Task.isCancelled { autoreleasepool {
             let piece = CGRect(x: (W - wide) * CGFloat(col) / CGFloat(cols - 1), y: (H - high) * CGFloat(row) / CGFloat(rows - 1), width: wide, height: high).integral
             guard let part = scan.cropping(to: piece),
                   let ctx = CGContext(data: nil, width: Int(CGFloat(part.width) * by), height: Int(CGFloat(part.height) * by), bitsPerComponent: 8, bytesPerRow: 0,
@@ -569,6 +569,9 @@ public enum Notebook {
         return out
     }
 
+    /// Every square code in the picture with its corners in pixels, y down. Two readers, for they miss
+    /// different things: Core Image reads the small codes of a whole sheet, which Vision passes over
+    /// in a large picture; Vision reads blurred ones — piece by piece, so they are large enough.
     private static func codes(_ scan: CGImage) -> [(says: String, corners: [CGPoint])] {
         let W = CGFloat(scan.width), H = CGFloat(scan.height)
         var out: [(String, [CGPoint])] = []

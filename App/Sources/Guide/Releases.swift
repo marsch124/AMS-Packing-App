@@ -18,6 +18,9 @@ struct Release: Identifiable {
 
 enum Releases {
     static let all: [Release] = [
+        Release(version: "0.146", date: "31 Dec 2026", title: "Scanning finds more pages",
+                changed: ["Scanning can take a few seconds longer when there is room in the picture for more pages, or no page is found: the app is looking closer. \u{201C}Stop reading\u{201D} ends that too."],
+                fixed: ["Scan pages looks twice. Before, it looked at a picture once and could pass over a page, above all on A5, when the paper was a little crooked, or with two notebooks on one A4. Now, when there is room in the picture for a page it did not find, it looks again, closer. Pages it still cannot read are named as missing, as before."]),
         Release(version: "0.145", date: "31 Dec 2026", title: "Your pouches: lend, test, ask and touch",
                 new: ["Lent out. Before, a thing you gave away was still asked for by its pouch. Now press Lend on its page, or hold its line and choose \u{201C}Lent out\u{2026}\u{201D}: who has it and since when. The check leaves it out, and the pouch says \u{201C}1 lent out\u{201D}. \u{201C}Back home\u{201D} brings it back, not ticked. Its place on the list stays.",
                       "A thing you marked \u{201C}Lent to\u{2026}\u{201D} on its own page before counts for the pouches too.",

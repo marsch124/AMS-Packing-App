@@ -706,15 +706,18 @@ final class ReadingTurn {
     enum End { case read(Pages), stopped }
     private var waiting: CheckedContinuation<End, Never>?
     private var stopped = false
+    private var work: Task<Pages, Never>?
 
     func wait(_ work: @escaping @Sendable () -> Pages) async -> End {
         if stopped { return .stopped }
         return await withCheckedContinuation { c in
             waiting = c
-            Task { let got = await Task.detached(priority: .userInitiated) { work() }.value; finish(.read(got)) }
+            let run = Task.detached(priority: .userInitiated) { work() }
+            self.work = run
+            Task { let got = await run.value; finish(.read(got)) }
         }
     }
-    func stop() { stopped = true; finish(.stopped) }
+    func stop() { stopped = true; work?.cancel(); finish(.stopped) }
     private func finish(_ end: End) { let c = waiting; waiting = nil; c?.resume(returning: end) }
 }
 

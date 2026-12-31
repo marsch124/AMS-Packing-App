@@ -61,13 +61,23 @@ final class NotebookTests: XCTestCase {
         }
     }
 
+    /// The closer look alone reads a whole sheet, and its circles.
+    func testTheCloserLookReadsPagesAndCircles() throws {
+        let s = sheet(.booklet, .a5, .lines)
+        let read = Notebook.read(try XCTUnwrap(photo([s], cutA4: false, k: 3.6 / Notebook.scale(.a5), turn: 0.02) { ring in
+            ring(1, Notebook.doorX[.paragon]!, Notebook.footY); ring(3, Notebook.ownX[1], Notebook.ownY); ring(8, Notebook.doorX[.mail]!, Notebook.footY)
+        }), onlyCloser: true)
+        XCTAssertEqual(read.map(\.page), Array(1...8))
+        for r in read { XCTAssertEqual(r.circled, r.page == 1 ? [.paragon] : r.page == 8 ? [.mail] : [], "page \(r.page)"); XCTAssertEqual(r.own, r.page == 3 ? ["ZZ"] : [], "page \(r.page)") }
+    }
+
     /// The closer look is only for a picture with room for a page that was not found.
     func testWhenToLookCloser() throws {
         let dot = try XCTUnwrap(CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)?.makeImage())
         func found(_ pages: ClosedRange<Int>, room: Double, id: String = "AAAA") -> [Notebook.Read] {
             pages.map { Notebook.Read(page: $0, circled: [], ref: NotebookRef(id: id, number: 1, start: today, size: .a4, pattern: .dots, icons: []), own: [], image: dot, room: room) }
         }
-        XCTAssertTrue(Notebook.missing([])); XCTAssertTrue(Notebook.missing(found(2...8, room: 8.4))); XCTAssertFalse(Notebook.missing(found(1...8, room: 14)))
+        XCTAssertTrue(Notebook.missing([])); XCTAssertTrue(Notebook.missing(found(2...8, room: 8.4))); XCTAssertFalse(Notebook.missing(found(1...8, room: 14))); XCTAssertTrue(Notebook.missing(found(2...8, room: 7.8))); XCTAssertFalse(Notebook.missing(found(1...8, room: 7.8)))
         XCTAssertFalse(Notebook.missing(found(3...3, room: 1.4))); XCTAssertTrue(Notebook.missing(found(1...8, room: 17)))
         XCTAssertFalse(Notebook.missing(found(1...8, room: 17) + found(1...8, room: 17, id: "BBBB"))); XCTAssertTrue(Notebook.missing(found(1...8, room: 17) + found(1...7, room: 17, id: "BBBB")))
     }
