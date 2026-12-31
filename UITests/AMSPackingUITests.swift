@@ -62,6 +62,8 @@ final class AMSPackingUITests: XCTestCase {
         let inner = s.switches.firstMatch
         if inner.exists { inner.tap() } else { s.tap() }
     }
+    /// What a line says: on the Mac a text keeps its words in its value, on the iPhone in its label.
+    private func words(_ e: XCUIElement) -> String { e.label.isEmpty ? (e.value as? String ?? "") : e.label }
     private func held(_ e: XCUIElement) {
         #if os(macOS)
         e.rightClick()
@@ -186,7 +188,7 @@ final class AMSPackingUITests: XCTestCase {
         let own = app.textFields["edc-cable-own"]; XCTAssertTrue(own.waitForExistence(timeout: 5)); own.tap(); own.typeText("The short grey one")
         shot("ch-cable"); tap("edc-battery-save")
         XCTAssertTrue(app.buttons["edc-battery-save"].waitForNonExistence(timeout: 5))
-        XCTAssertTrue(any("edc-battery-cable").label.contains("grey"), any("edc-battery-cable").label)
+        XCTAssertTrue(words(any("edc-battery-cable")).contains("grey"), words(any("edc-battery-cable")))
         tap("edc-thing-task"); XCTAssertTrue(app.buttons["paragon-task-save"].waitForExistence(timeout: 10)); sleep(1); shot("ch-task")
         tap("paragon-task-save"); XCTAssertTrue(any("edc-task-sent").waitForExistence(timeout: 5))
         tap("edc-thing-done"); tap("edc-charge-done")
@@ -260,10 +262,11 @@ final class AMSPackingUITests: XCTestCase {
         held(app.buttons["edc-thing-3"].firstMatch)
         let used = pressable(app, "Used up: put on To buy"); XCTAssertTrue(used.waitForExistence(timeout: 5), "no menu on the row"); shot("th-row-menu"); used.tap()
         // On the Mac a row's words are part of its button.
-        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'On To buy' OR value CONTAINS 'On To buy'")).firstMatch.waitForExistence(timeout: 5))
+        let on = NSPredicate(format: "label CONTAINS 'On To buy' OR value CONTAINS 'On To buy'")
+        XCTAssertTrue(app.staticTexts.matching(on).firstMatch.waitForExistence(timeout: 5) || app.buttons.matching(on).firstMatch.exists)
         tap("edc-thing-2"); tap("edc-fixed"); XCTAssertTrue(app.buttons["edc-broken"].waitForExistence(timeout: 5)); tap("edc-thing-done")
         // The pouch's own pages.
-        more("Weight"); XCTAssertTrue(any("edc-weight-total").label.contains("305"), any("edc-weight-total").label); shot("th-weight"); tap("edc-weight-done")
+        more("Weight"); XCTAssertTrue(words(any("edc-weight-total")).contains("305"), words(any("edc-weight-total"))); shot("th-weight"); tap("edc-weight-done")
         more("The pouch itself"); type("edc-pouch-brand", "Northbag"); type("edc-pouch-weight", "150"); shot("th-pouch"); tap("edc-pouch-save")
         more("Not needed for a year?"); XCTAssertTrue(any("edc-year-none").waitForExistence(timeout: 10)); shot("th-year"); tap("edc-year-done")
         more("Wish list"); tap("edc-wish-add"); type("edc-wish-name", "Tiny stapler"); tap("edc-wish-photo"); shot("th-wish"); tap("edc-wish-save")
