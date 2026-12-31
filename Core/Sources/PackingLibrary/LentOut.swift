@@ -27,6 +27,7 @@ extension Library {
     public static func setLent(_ it: inout Item, _ mark: LentMark?) {
         if let mark, !jsTrim(mark.to).isEmpty {
             it.extra[LENT_KEY] = .object(["to": .string(jsTrim(mark.to)), "on": .string(mark.on)])
+            it.extra[EDC_NOW_KEY] = nil                   // in no pouch now
         } else {
             it.extra[LENT_KEY] = nil
         }

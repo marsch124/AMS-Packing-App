@@ -23,10 +23,13 @@ struct EDCScreen: View {
     @State private var said = ""
     @State private var cards: EDCCardsPage?
     @Environment(\.scenePhase) private var scenePhase
+    /// Why the check by voice did not start.
+    @State private var voiceNeeds = ""
 
     private enum Window: Identifiable {
         case edit, add, photo(EDCPhoto), thing(String), home, together, task
         case wishes, weight, pouch, year, broken(String)      // 0.140
+        case lend(String), touch                               // 0.145
         var id: String {
             switch self {
             case .edit: return "edit"
@@ -41,6 +44,8 @@ struct EDCScreen: View {
             case .pouch: return "pouch"
             case .year: return "year"
             case .broken(let t): return "broken-\(t)"
+            case .lend(let t): return "lend-\(t)"
+            case .touch: return "touch"
             }
         }
     }
@@ -96,7 +101,7 @@ struct EDCScreen: View {
                         list(rows, tint)
                         notNeeded
                         if !rows.isEmpty {
-                            Text("\u{2298} leaves a thing behind, just this time. Ticks, charges and \u{2298} clear themselves 6 hours after your last tap. \(EDCScreen.holdWords) a thing that is used up or broken.")
+                            Text("\u{2298} leaves a thing behind, just this time. Ticks, charges and \u{2298} clear themselves 6 hours after your last tap. \(EDCScreen.holdWords) a thing that is used up, broken or lent out.")
                                 .font(.system(.footnote)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
                                 .accessibilityIdentifier("edc-help")
                         }
@@ -143,6 +148,13 @@ struct EDCScreen: View {
             case .pouch: EDCPouchCard(pouchId: pouchId).environmentObject(model)
             case .year: EDCNotNeededScreen(pouchId: pouchId).environmentObject(model)
             case .broken(let id): EDCBrokenScreen(thingId: id).environmentObject(model)
+            case .lend(let id): EDCLendScreen(thingId: id).environmentObject(model)
+            case .touch:
+                #if os(iOS)
+                TouchPouchScreen(pouch: p.name)
+                #else
+                EmptyView()
+                #endif
             }
         }
         .edcCards($cards, pouchId: pouchId, model: model)
@@ -217,7 +229,7 @@ struct EDCScreen: View {
 
     /// Said quietly, only when there is something (0.140): a date within a month.
     @ViewBuilder private func quietLines(_ rows: [EDCRow]) -> some View {
-        let soon = rows.filter { $0.broken.isEmpty && !Library.dateSoon($0.item, today: Today.local).isEmpty }.sorted { $0.item.expiry < $1.item.expiry }
+        let soon = rows.filter { $0.out.isEmpty && !Library.dateSoon($0.item, today: Today.local).isEmpty }.sorted { $0.item.expiry < $1.item.expiry }
         if !soon.isEmpty {
             Text("Runs out soon: \(EDCLook.names(soon.map(\.item)))").font(.system(.footnote, weight: .semibold)).foregroundStyle(EDCLook.care)
                 .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("edc-soon")
@@ -248,11 +260,17 @@ struct EDCScreen: View {
                     .accessibilityIdentifier("edc-only-missing")
             }
             Spacer(minLength: 0)
+            #if os(iOS)
+            if rows.contains(where: { !$0.aside && $0.out.isEmpty }) { PouchVoiceDoor(pouchId: pouchId, closed: voiceClosed, needs: $voiceNeeds) }
+            #endif
             Menu {
                 Button("Coming home: everything back?") { window = .home }.accessibilityIdentifier("edc-more-home")
                 if model.library.edcPouches().count > 1 {
                     Button("Check with another pouch") { window = .together }.accessibilityIdentifier("edc-more-together")
                 }
+                #if os(iOS)
+                Button("Touch the pouch: a sticker") { window = .touch }.accessibilityIdentifier("edc-more-touch")
+                #endif
                 Button("Take it on a trip") { cards = .trip }.accessibilityIdentifier("edc-more-trip")
                 Button("New task in PARAGON") { window = .task }.accessibilityIdentifier("edc-more-task")
                 Divider()
@@ -283,6 +301,9 @@ struct EDCScreen: View {
             }
             .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().focusEffectDisabled()
             .accessibilityIdentifier("edc-more")
+        }
+        if !voiceNeeds.isEmpty {
+            Text(voiceNeeds).font(.system(.footnote, weight: .semibold)).foregroundStyle(AppSection.actions.color).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("edc-voice-needs")
         }
         if !said.isEmpty {
             Text(said).font(.system(.footnote, weight: .semibold)).foregroundStyle(EDCLook.paragon).accessibilityIdentifier("edc-task-sent")
@@ -324,12 +345,18 @@ struct EDCScreen: View {
                            tick: { act(r.packed ? "Untick \(r.item.name)" : "Tick \(r.item.name)") { $0.setEDCPacked(id: pouchId, thingId: r.id, !r.packed, today: Today.local) } },
                            charge: { act(r.charged == true ? "Not charged" : "Charged") { $0.setEDCCharged(id: pouchId, thingId: r.id, r.charged != true, today: Today.local) } },
                            aside: { aside(r) }, open: { window = .thing(r.id) })
-                    .edcRowMenu(r, model: model) { window = .broken(r.id) }
+                    .edcRowMenu(r, model: model, lend: { window = .lend(r.id) }, broken: { window = .broken(r.id) })
             }
         }
         .padding(.horizontal, 10)
         .background(RoundedRectangle(cornerRadius: 12).fill(Theme.card))
         .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.line, lineWidth: 1))
+    }
+
+    /// The voice's panel is gone: made right by it, the green panel moves and sounds now.
+    private func voiceClosed(_ was: Bool) {
+        guard !was, model.library.edcStatus(id: pouchId, today: Today.local).ready else { return }
+        celebrate = true; run += 1; GoSound.play()
     }
 
     private func aside(_ r: EDCRow) {
@@ -980,8 +1007,8 @@ struct EDCThingScreen: View {
                     IconMark(path: EDCLook.icon(p.icon), size: 22).foregroundStyle(EDCLook.tint(p.colour))
                     Text(p.name).font(.system(.callout)).foregroundStyle(Theme.ink)
                     Spacer(minLength: 8)
-                    if !Library.brokenWords(it).isEmpty {
-                        EmptyView()                 // broken: it is asked for nowhere (0.140)
+                    if !Library.brokenWords(it).isEmpty || Library.lent(it) != nil {
+                        EmptyView()                 // broken or lent out: it is asked for nowhere (0.140)
                     } else if p.id == at.now {
                         Text("now").font(.system(.footnote, weight: .semibold)).foregroundStyle(green)
                     } else {

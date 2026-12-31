@@ -46,7 +46,7 @@ public struct EDCGroup: Equatable, Sendable, Identifiable {
 
 extension EDCRow {
     /// Still something to do: not packed, not charged, or care due. Left behind and broken are nothing to do.
-    public var waits: Bool { !aside && broken.isEmpty && (!packed || charged == false || !careDue.isEmpty) }
+    public var waits: Bool { !aside && out.isEmpty && (!packed || charged == false || !careDue.isEmpty) }
 }
 
 extension Library {
@@ -215,12 +215,7 @@ extension Library {
         let since = Library.brokenDay(it)
         let holding = edcPouches().filter { $0.contents.contains(thingId) }.map(\.id)
         for id in holding {
-            change(id) { p in
-                p.packed.remove(thingId); p.charged.remove(thingId); p.aside.remove(thingId)
-                // Not looked for on coming home either. Was it the only tick there, that check is over.
-                p.missing.remove(thingId); p.missingWas.remove(thingId)
-                if p.back.remove(thingId) != nil, p.back.isEmpty { p.missing = p.missingWas; p.missingWas = []; p.backAt = "" }
-            }
+            change(id) { $0.takeAway(thingId) }
         }
         _ = updateThing(id: thingId) {
             $0.extra[EDC_NOW_KEY] = nil
@@ -262,7 +257,7 @@ extension Library {
         let limit = addDays(today, -EDC_YEAR)
         guard p.tickedAt.prefix(10) > limit else { return [] }
         let days = Library.edcDays(items.first { $0.id == id })
-        return edcRows(id: id, today: today).filter { $0.broken.isEmpty && (days[$0.id].map { $0 <= limit } ?? false) }.map(\.item)
+        return edcRows(id: id, today: today).filter { $0.out.isEmpty && (days[$0.id].map { $0 <= limit } ?? false) }.map(\.item)
     }
 
     public mutating func keepInEDC(id: String, thingId: String, today: String) { countDays(id, [thingId], today: today) }
@@ -427,6 +422,9 @@ extension Library {
         }
         if let h = have, h.extra[EDC_BROKEN_KEY] != nil {
             return "Your \(h.name) is marked broken. Press Fixed, or give the wish another name."
+        }
+        if let h = have, Library.lent(h) != nil {
+            return "Your \(h.name) is lent out. Press Back home, or give the wish another name."
         }
         guard let thing = have?.id ?? addThing(name: w.name)?.id else { return "Give it a name first." }
         _ = updateThing(id: thing) { it in

@@ -203,7 +203,7 @@ extension Library {
         it.stats.skipped += o.stats.skipped
         if o.stats.lastReviewed > it.stats.lastReviewed { it.stats.lastReviewed = o.stats.lastReviewed }
         // Its marks (lent, parts, label code, shop, value today…): the kept thing's own win.
-        for (key, value) in o.extra where it.extra[key] == nil && key != PAPERS_KEY && key != NOT_SAME_KEY && key != EDC_EXAMPLE_KEY && key != EDC_BROKEN_KEY {
+        for (key, value) in o.extra where it.extra[key] == nil && key != PAPERS_KEY && key != NOT_SAME_KEY && key != EDC_EXAMPLE_KEY && key != EDC_BROKEN_KEY && key != EDC_TESTED_KEY {
             it.extra[key] = value
         }
         // One of the two is his: so is what they become (0.137).

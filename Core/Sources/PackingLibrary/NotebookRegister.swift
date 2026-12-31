@@ -104,7 +104,7 @@ extension Library {
     static let notebookIconsKey = "notebookIcons"
     static let notebookPrefix = "notebook:"
     static let backupNotebooksKey = "notebooks"
-    static func isNotebookNote(_ key: String) -> Bool { key == notebookIconsKey || key.hasPrefix(notebookPrefix) || key.hasPrefix(notebookSetPrefix) || key.hasPrefix(notebookTasksPrefix) || key.hasPrefix(notebookHabitsPrefix) }
+    static func isNotebookNote(_ key: String) -> Bool { key == notebookIconsKey || key.hasPrefix(notebookPrefix) || key.hasPrefix(notebookSetPrefix) || key.hasPrefix(notebookTasksPrefix) || key.hasPrefix(notebookHabitsPrefix) || key.hasPrefix(whatIfPrefix) }
 
     private static func icon(_ v: JSONValue) -> NotebookIcon? {
         guard let id = v["id"]?.stringValue, id.count == 2, let name = v["name"]?.stringValue, !name.isEmpty else { return nil }

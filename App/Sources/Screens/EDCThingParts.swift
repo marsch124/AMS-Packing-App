@@ -109,7 +109,7 @@ struct EDCGroupedRows<Line: View>: View {
 
     var body: some View {
         let parts = parts
-        let settled = Set(parts.filter { $0.head != nil && !$0.all.contains { $0.element.waits || !$0.element.broken.isEmpty } }.map(\.id))
+        let settled = Set(parts.filter { $0.head != nil && !$0.all.contains { $0.element.waits || !$0.element.out.isEmpty } }.map(\.id))
         VStack(spacing: 0) {
             ForEach(Array(parts.enumerated()), id: \.element.id) { n, p in
                 if let h = p.head { heading(h, p, n, settled.contains(p.id)) }
@@ -143,7 +143,7 @@ struct EDCGroupedRows<Line: View>: View {
             HStack(spacing: 6) {
                 Text(h.words).font(.system(.subheadline, weight: .semibold))
                     .foregroundStyle(done ? GroupProgressMark.words(scheme) : Theme.muted).lineLimit(1)
-                if !asked.isEmpty { GroupProgressMark(packed: asked.filter { !$0.element.waits && $0.element.broken.isEmpty }.count, total: asked.count, id: "edc-head-\(n)-progress", word: "right") }
+                if !asked.isEmpty { GroupProgressMark(packed: asked.filter { !$0.element.waits && $0.element.out.isEmpty }.count, total: asked.count, id: "edc-head-\(n)-progress", word: "right") }
                 Spacer(minLength: 0)
                 if settled { IconMark(path: shut ? "M6 9l6 6 6-6" : "M6 15l6-6 6 6", size: 16).foregroundStyle(Theme.muted) }
             }
@@ -185,19 +185,21 @@ struct EDCNewHeading: View {
 struct EDCThingNotes: View {
     let thing: Item
     let broken: String
+    var lent = ""
     let quiet: Bool
     @EnvironmentObject var model: LibraryModel
     var body: some View {
         if !broken.isEmpty { Text(broken).font(.system(.footnote, weight: .semibold)).foregroundStyle(Theme.ink).multilineTextAlignment(.leading) }
+        if !lent.isEmpty { Text(lent).font(.system(.footnote, weight: .semibold)).foregroundStyle(Theme.ink).multilineTextAlignment(.leading) }
         if model.library.isOnToBuy(thing) { Text("On To buy").font(.system(.footnote, weight: .semibold)).foregroundStyle(Theme.ink) }
         let soon = Library.dateSoon(thing, today: Today.local)
-        if !soon.isEmpty, broken.isEmpty, !quiet { Text(soon).font(.system(.footnote, weight: .semibold)).foregroundStyle(EDCLook.care) }
+        if !soon.isEmpty, broken.isEmpty, lent.isEmpty, !quiet { Text(soon).font(.system(.footnote, weight: .semibold)).foregroundStyle(EDCLook.care) }
     }
 }
 
 extension View {
     /// Held on the iPhone, right-clicked on the Mac.
-    func edcRowMenu(_ r: EDCRow, model: LibraryModel, broken: @escaping () -> Void) -> some View {
+    func edcRowMenu(_ r: EDCRow, model: LibraryModel, lend: @escaping () -> Void, broken: @escaping () -> Void) -> some View {
         contextMenu {
             if model.library.isOnToBuy(r.item) {
                 Button("On To buy already") {}.disabled(true)
@@ -207,6 +209,8 @@ extension View {
                 }
                 .accessibilityIdentifier("edc-menu-usedup")
             }
+            if r.lent.isEmpty { Button("Lent out\u{2026}", action: lend).accessibilityIdentifier("edc-menu-lend") }
+            else { Button("Back home") { model.change(named: "Back home") { $0.lentIsBack(thingId: r.id, today: Today.local) } }.accessibilityIdentifier("edc-menu-lentback") }
             if r.broken.isEmpty { Button("Broken\u{2026}", action: broken).accessibilityIdentifier("edc-menu-broken") }
             else { Button("Fixed") { model.change(named: "Fixed") { $0.setFixed(thingId: r.id, today: Today.local) } }.accessibilityIdentifier("edc-menu-fixed") }
         }
@@ -218,13 +222,24 @@ struct EDCThingState: View {
     let thing: Item
     @EnvironmentObject var model: LibraryModel
     @State private var breaking = false
+    @State private var lending = false
     var body: some View {
+        let lent = Library.lentLine(thing)
         let broken = Library.brokenWords(thing), listed = model.library.isOnToBuy(thing), tint = AppSection.home.color
-        Text("Used up or broken").font(.system(.headline)).foregroundStyle(tint).padding(.top, 4)
+        Text("Used up, broken or lent out").font(.system(.headline)).foregroundStyle(tint).padding(.top, 4)
         VStack(alignment: .leading, spacing: 6) {
             if !broken.isEmpty {
                 Text("\(broken)\(since). No pouch asks for it until it is fixed.").font(.system(.callout)).foregroundStyle(Theme.ink)
                     .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("edc-broken-words")
+            }
+            if !lent.isEmpty {
+                HStack(spacing: 8) {
+                    Text("\(lent). No pouch asks for it until it is back.").font(.system(.callout)).foregroundStyle(Theme.ink)
+                        .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("edc-lent-words")
+                    Spacer(minLength: 4)
+                    Button("Back home") { model.change(named: "Back home") { $0.lentIsBack(thingId: thing.id, today: Today.local) } }
+                        .buttonStyle(HeaderButtonStyle(tint: EDCLook.goFill)).focusEffectDisabled().accessibilityIdentifier("edc-lent-back")
+                }
             }
             HStack(spacing: 8) {
                 if listed {
@@ -236,18 +251,20 @@ struct EDCThingState: View {
                 }
                 if broken.isEmpty {
                     Button("Broken") { breaking = true }.buttonStyle(EDCEven(tint: tint)).focusEffectDisabled().accessibilityIdentifier("edc-broken")
+                    if lent.isEmpty { Button("Lend") { lending = true }.buttonStyle(EDCEven(tint: tint)).focusEffectDisabled().accessibilityIdentifier("edc-lend") }
                 } else {
                     Button("Fixed") { model.change(named: "Fixed") { $0.setFixed(thingId: thing.id, today: Today.local) } }
                         .buttonStyle(EDCEven(tint: EDCLook.goFill, filled: true)).focusEffectDisabled().accessibilityIdentifier("edc-fixed")
                 }
             }
             if broken.isEmpty || !listed {
-                Text(broken.isEmpty ? (listed ? "" : "Used up puts it on To buy. ") + "Broken takes it out of the check." : "Buy a new one puts it on To buy.")
+                Text(broken.isEmpty ? (listed ? "" : "Used up puts it on To buy. ") + (lent.isEmpty ? "Broken and lent out take it out of the check." : "Broken takes it out of the check.") : "Buy a new one puts it on To buy.")
                     .font(.system(.footnote)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
             }
         }
         .padding(.vertical, 8).edcCard()
         .sheet(isPresented: $breaking) { EDCBrokenScreen(thingId: thing.id).environmentObject(model) }
+        .sheet(isPresented: $lending) { EDCLendScreen(thingId: thing.id).environmentObject(model) }
     }
     private var since: String { let d = Library.brokenDay(thing); return d.isEmpty ? "" : ", since \(Library.dayWords(d))" }
 }
@@ -255,6 +272,7 @@ struct EDCThingState: View {
 /// What is broken, in a word.
 struct EDCBrokenScreen: View {
     let thingId: String
+    var saved: () -> Void = {}
     @EnvironmentObject var model: LibraryModel
     @Environment(\.dismiss) private var dismiss
     @State private var words = ""
@@ -279,7 +297,7 @@ struct EDCBrokenScreen: View {
         #endif
     }
     private func save() {
-        if model.change(named: "Broken", { $0.setBroken(thingId: thingId, words: words, today: Today.local) }) { dismiss() } else { problem = "Not saved. Try again." }
+        if model.change(named: "Broken", { $0.setBroken(thingId: thingId, words: words, today: Today.local) }) { saved(); dismiss() } else { problem = "Not saved. Try again." }
     }
 }
 

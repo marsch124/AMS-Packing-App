@@ -206,6 +206,7 @@
 		ED14968C032BFD9E7E941CDD /* pouch-hygiene-empty.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 827D1CCE5D1967867DE41091 /* pouch-hygiene-empty.jpg */; };
 		ED1AD4573764AA2A6FA0350D /* TickAll.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B024F8A00820DD9D55E10D0 /* TickAll.swift */; };
 		ED4F64A39956C4A66F614F17 /* SyncHealer.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5A5727912E5FAA6B41C908C /* SyncHealer.swift */; };
+		F114D9DCCC431026A67A907C /* EDCMoreScreens.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32950D116CCA03596D77C4D6 /* EDCMoreScreens.swift */; };
 		F364EC82D68E37B9641552A0 /* thing-toothbrush.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 16645D1677BF9FE61AC3D507 /* thing-toothbrush.jpg */; };
 		F547B210B31D99C35F89FC3E /* BagDetail.swift in Sources */ = {isa = PBXBuildFile; fileRef = B81D1DC40B7BE148110F1C91 /* BagDetail.swift */; };
 		F67025149F6C02055D600D01 /* EDCPaper.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5C7FF0DB4DD1D75E9AB1220 /* EDCPaper.swift */; };
@@ -274,6 +275,7 @@
 		2F6B09947C62AF9C62758EFD /* Releases.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Releases.swift; sourceTree = "<group>"; };
 		31B2102BFA041F010BDE357F /* KeysGuide.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeysGuide.swift; sourceTree = "<group>"; };
 		3227C143BC4092E8D1743C8E /* pouch-office-open.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = "pouch-office-open.jpg"; sourceTree = "<group>"; };
+		32950D116CCA03596D77C4D6 /* EDCMoreScreens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EDCMoreScreens.swift; sourceTree = "<group>"; };
 		32A11A465B848E1959B9C28E /* EDCPhotoDots.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EDCPhotoDots.swift; sourceTree = "<group>"; };
 		3328C72B343AB840E314B72F /* EDCTogetherScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EDCTogetherScreen.swift; sourceTree = "<group>"; };
 		34879BF77676913C07B69267 /* RestoreSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RestoreSheet.swift; sourceTree = "<group>"; };
@@ -668,6 +670,7 @@
 				07A53C9220D2F1A9713E3317 /* EDCCareScreen.swift */,
 				4EEBC4FEE61A540C134EBDB4 /* EDCChargeScreen.swift */,
 				C8A3484A70B0DC512BFFD0FD /* EDCHome.swift */,
+				32950D116CCA03596D77C4D6 /* EDCMoreScreens.swift */,
 				E5C7FF0DB4DD1D75E9AB1220 /* EDCPaper.swift */,
 				32A11A465B848E1959B9C28E /* EDCPhotoDots.swift */,
 				C71173ECFE4330438E12B852 /* EDCPouchPages.swift */,
@@ -947,6 +950,7 @@
 				71B0838E5C6E906807206FB5 /* EDCCareScreen.swift in Sources */,
 				C708D41FD6C343AD30636BDD /* EDCChargeScreen.swift in Sources */,
 				C99C60DF1D0578AD7522805C /* EDCHome.swift in Sources */,
+				F114D9DCCC431026A67A907C /* EDCMoreScreens.swift in Sources */,
 				F67025149F6C02055D600D01 /* EDCPaper.swift in Sources */,
 				15BF15ACCE8C08D60C2B8E10 /* EDCPhotoDots.swift in Sources */,
 				D0291362798E52571D7BA017 /* EDCPouchPages.swift in Sources */,
@@ -1217,7 +1221,7 @@
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
-				MARKETING_VERSION = 0.144;
+				MARKETING_VERSION = 0.145;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -1310,7 +1314,7 @@
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
-				MARKETING_VERSION = 0.144;
+				MARKETING_VERSION = 0.145;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";

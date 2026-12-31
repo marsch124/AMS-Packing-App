@@ -537,7 +537,7 @@ private struct EDCPagePaper: View {
 
     /// Broken, or what is due: the care first, then a date that is over.
     private func note(_ r: EDCRow) -> String {
-        if !r.broken.isEmpty { return r.broken }
+        if !r.out.isEmpty { return r.out }
         let care = Library.careDueNow(r.item, today: day)
         return r.careDue.split(separator: "\n").map { $0 == care ? "Care: \($0)" : String($0) }.joined(separator: " \u{00B7} ")
     }
