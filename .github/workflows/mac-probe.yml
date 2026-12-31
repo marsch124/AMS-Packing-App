@@ -1,0 +1,29 @@
+name: Mac probe
+on:
+  push:
+    branches: ['probe/red146c']
+jobs:
+  mac:
+    runs-on: macos-26
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        tests:
+          - "testNotebookFromTheReminderAndNoCountry testNotebookTemplates"
+          - "testNotebookCalendarAndFrontPage testNotebookSundayAndEmergencyAbroad"
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen && xcodegen generate
+      - name: The pouches and the pen on the Mac
+        run: |
+          set -o pipefail
+          ONLY=""; for t in ${{ matrix.tests }}; do ONLY="$ONLY -only-testing:AMSPackingUITests/AMSPackingUITests/$t"; done
+          xcodebuild test -project AMSPacking.xcodeproj -scheme AMSPacking -destination "platform=macOS" \
+            -derivedDataPath build -resultBundlePath R.xcresult -collect-test-diagnostics never $ONLY \
+            CODE_SIGN_IDENTITY="-" CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM="" PROVISIONING_PROFILE_SPECIFIER="" | grep -E "error:|Test Case|\*\*"
+      - if: always()
+        run: xcrun xcresulttool export attachments --path R.xcresult --output-path shots
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "shots-${{ strategy.job-index }}", path: shots }
