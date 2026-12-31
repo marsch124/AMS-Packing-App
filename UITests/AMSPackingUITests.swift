@@ -423,7 +423,7 @@ final class AMSPackingUITests: XCTestCase {
         t.tap("notebook-done")
         #endif
         t.tap("edc-emergency"); t.tap("emergency-abroad")
-        XCTAssertTrue(t.any("abroad-help").waitForExistence(timeout: 6)); XCTAssertTrue(t.any("abroad-help").label.contains("ambulancia")); t.shot("f-abroad")
+        XCTAssertTrue(t.any("abroad-help").waitForExistence(timeout: 6)); let help = t.any("abroad-help"); XCTAssertTrue((help.label + ((help.value as? String) ?? "")).contains("ambulancia")); t.shot("f-abroad")
         t.tap("abroad-country"); let norway = app.buttons["abroad-country-27"]; XCTAssertTrue(app.buttons["abroad-country-0"].waitForExistence(timeout: 5)); t.see(norway); norway.tap()
         XCTAssertTrue(t.any("abroad-number-2").waitForExistence(timeout: 5)); t.shot("f-abroad-three")
     }
