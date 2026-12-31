@@ -32,6 +32,11 @@ struct NotebookScreen: View {
     /// Opened by the Sunday reminder: next week is put on once.
     var sunday = false
     @State private var sundayDone = false
+    /// Opened by "Notebook templates" on Home or the Templates tab: the templates open at once.
+    var templates = false
+    /// … with the cursor in the search field.
+    var search = false
+    @State private var templatesDone = false
     /// His calendar on the week's page, and what it holds, by the week's first day.
     @AppStorage(CalendarWeek.onKey) private var withCalendar = false
     @AppStorage(CalendarWeek.offKey) private var calendarsOff = ""
@@ -77,7 +82,7 @@ struct NotebookScreen: View {
     @State private var printed: PrintEnd?
     #endif
 
-    struct Part: Identifiable { let id: Int }
+    struct Part: Identifiable { let id: Int; var asks = false, search = false }
     enum Page: String, Identifiable { case shelf, folds, icons, sets, calendars, tasks, habits; var id: String { rawValue } }
 
     private var fold: NotebookFold { NotebookFold(rawValue: foldRaw) ?? .booklet }
@@ -121,6 +126,31 @@ struct NotebookScreen: View {
                         Text(said).font(.system(.subheadline, weight: .semibold)).foregroundStyle(EDCLook.go)
                             .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("notebook-said")
                     }
+                    let sheets = sheets(refs, library)
+                    // First on the page since 0.147: he could not find them further down.
+                    HStack {
+                        heading("Notebook templates", blue).fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 8)
+                        NotebookSearchButton(id: "notebook-search") { choosing = Part(id: firstFree, asks: true, search: true) }
+                            .disabled(reading).opacity(reading ? 0.45 : 1)
+                    }
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                    // Side by side; the largest text sizes: one under the other.
+                    ViewThatFits(in: .horizontal) { HStack(spacing: 8) { ways(blue) }; VStack(alignment: .leading, spacing: 8) { ways(blue) } }
+                        .disabled(reading).opacity(reading ? 0.45 : 1).dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                    note("Or tap one of the 8 parts.")
+                    if let before {
+                        HStack {
+                            Text(taken.isEmpty ? "Something else was there." : "\u{201C}\(taken)\u{201D} is on.").font(.system(.subheadline, weight: .semibold)).foregroundStyle(EDCLook.go).accessibilityIdentifier("notebook-taken")
+                            Spacer(minLength: 8)
+                            Button("Put the old one back") { partsKept = before.parts; weekAhead = before.week; pouchId = before.pouch; self.before = nil; said = "" }
+                                .buttonStyle(SmallOutlineButtonStyle(tint: blue)).focusEffectDisabled().accessibilityIdentifier("notebook-put-back")
+                        }
+                    }
+                    if let first = sheets.first { partTiles(first, icons).disabled(reading).opacity(reading ? 0.45 : 1) }
+                    filled
+                    penParts(sheets.first)
+
                     HStack(spacing: 8) {
                         door("Shelf", kept == nil ? "Cannot be read" : kept == 1 ? "1 page" : "\(kept ?? 0) pages", ShelfLook.mark, ShelfLook.tint, "notebook-shelf") { page = .shelf }
                         door("How to fold", "In pictures", NotebookFolds.mark, AppSection.templates.color, "notebook-folds") { page = .folds }
@@ -134,27 +164,9 @@ struct NotebookScreen: View {
                     .disabled(reading).opacity(reading ? 0.45 : 1)
 
                     heading("The next one", blue)
-                    let sheets = sheets(refs, library)
                     SheetPreview(sheets: sheets, cutA4: cutA4, key: "\(refs) \(foldRaw) \(cutA4) \(icons) \(sheets.first?.list?.names ?? []) \(pouchId) \(sheets.first?.week?.days ?? []) \(partsKept) \(sheets.first.map(fillKey) ?? "")").equatable()
                     Text(refs.count == 1 ? "Notebook \(refs[0].number)" : "Notebooks \(refs[0].number) to \(refs[refs.count - 1].number), \(refs.count) on one A4")
                         .font(.system(.footnote)).foregroundStyle(Theme.muted).accessibilityIdentifier("notebook-number")
-                    HStack {
-                        Text("What is on each part").font(.system(.subheadline, weight: .semibold)).foregroundStyle(blue)
-                        Spacer(minLength: 8)
-                        Button("Ready-made") { page = .sets }
-                            .buttonStyle(SmallOutlineButtonStyle(tint: blue)).focusEffectDisabled().disabled(reading).accessibilityIdentifier("notebook-sets")
-                    }
-                    if let before {
-                        HStack {
-                            Text("\u{201C}\(taken)\u{201D} is on.").font(.system(.subheadline, weight: .semibold)).foregroundStyle(EDCLook.go).accessibilityIdentifier("notebook-taken")
-                            Spacer(minLength: 8)
-                            Button("Put the old one back") { partsKept = before.parts; weekAhead = before.week; pouchId = before.pouch; self.before = nil }
-                                .buttonStyle(SmallOutlineButtonStyle(tint: blue)).focusEffectDisabled().accessibilityIdentifier("notebook-put-back")
-                        }
-                    }
-                    if let first = sheets.first { partTiles(first, icons).disabled(reading).opacity(reading ? 0.45 : 1) }
-                    filled
-                    penParts(sheets.first)
                     choice("Paper") {
                         Picker("Paper", selection: $sizeRaw) { ForEach(NotebookSize.allCases, id: \.rawValue) { Text($0.title).tag($0.rawValue) } }
                             .pickerStyle(.segmented).labelsHidden().accessibilityIdentifier("notebook-size")
@@ -179,10 +191,10 @@ struct NotebookScreen: View {
                     choice("To write on") {
                         HStack(spacing: 8) { ForEach(NotebookPattern.allCases, id: \.rawValue) { tile($0) } }
                     }
-                    DropDown(title: "Part 1: week", heading: .beside, options: weeks, selected: weekAhead, id: "notebook-week", tint: blue, blank: "None") { weekAhead = $0; if !$0.isEmpty { put(nil, on: 1) } }
+                    DropDown(title: "Part 1: week", heading: .beside, options: weeks, selected: weekAhead, id: "notebook-week", tint: blue, blank: "None") { said = ""; before = nil; weekAhead = $0; if !$0.isEmpty { put(nil, on: 1) } }
                     if !weekAhead.isEmpty { calendarRow }
                     DropDown(title: "Part 8: list of", heading: .beside, options: pouches.map { ($0.id, $0.name) },
-                             selected: pouches.contains { $0.id == pouchId } ? pouchId : "", id: "notebook-pouch", tint: blue, blank: "None") { pouchId = $0; if !$0.isEmpty { put(nil, on: 8) } }
+                             selected: pouches.contains { $0.id == pouchId } ? pouchId : "", id: "notebook-pouch", tint: blue, blank: "None") { said = ""; before = nil; pouchId = $0; if !$0.isEmpty { put(nil, on: 8) } }
                     if let n = sheets.first?.list?.names.count, n > Notebook.listHolds(size, icons: icons.count) {
                         note("\(Notebook.listHolds(size, icons: icons.count) - 1) of its \(n) things fit; the page says how many more there are.")
                     }
@@ -227,12 +239,17 @@ struct NotebookScreen: View {
             if let ahead = Int(weekAhead), ahead > 0, let days = daysBetween(NotebookWeek(today: Today.local, ahead: 0)?.dates.first ?? "", weekMonday) {
                 weekAhead = "\(min(ahead, max(0, days / 7)))"
             }
+            if templates, !templatesDone {
+                templatesDone = true
+                // Once the page itself has come up: a sheet asked for earlier can be passed over.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { if choosing == nil, page == nil, scan == nil, !scanning, !reading, !preparing { choosing = Part(id: firstFree, asks: true, search: search) } }
+            }
             guard sunday, !sundayDone else { return }
             sundayDone = true
             take(SundayNotebook.set(model.library), week: sundayNotebookWeek(today: Today.local))
         }
         .onChange(of: weekAhead, initial: weekMonday.isEmpty) { _, w in weekMonday = Int(w).flatMap { NotebookWeek(today: Today.local, ahead: $0)?.dates.first } ?? "" }
-        .onChange(of: reading) { _, r in SundayNotebook.shared.reading = r }
+        .onChange(of: reading || scan != nil) { _, r in SundayNotebook.shared.reading = r }      // until what was read is dealt with, too
         .onDisappear { SundayNotebook.shared.reading = false }
         .task(id: "\(weekAhead) \(withCalendar) \(calendarsOff)") { await readCalendar() }
         .onReceive(NotificationCenter.default.publisher(for: .EKEventStoreChanged)) { _ in Task { await readCalendar() } }
@@ -256,7 +273,16 @@ struct NotebookScreen: View {
             }
         }
         .sheet(item: $choosing) { p in
-            NotebookTemplatePicker(part: p.id, now: parts[p.id], free: isFree(p.id), pattern: pattern) { choose($0, on: p.id, all: $1) }
+            NotebookTemplatePicker(part: p.id, asksPart: p.asks, search: p.search, parts: parts, holds: holds, pattern: pattern) { t, n, all in
+                // Something was on it: one press takes back this choice, and only this one.
+                let old = Kept(parts: partsKept, week: weekAhead, pouch: pouchId)
+                let replaced = (all ? Array(1...8) : [n]).contains { holds($0) != nil }
+                choose(t, on: n, all: all)
+                taken = ""
+                before = replaced && (old.parts != partsKept || old.week != weekAhead || old.pouch != pouchId) ? old : nil
+                problem = ""
+                said = !p.asks ? "" : "\u{201C}\(t?.title ?? "Free to write on")\u{201D} is on \(all ? "all 8 parts" : "part \(n)"). Print it, or choose the next one."
+            }
         }
         #if os(iOS)
         .fullScreenCover(isPresented: $scanning) {
@@ -352,8 +378,8 @@ struct NotebookScreen: View {
 
     /// All eight parts at once; what was there can be put back while the page is open.
     private func take(_ s: NotebookSet, week: Int) {
-        if before == nil { before = Kept(parts: partsKept, week: weekAhead, pouch: pouchId) }
-        taken = s.name
+        if before == nil || taken.isEmpty { before = Kept(parts: partsKept, week: weekAhead, pouch: pouchId) }
+        taken = s.name; said = ""
         partsKept = NotebookTemplate.kept(s.parts); weekAhead = s.week ? "\(week)" : ""
         weekMonday = s.week ? NotebookWeek(today: Today.local, ahead: week)?.dates.first ?? "" : ""      // also when "1" stays "1": last Sunday's Monday must go
         pouchId = model.library.edcPouches().contains { $0.id == s.pouch } ? s.pouch : ""
@@ -414,7 +440,15 @@ struct NotebookScreen: View {
     }
 
     /// A pouch removed since then prints no list, so part 8 is free again.
-    private func isFree(_ n: Int) -> Bool { parts[n] == nil && !(n == 1 && !weekAhead.isEmpty) && !(n == 8 && model.library.edcPouches().contains { $0.id == pouchId }) }
+/// What a part holds now, in words; nil = free to write on.
+    private func holds(_ n: Int) -> String? {
+        if let t = parts[n] { return "\u{201C}\(t.title)\u{201D}" }
+        if n == 1, !weekAhead.isEmpty { return "the week" }
+        if n == 8, let p = model.library.edcPouches().first(where: { $0.id == pouchId }) { return "the list of \(p.name)" }
+        return nil
+    }
+    /// The first free part; all taken: the first.
+    private var firstFree: Int { (1...8).first { holds($0) == nil } ?? 1 }
 
     private func put(_ t: NotebookTemplate?, on n: Int) { var p = parts; p[n] = t; partsKept = NotebookTemplate.kept(p) }
 
@@ -469,6 +503,13 @@ struct NotebookScreen: View {
             Text(title).font(.system(.callout)).foregroundStyle(Theme.ink).frame(width: 84, alignment: .leading)
             what()
         }
+    }
+
+    @ViewBuilder private func ways(_ blue: Color) -> some View {
+        Button("All templates") { choosing = Part(id: firstFree, asks: true) }
+            .buttonStyle(HeaderButtonStyle(tint: blue)).focusEffectDisabled().accessibilityIdentifier("notebook-templates")
+        Button("Ready-made") { page = .sets }
+            .buttonStyle(HeaderButtonStyle(tint: blue, filled: false)).focusEffectDisabled().accessibilityIdentifier("notebook-sets")
     }
 
     private func note(_ s: String) -> some View {

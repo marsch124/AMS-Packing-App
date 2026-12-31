@@ -222,17 +222,17 @@ private struct GonePage: View {
                     HStack(spacing: 8) {
                         Text("Sold for").font(.system(.body)).foregroundStyle(Theme.ink).frame(width: 90, alignment: .leading)
                         TextField("amount", text: $soldText)
-                            .textFieldStyle(.plain).font(.system(.body))
+                            .textFieldStyle(.seen).font(.system(.body))
                             #if os(iOS)
                             .keyboardType(.decimalPad)
                             #endif
                             .accessibilityIdentifier("gone-sold-for")
                         TextField("SEK", text: $cur)
-                            .textFieldStyle(.plain).font(.system(.body)).foregroundStyle(Theme.muted)
-                            .multilineTextAlignment(.trailing).frame(width: 48)
+                            .textFieldStyle(.seen).font(.system(.body)).foregroundStyle(Theme.ink)
+                            .frame(width: 66)
                             .accessibilityIdentifier("gone-currency")
                     }
-                    .padding(.horizontal, 12).frame(minHeight: Metrics.tap)
+                    .padding(.horizontal, 12).padding(.vertical, 4).frame(minHeight: Metrics.tap)
                 }
             }
             .bCard()

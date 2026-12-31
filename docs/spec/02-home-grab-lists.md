@@ -2836,10 +2836,10 @@ Ticks are one value per pouch: when both devices change the same pouch before th
 the app's note says the pouch was also changed there (`Block.pouch`). Merging two pouches as look-alikes joins lists, ticks and
 photos. A copy of a pouch is a plain thing. A thing gone or not in use is not asked for.
 
-**Screens.** `EDCHome.swift`: the frame (`home-edc-frame`, `edc-0…`, `edc-setup`, `edc-notebook`, `edc-edit-list`) and Your EDCs
-(`edcs-page`). The frame's heading row (0.142, his yes 30 Dec 2026): EDC, Charge tonight, Care, the printer with the word
-"Notebook" (until 0.141 only the printer), the pen. Where that is wider than the frame (most iPhones with something to charge)
-`ViewThatFits` takes two rows: EDC, Notebook, pen; under it Charge tonight and Care, from the left; at the largest text sizes one under the other. `EDCScreen.swift`: the pouch (`edc-page`, `edc-tick-n`, `edc-charge-n`, `edc-move-n`, `edc-go`, `edc-restart`,
+**Screens.** `EDCHome.swift`: the frame (`home-edc-frame`, `edc-0…`, `edc-setup`, `edc-edit-list`) and Your EDCs
+(`edcs-page`). The frame's heading row (0.142, his yes 30 Dec 2026): EDC, Charge tonight, Care, the pen (the
+Notebook button left for its own frame in 0.147, §18b-2). Where that is wider than the frame (most iPhones with something to charge)
+`ViewThatFits` takes two rows: EDC, pen; under it Charge tonight and Care, from the left; at the largest text sizes one under the other. `EDCScreen.swift`: the pouch (`edc-page`, `edc-tick-n`, `edc-charge-n`, `edc-move-n`, `edc-go`, `edc-restart`,
 `edc-add`), Edit (`edc-edit-…`), Add (`edc-add-page`), a photo, the thing (`edc-thing-page`) and its steps (`edc-howto-…`). Photo
 places in the rows show only when at least one thing in the pouch has a photo.
 
@@ -3174,7 +3174,16 @@ fewer rows; templates with a fixed count (hours, weekdays, habits, holes, health
 
 **Sudoku.** Made from the notebook's number and the part, so the preview is what is printed and each notebook has a new one. One answer, about 34 figures given.
 
-**Choosing.** Notebook page, "What is on each part": eight tiles, upright and in order (`notebook-part-1` … `-8`). A tap opens the chooser
+**The ways in (0.147, his report of 31 Dec 2026: "i can not find the Notebook templates").** Home has a frame "Notebook" (`home-notebook-frame`)
+between Grab and go and EDC: "Notebook templates" (full colour, `home-notebook-templates`) and "Print or scan" (`edc-notebook`, the Notebook page). The
+button beside EDC (0.136 to 0.146) is gone. The Templates tab has "Notebook templates" (`templates-notebook`) under its heading, in Home's blue. Both open the Notebook page with
+the chooser on top 0.6 s later; Cancel leaves him on that page. On the page the templates come first, under Print and Scan: "All templates"
+(`notebook-templates`), "Ready-made" (`notebook-sets`), the eight tiles, and what they ask for. Opened by one of these buttons the chooser is
+called "Notebook templates" and asks "Which part of the notebook?": 1 to 8 or All (`template-part`), begun at the first free part (part 1 when none is). The line
+under it (`template-part-now`) says what the part holds, or that it is free. After a choice the page says "“To do” is on part 3. Print it, or choose the next one."
+(`notebook-said`). When the choice took the place of something, "Put the old one back" (`notebook-put-back`) stands there too: it takes back that one choice, and goes at the next change. A Sunday reminder tapped while a scan is read waits until it is done, also when the page was opened from the Templates tab. "Search" (a lens and the word; `home-notebook-search` in Home's frame, `notebook-search` on the page) opens the same chooser with the cursor in "Find a template". Screen test `testNotebookTemplatesAreFoundFromHomeAndTemplates`.
+
+**Choosing by a part.** Notebook page: eight tiles, upright and in order (`notebook-part-1` … `-8`). A tap opens the chooser
 (`template-page`): Only part N / All 8 parts (`template-all`), Find a template (`template-search`, name or group), Free to write on (`template-free`), `template-<raw value>`. A tap takes it and closes;
 Cancel leaves all as it was. The last choice counts: on part 1 a template and the week, on part 8 a template and a pouch's list, put each other out. Kept on the device: `ams.notebook.parts`, eight raw values with commas between.
 

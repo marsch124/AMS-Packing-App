@@ -542,8 +542,8 @@ struct EDCEditScreen: View {
         TextField(prompt, text: text).textFieldStyle(.plain)
             .font(.system(.body, weight: heading ? .semibold : .regular)).foregroundStyle(heading ? Theme.muted : Theme.ink)
             .padding(.horizontal, 10).frame(minHeight: Metrics.tap)
-            .background(RoundedRectangle(cornerRadius: 8).fill(heading ? .clear : Theme.card))
-            .overlay(RoundedRectangle(cornerRadius: 8).stroke(heading ? .clear : Theme.line, lineWidth: 1))
+            .background(RoundedRectangle(cornerRadius: 8).fill(Theme.card))
+            .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.line, lineWidth: 1))
             .accessibilityIdentifier(id)
     }
 

@@ -959,11 +959,12 @@ line border, container id `guide-release-<n>`, n = position, 0 = newest). Each c
   blue), **FIXED** (Care orange), **REMOVED** (muted). The part name is upper-cased, 15 heavy (12 until 0.62), letter-spaced 0.6,
   in its colour; each line is a 6-pt dot in that colour and the text (16 ink, wraps).
 
-**The version history** (145 entries in `Releases.swift` since 0.133; N/C/F/R = number of New/Changed/Fixed/Removed lines — every count checked
+**The version history** (146 entries in `Releases.swift` since 0.133; N/C/F/R = number of New/Changed/Fixed/Removed lines — every count checked
 against `Releases.swift`):
 
 | Version | Date | Title | Lines | Gist |
 |---|---|---|---|---|
+| 0.147 | 31 Dec 2026 | Notebook templates in plain sight | N4 C3 F1 | A Notebook frame on Home, a door on the Templates tab, the templates first on the Notebook page (02 §18b-2); every text box is seen when empty: `SeenBox.swift`, `.textFieldStyle(.seen)`, for a field with no frame of its own |
 | 0.146 | 31 Dec 2026 | Scanning finds more pages | C2 | A second, closer look for square codes where a page is missing (02 §18, Limits) |
 | 0.145 | 31 Dec 2026 | Your pouches: lend, test, ask and touch | N8 C2 | Lent out, the surprise test, what-if cards, check by voice, a sticker that opens a pouch (02 §18e) |
 | 0.144 | 31 Dec 2026 | Your pen comes back in | N9 C2 | Ticks and lines of To do pages, what is open printed again, habits counted by month, written dates to the calendar (02 §18b-4) |

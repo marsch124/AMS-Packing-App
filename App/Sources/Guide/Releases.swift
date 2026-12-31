@@ -18,6 +18,15 @@ struct Release: Identifiable {
 
 enum Releases {
     static let all: [Release] = [
+        Release(version: "0.147", date: "31 Dec 2026", title: "Notebook templates in plain sight",
+                new: ["Home has a box of its own called Notebook, above EDC. Its button \u{201C}Notebook templates\u{201D} opens all the templates at once. Before, you had to press the small Notebook button beside EDC and scroll down its page.",
+                      "The Templates tab has a button \u{201C}Notebook templates\u{201D} at the top too.",
+                      "A Search button for the notebook templates, in the Notebook box on Home and on the Notebook page. It opens the templates ready to type: \u{201C}recipe\u{201D}, \u{201C}golf\u{201D}, \u{201C}games\u{201D}.",
+                      "At the top of the templates you choose which of the 8 parts yours goes on, or all. The first free part is chosen already (part 1 when none is free), and a line says what is on that part now. If your choice takes the place of something, \u{201C}Put the old one back\u{201D} undoes it."],
+                changed: ["On the Notebook page the templates and the 8 parts come first, right under Print and Scan. Before, they came after four other buttons and the picture of the whole sheet.",
+                          "After you choose a template there, the page says which part it is on.",
+                          "\u{201C}Print or scan\u{201D} in the new box opens the Notebook page. The small Notebook button beside EDC is gone."],
+                fixed: ["Text boxes you can see. Before, some boxes were invisible when empty: brand, model, serial number, shop, price, value, how many, manual link, sold for, lent to, the title and price in Sell it, and the headings in a pouch\u{2019}s Edit. Now each has a clear frame, by day and by night. The name of a bag and of a template has one too, so you see that you can change it."]),
         Release(version: "0.146", date: "31 Dec 2026", title: "Scanning finds more pages",
                 changed: ["Scanning can take a few seconds longer when there is room in the picture for more pages, or no page is found: the app is looking closer. \u{201C}Stop reading\u{201D} ends that too."],
                 fixed: ["Scan pages looks twice. Before, it looked at a picture once and could pass over a page, above all on A5, when the paper was a little crooked, or with two notebooks on one A4. Now, when there is room in the picture for a page it did not find, it looks again, closer. Pages it still cannot read are named as missing, as before."]),

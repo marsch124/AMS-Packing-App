@@ -81,7 +81,7 @@ struct RootView: View {
         // New Thing under the app icon (iPhone) or in the Dock's menu (Mac), 0.105: Home opens it, as a Spotlight result.
         // A tapped "EDC: charge tonight" (0.139): Home opens it.
         .onReceive(EDCReminder.shared.$tapped) { if $0 { section = .home } }
-        .onReceive(SundayNotebook.shared.$tapped) { if $0 { section = .home } }     // "Next week's notebook is ready" (0.143)
+        .onReceive(SundayNotebook.shared.$tapped.combineLatest(SundayNotebook.shared.$reading)) { if $0, !$1 { section = .home } }     // "Next week's notebook is ready" (0.143)
         .onReceive(EDCCareDay.shared.$tapped) { if $0 { section = .home } }     // "EDC: care day" (0.140)
         .onChange(of: model.newThingToOpen, initial: true) { _, asked in if asked { section = .home } }
         // Packing reminders (his idea 7): a tapped one opens its trip on Home; and

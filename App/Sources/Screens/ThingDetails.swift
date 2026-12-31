@@ -83,8 +83,8 @@ struct ThingDetailsCard: View {
                     text(Binding(get: { priceText }, set: { priceText = $0; if let v = readAmount($0) { draft.price = v } }),
                          "per piece", "thing-price")
                     TextField("SEK", text: $draft.currency)
-                        .textFieldStyle(.plain).font(.system(.body)).foregroundStyle(Theme.muted)
-                        .multilineTextAlignment(.trailing).frame(width: 48)
+                        .textFieldStyle(.seen).font(.system(.body)).foregroundStyle(Theme.ink)
+                        .frame(width: 66)
                         .accessibilityIdentifier("thing-currency")
                 }
             }
@@ -178,7 +178,7 @@ struct ThingDetailsCard: View {
                 .frame(width: 112, alignment: .leading)
             content().frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.horizontal, 12).frame(minHeight: Metrics.tap)
+        .padding(.horizontal, 12).padding(.vertical, 4).frame(minHeight: Metrics.tap)
         .overlay(alignment: .bottom) { if !last { Theme.line.frame(height: 1).padding(.leading, 12) } }
     }
 
@@ -186,7 +186,7 @@ struct ThingDetailsCard: View {
     private func text(_ binding: Binding<String>, _ prompt: String, _ id: String, _ field: ThingField? = nil) -> some View {
         let f = field ?? .detail(id)
         return TextField(prompt, text: binding)
-            .textFieldStyle(.plain).font(.system(.body)).foregroundStyle(Theme.ink)
+            .textFieldStyle(.seen).font(.system(.body)).foregroundStyle(Theme.ink)
             .accessibilityIdentifier(id)
             .detailFocused(typing, f)
             .keyed(f)

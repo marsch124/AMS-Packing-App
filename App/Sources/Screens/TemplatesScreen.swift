@@ -17,13 +17,14 @@ struct TemplatesScreen: View {
     @State private var news: String?
 
     enum Opened: Identifiable, Equatable {
-        case template(String), search, new, areas
+        case template(String), search, new, areas, notebook
         var id: String {
             switch self {
             case .template(let id): return "template:" + id
             case .search: return "search"
             case .new: return "new"
             case .areas: return "areas"
+            case .notebook: return "notebook"
             }
         }
     }
@@ -98,6 +99,7 @@ struct TemplatesScreen: View {
                     #endif
                     // What his trip reviews say a list carries for nothing (roadmap stop E) —
                     // only while there is something to refine (0.107).
+                    notebookDoor
                     RefineDoor().environmentObject(model)
                     if let said = news { newsCard(said) }
                     ForEach(areas) { area in
@@ -138,6 +140,7 @@ struct TemplatesScreen: View {
             case .template(let id): TemplateDetail(listId: id, onSmallCore: { news = $0 }).environmentObject(model)
             case .search: SearchScreen().environmentObject(model)
             case .areas: AreasScreen().environmentObject(model)
+            case .notebook: NotebookScreen(templates: true).environmentObject(model)
             case .new:
                 NewList(made: { list in
                     model.change { $0.saveTemplate(list) }
@@ -164,6 +167,17 @@ extension TemplatesScreen {
                     #endif
             ))
         }, id: "templates-group-\(lists.first?.id ?? "")")
+    }
+
+    /// The paper notebook's templates, from here too (0.147): this tab is called Templates, so they are looked
+    /// for here. In the notebook's blue, as on Home.
+    var notebookDoor: some View {
+        Button { opened = .notebook } label: {
+            HStack(spacing: 4) { IconMark(path: EDCMark.book, size: 20); Text("Notebook templates") }
+        }
+        .buttonStyle(SmallOutlineButtonStyle(tint: AppSection.home.color)).focusEffectDisabled()
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .accessibilityIdentifier("templates-notebook")
     }
 
     /// "Activity areas" — a quiet violet pill with the pen (0.89): his areas made, renamed, moved
@@ -760,10 +774,10 @@ struct TemplatePage: View {
                 CoverDoor(list: list).environmentObject(model)
                 // The name is the field. Press it, type, and it is renamed — no
                 // second screen for one word.
-                TextField("", text: Binding(
+                TextField("Name of the template", text: Binding(
                     get: { renaming ?? list.name },
                     set: { renaming = $0 }))
-                    .textFieldStyle(.plain)
+                    .textFieldStyle(.seen)
                     .font(.system(.title3, weight: .bold)).foregroundStyle(Theme.ink)
                     .focused($writingName)
                     .onSubmit { saveName(list) }

@@ -726,10 +726,10 @@ struct BagHeader: View {
                     .accessibilityIdentifier("bag-done")
             }
             HStack(spacing: 10) {
-                TextField("", text: Binding(get: { renaming ?? shown },
+                TextField("Name of the bag", text: Binding(get: { renaming ?? shown },
                                             set: { renaming = $0; draft.typedName = $0; problem = "" }),
                           selection: $nameSelection)
-                    .textFieldStyle(.plain)
+                    .textFieldStyle(.seen)
                     .focused($naming)
                     .font(.system(.title3, weight: .bold)).foregroundStyle(AppSection.care.color)
                     .onSubmit { rename() }

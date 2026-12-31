@@ -146,8 +146,8 @@ private struct LentPage: View {
             Text("Lent to").font(.system(.largeTitle, weight: .bold)).foregroundStyle(careTint)
             VStack(alignment: .leading, spacing: 0) {
                 TextField("Who has it?", text: $to)
-                    .textFieldStyle(.plain).font(.system(.body))
-                    .padding(.horizontal, 12).frame(minHeight: Metrics.tap)
+                    .textFieldStyle(.seen).font(.system(.body))
+                    .padding(.horizontal, 12).padding(.vertical, 6)
                     .onSubmit { save() }
                     .accessibilityIdentifier("thing-lent-to")
                 Theme.line.frame(height: 1).padding(.leading, 12)
@@ -438,21 +438,20 @@ private struct SellPage: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
                     VStack(spacing: 0) {
-                        TextField("Title", text: $title).textFieldStyle(.plain).font(.system(.body, weight: .semibold))
-                            .padding(.horizontal, 12).frame(minHeight: Metrics.tap)
+                        TextField("Title", text: $title).textFieldStyle(.seen).font(.system(.body, weight: .semibold))
+                            .padding(.horizontal, 12).padding(.vertical, 6)
                             .accessibilityIdentifier("sell-title")
                         Theme.line.frame(height: 1).padding(.leading, 12)
                         HStack {
                             Text("Price").font(.system(.body)).foregroundStyle(Theme.ink)
-                            TextField("0", text: $price).textFieldStyle(.plain).font(.system(.body).monospacedDigit())
-                                .multilineTextAlignment(.trailing)
+                            TextField("0", text: $price).textFieldStyle(.seen).font(.system(.body).monospacedDigit())
                                 #if os(iOS)
                                 .keyboardType(.numberPad)
                                 #endif
                                 .accessibilityIdentifier("sell-price")
                             Text("kr").foregroundStyle(Theme.muted)
                         }
-                        .padding(.horizontal, 12).frame(minHeight: Metrics.tap)
+                        .padding(.horizontal, 12).padding(.vertical, 4).frame(minHeight: Metrics.tap)
                     }
                     .bCard()
                     Text("Suggested from today\u{2019}s value, rounded to 50 kr.").font(.footnote).foregroundStyle(Theme.muted)

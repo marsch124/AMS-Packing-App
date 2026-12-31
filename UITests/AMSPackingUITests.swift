@@ -306,17 +306,11 @@ final class AMSPackingUITests: XCTestCase {
         func up() { for _ in 0..<5 where !(app.buttons["notebook-part-1"].exists && app.buttons["notebook-part-1"].isHittable) { roll(app, down: false, slow: true) } }
         func part(_ n: Int, _ says: String) { let b = partTile(app, n); XCTAssertTrue(b.waitForExistence(timeout: 5), "no part \(n)"); XCTAssertEqual(b.label, "Part \(n): \(says). Change") }
         func onAll(_ id: String) { tap("notebook-part-8"); allParts(app); tap(id); XCTAssertTrue(app.buttons["template-cancel"].waitForNonExistence(timeout: 5)) }
-        // The way in says its name (0.142).
+        // The way in has a frame of its own (0.147).
         let door = app.buttons["edc-notebook"]
         XCTAssertTrue(door.waitForExistence(timeout: 10)); for _ in 0..<5 where !door.isHittable { roll(app, down: true) }
-        XCTAssertTrue(door.label.hasPrefix("Notebook")); XCTAssertGreaterThan(door.frame.width, 80, "the word is not beside the printer")
         let charge = app.buttons["edc-charge-tonight"]; for _ in 0..<3 where !charge.isHittable { roll(app, down: true, slow: true) }
         XCTAssertTrue(charge.isHittable)
-        #if os(iOS)
-        XCTAssertGreaterThan(charge.frame.minY, door.frame.minY, "Charge is not under the heading")
-        #else
-        XCTAssertLessThan(charge.frame.maxX, door.frame.minX, "a wide window has it all on one row")
-        #endif
         shot("home-edc")
         XCUIDevice.shared.appearance = .dark; sleep(1); shot("home-edc-night"); XCUIDevice.shared.appearance = .light
         // The choices stay on the device: begin with none, whatever ran before.
@@ -335,6 +329,38 @@ final class AMSPackingUITests: XCTestCase {
         tap("notebook-print"); XCTAssertTrue(app.staticTexts["notebook-said"].waitForExistence(timeout: 5))
         #endif
         onAll("template-free"); up(); part(1, "free to write on"); part(8, "free to write on")
+    }
+
+    /// 0.147: "Notebook templates" on Home and on the Templates tab opens the templates at once; a choice goes on
+    /// the part picked there and the page says so.
+    func testNotebookTemplatesAreFoundFromHomeAndTemplates() {
+        let app = launch("-uiTestingEDC"), t = filledTools(app)
+        func part(_ n: Int) { let b = pick("\(n)"); XCTAssertTrue(b.waitForExistence(timeout: 5)); b.tap() }
+        func pick(_ s: String) -> XCUIElement {
+            #if os(macOS)
+            return app.radioButtons[s].firstMatch
+            #else
+            return app.segmentedControls["template-part"].buttons[s]
+            #endif
+        }
+        let door = app.buttons["home-notebook-templates"]
+        XCTAssertTrue(door.waitForExistence(timeout: 20)); t.see(door); t.shot("nt-home"); door.tap()
+        XCTAssertTrue(pick("All").waitForExistence(timeout: 8), "the templates did not open at once"); t.shot("nt-all")
+        part(3); t.tap("template-todo")
+        XCTAssertTrue(app.buttons["template-cancel"].waitForNonExistence(timeout: 5)); t.shot("nt-page")
+        XCTAssertTrue(partTile(app, 3).label.hasPrefix("Part 3: To do"), partTile(app, 3).label)
+        t.tap("notebook-templates"); part(3); t.shot("nt-taken"); t.tap("template-free")
+        XCTAssertTrue(app.buttons["notebook-put-back"].waitForExistence(timeout: 5), "To do was replaced with no way back")
+        t.tap("notebook-put-back"); XCTAssertTrue(partTile(app, 3).label.hasPrefix("Part 3: To do"), partTile(app, 3).label)
+        t.tap("notebook-templates"); part(3); t.tap("template-free")      // as it was
+        XCTAssertTrue(app.buttons["template-cancel"].waitForNonExistence(timeout: 5)); t.tap("notebook-done")
+        t.see(app.buttons["home-notebook-search"]); app.buttons["home-notebook-search"].tap()
+        let find = app.textFields["template-search"]; XCTAssertTrue(find.waitForExistence(timeout: 8)); sleep(1)
+        app.typeText("recipe"); XCTAssertTrue(app.buttons["template-recipe"].waitForExistence(timeout: 5)); t.shot("nt-search")   // no tap first: the cursor is there
+        XCTAssertFalse(app.buttons["template-golf"].exists); t.tap("template-cancel"); t.tap("notebook-done")
+        tab(app, "templates"); t.shot("nt-tab"); t.tap("templates-notebook")
+        XCTAssertTrue(pick("All").waitForExistence(timeout: 8), "the templates did not open from the Templates tab")
+        t.tap("template-cancel"); t.tap("notebook-done")
     }
 
     /// The Mac makes what stands in a grid only once it is scrolled to: down the page, then up, until it is there.

@@ -53,7 +53,7 @@ struct HomeScreen: View {
     @ObservedObject private var careDay = EDCCareDay.shared
     @ObservedObject private var evening = EDCReminder.shared
     /// `sunday`: opened by the Sunday reminder (0.143), with next week on it.
-    private struct NotebookOpen: Identifiable { let id = UUID(); var sunday = false }
+    private struct NotebookOpen: Identifiable { let id = UUID(); var sunday = false, templates = false, search = false }
     @State private var notebook: NotebookOpen?
     @ObservedObject private var sunday = SundayNotebook.shared
     /// "Which grab list?" — the Action button's menu, asked for through the model.
@@ -138,8 +138,12 @@ struct HomeScreen: View {
                 }
                 .homeCard(id: "home-grab-frame")
 
+                // The paper notebook and its templates (0.147).
+                NotebookFrame(templates: { notebook = NotebookOpen(templates: true) },
+                              search: { notebook = NotebookOpen(templates: true, search: true) }, page: { notebook = NotebookOpen() })
+
                 // EDC pouches (0.136).
-                EDCFrame(open: { pouch = Opened(id: $0) }, edit: { showingEDCs = true }, notebook: { notebook = NotebookOpen() },
+                EDCFrame(open: { pouch = Opened(id: $0) }, edit: { showingEDCs = true },
                          charge: { showingCharge = true }, care: { showingCare = true })
 
                 library
@@ -212,7 +216,7 @@ struct HomeScreen: View {
         .sheet(isPresented: $showingGrabLists) { GrabCollectionScreen().environmentObject(model) }
         .sheet(item: $pouch) { EDCScreen(pouchId: $0.id).environmentObject(model) }
         .sheet(isPresented: $showingEDCs) { EDCListScreen().environmentObject(model) }
-        .sheet(item: $notebook) { NotebookScreen(sunday: $0.sunday).environmentObject(model) }
+        .sheet(item: $notebook) { NotebookScreen(sunday: $0.sunday, templates: $0.templates, search: $0.search).environmentObject(model) }
         .sheet(isPresented: $showingCharge) { EDCChargeScreen().environmentObject(model) }
         .sheet(isPresented: $showingCare) { EDCCareScreen().environmentObject(model) }
         .onChange(of: careDay.tapped, initial: true) { _, tapped in

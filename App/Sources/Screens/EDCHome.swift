@@ -119,12 +119,60 @@ struct EDCIconButton: View {
     }
 }
 
+/// Home's Notebook frame (0.147, his words of 31 Dec 2026: "i can not find the Notebook templates"): the
+/// templates one tap away under their own name. Until then one small button beside EDC, with the templates
+/// far down its page.
+struct NotebookFrame: View {
+    let templates: () -> Void
+    let search: () -> Void
+    let page: () -> Void
+
+    var body: some View {
+        let tint = AppSection.home.color
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                IconMark(path: EDCMark.book, size: 22).foregroundStyle(tint)
+                Text("Notebook").font(.system(.headline, weight: .bold)).foregroundStyle(tint)
+                    .accessibilityIdentifier("home-notebook-heading")
+                Spacer(minLength: 4)
+                NotebookSearchButton(id: "home-notebook-search", press: search)
+            }
+            // Side by side; the largest text sizes: one under the other.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { doors(tint) }
+                VStack(alignment: .leading, spacing: 8) { doors(tint) }
+            }
+        }
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)      // a button's words are never cut: they must fit an iPhone
+        .homeCard(id: "home-notebook-frame")
+    }
+
+    @ViewBuilder private func doors(_ tint: Color) -> some View {
+        Button("Notebook templates", action: templates)
+            .buttonStyle(HeaderButtonStyle(tint: tint)).focusEffectDisabled().accessibilityIdentifier("home-notebook-templates")
+        Button("Print or scan", action: page)
+            .buttonStyle(HeaderButtonStyle(tint: tint, filled: false)).focusEffectDisabled().accessibilityIdentifier("edc-notebook")
+    }
+}
+
+/// The lens with its word: opens the notebook's templates ready to type (0.147, his ask).
+struct NotebookSearchButton: View {
+    let id: String
+    let press: () -> Void
+    var body: some View {
+        Button(action: press) {
+            HStack(spacing: 4) { IconMark(path: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14ZM20 20l-4-4", size: 20).frame(height: Metrics.compact - 8); Text("Search") }
+        }
+        .buttonStyle(SmallOutlineButtonStyle(tint: AppSection.home.color)).focusEffectDisabled()
+        .accessibilityLabel("Search notebook templates").accessibilityIdentifier(id)
+    }
+}
+
 /// Home's EDC frame: its pouches two in a row, each with how it stands.
 struct EDCFrame: View {
     @EnvironmentObject var model: LibraryModel
     let open: (String) -> Void
     let edit: () -> Void
-    let notebook: () -> Void
     let charge: () -> Void
     let care: () -> Void
     @State private var seen: SyncWatch.Seen? = SyncWatch.last
@@ -134,14 +182,6 @@ struct EDCFrame: View {
     private func heading(_ tint: Color) -> some View {
         Text("EDC").font(.system(.headline, weight: .bold)).foregroundStyle(tint).fixedSize()
             .accessibilityIdentifier("home-edc-heading")
-    }
-    /// The printer with its word (0.142, his yes 30 Dec 2026): the drawing alone was not found. As tall as the pen.
-    private func notebookDoor(_ tint: Color) -> some View {
-        Button(action: notebook) { HStack(spacing: 4) { IconMark(path: EDCMark.printer, size: 20).frame(height: Metrics.compact - 8); Text("Notebook").lineLimit(1) } }
-            .buttonStyle(SmallOutlineButtonStyle(tint: tint)).focusEffectDisabled()
-            .help("Print or scan the notebook")
-            .accessibilityLabel("Notebook, print or scan")
-            .accessibilityIdentifier("edc-notebook")
     }
     private func pen(_ tint: Color) -> some View {
         EDCIconButton(path: EDCMark.pen, label: "Edit EDCs", id: "edc-edit-list", tint: tint, press: edit)
@@ -158,14 +198,12 @@ struct EDCFrame: View {
                     Spacer(minLength: 4)
                     EDCChargeDoor(press: charge)
                     EDCCareDoor(press: care)
-                    notebookDoor(tint)
                     pen(tint)
                 }
                 VStack(alignment: .leading, spacing: 8) {
                     HStack(spacing: 8) {
                         heading(tint)
                         Spacer(minLength: 4)
-                        notebookDoor(tint)
                         pen(tint)
                     }
                     HStack(spacing: 8) {
@@ -176,7 +214,6 @@ struct EDCFrame: View {
                 // The largest text sizes: one under the other.
                 VStack(alignment: .leading, spacing: 8) {
                     HStack(spacing: 8) { heading(tint); Spacer(minLength: 4); pen(tint) }
-                    notebookDoor(tint)
                     EDCChargeDoor(press: charge)
                     EDCCareDoor(press: care)
                 }

@@ -91,6 +91,7 @@
 		5E39EA1D3B27708AF110F90D /* thing-firstaid.jpg in Resources */ = {isa = PBXBuildFile; fileRef = E9F61ADD49F386C4B434ACAA /* thing-firstaid.jpg */; };
 		5E3EE86BE15A9EC0181D6153 /* KeysGuide.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31B2102BFA041F010BDE357F /* KeysGuide.swift */; };
 		622AD0B67DC095DE2E934855 /* Forecast.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09CEA44FC29BD0EB0658E8C9 /* Forecast.swift */; };
+		64913BFCACF5660C3BF26479 /* SeenBox.swift in Sources */ = {isa = PBXBuildFile; fileRef = E467F01EBDB2D7E4785E7F2A /* SeenBox.swift */; };
 		65370F8A541FE81A854B9DB4 /* AMSPackingApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 534AF493408BF588BA9222FF /* AMSPackingApp.swift */; };
 		6A2E2EBA4741768E52BD87B0 /* HomeScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 403A4735005582B356D67F55 /* HomeScreen.swift */; };
 		6A4E3AE89B7E1FF756858C13 /* PackingCore in Frameworks */ = {isa = PBXBuildFile; productRef = 70431786B7003CDABC1162E4 /* PackingCore */; };
@@ -422,6 +423,7 @@
 		E064389681B799D58CE4F8E9 /* thing-powerbank.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = "thing-powerbank.jpg"; sourceTree = "<group>"; };
 		E28540B3BBCD50AB31F2DF8D /* AppleHealth.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleHealth.swift; sourceTree = "<group>"; };
 		E3AAA6B8423233F5E8813B18 /* Guide.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Guide.xcassets; sourceTree = "<group>"; };
+		E467F01EBDB2D7E4785E7F2A /* SeenBox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeenBox.swift; sourceTree = "<group>"; };
 		E5050B4958E158AA2CF5189E /* CreateTrip.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CreateTrip.swift; sourceTree = "<group>"; };
 		E5B074BD6830D547EF38F914 /* ObjCExceptions.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ObjCExceptions.h; sourceTree = "<group>"; };
 		E5C7FF0DB4DD1D75E9AB1220 /* EDCPaper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EDCPaper.swift; sourceTree = "<group>"; };
@@ -612,6 +614,7 @@
 				BA49BA1121FBB7576FC62E32 /* RootView.swift */,
 				55FAAC5753777A7E40ED20AA /* ScreenHeader.swift */,
 				A78A30067C884BCEB042959A /* Sections.swift */,
+				E467F01EBDB2D7E4785E7F2A /* SeenBox.swift */,
 				AF39781FD9E90DDA3B6B2E30 /* SVGPath.swift */,
 				CE240BD38035471259419B81 /* TemplateIcons.swift */,
 				E8B838F35360E8BDAF890124 /* Theme.swift */,
@@ -1029,6 +1032,7 @@
 				B7EFE44328F09E5EB47E6485 /* ScreenHeader.swift in Sources */,
 				AEC09A016E6CEAD021B5D4C6 /* SearchScreen.swift in Sources */,
 				EB766063382A7E2DADC60C89 /* Sections.swift in Sources */,
+				64913BFCACF5660C3BF26479 /* SeenBox.swift in Sources */,
 				B12DB1EFB4C1873E0CF2716B /* SettingsScreen.swift in Sources */,
 				3B34615E704B984738565FC3 /* Share.swift in Sources */,
 				C92C70F13CEE0569A0E0B014 /* ShopReminders.swift in Sources */,
@@ -1221,7 +1225,7 @@
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
-				MARKETING_VERSION = 0.146;
+				MARKETING_VERSION = 0.147;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -1314,7 +1318,7 @@
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
-				MARKETING_VERSION = 0.146;
+				MARKETING_VERSION = 0.147;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";

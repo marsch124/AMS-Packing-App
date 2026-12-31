@@ -184,7 +184,7 @@ struct ThingPapersCard: View {
             Text("Manual link").font(.system(.body)).foregroundStyle(Theme.ink)
             TextField("e.g. sony.com/manual", text: Binding(get: { Library.manualLink(draft) },
                                                             set: { Library.setManualLink(&draft, $0) }))
-                .textFieldStyle(.plain).font(.system(.body))
+                .textFieldStyle(.seen).font(.system(.body))
                 #if os(iOS)
                 .keyboardType(.URL).textInputAutocapitalization(.never)
                 #endif
