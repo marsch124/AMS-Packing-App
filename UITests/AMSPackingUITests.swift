@@ -62,8 +62,6 @@ final class AMSPackingUITests: XCTestCase {
         let inner = s.switches.firstMatch
         if inner.exists { inner.tap() } else { s.tap() }
     }
-    /// What a line says: on the Mac a text keeps its words in its value, on the iPhone in its label.
-    private func words(_ e: XCUIElement) -> String { e.label.isEmpty ? (e.value as? String ?? "") : e.label }
     private func held(_ e: XCUIElement) {
         #if os(macOS)
         e.rightClick()
