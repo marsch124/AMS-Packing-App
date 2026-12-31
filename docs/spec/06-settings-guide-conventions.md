@@ -959,11 +959,12 @@ line border, container id `guide-release-<n>`, n = position, 0 = newest). Each c
   blue), **FIXED** (Care orange), **REMOVED** (muted). The part name is upper-cased, 15 heavy (12 until 0.62), letter-spaced 0.6,
   in its colour; each line is a 6-pt dot in that colour and the text (16 ink, wraps).
 
-**The version history** (143 entries in `Releases.swift` since 0.133; N/C/F/R = number of New/Changed/Fixed/Removed lines — every count checked
+**The version history** (144 entries in `Releases.swift` since 0.133; N/C/F/R = number of New/Changed/Fixed/Removed lines — every count checked
 against `Releases.swift`):
 
 | Version | Date | Title | Lines | Gist |
 |---|---|---|---|---|
+| 0.144 | 31 Dec 2026 | Your pen comes back in | N9 C2 | Ticks and lines of To do pages, what is open printed again, habits counted by month, written dates to the calendar (02 §18b-4) |
 | 0.143 | 30 Dec 2026 | The notebook fills itself in | N9 C2 | Ready-made and own notebooks, the week with his calendar, Sunday reminder, ten words, front page, emergency page abroad (02 §18b-3) |
 | 0.142 | 30 Dec 2026 | The notebook is easier to find | C2 | The word Notebook beside the printer on Home; Charge and Care under the heading where the row is too short (spec 02 §18) |
 | 0.141 | 30 Dec 2026 | The notebook: 50 templates to print | N12 C2 | Eight parts, each free or one of 50 templates; chooser with search (spec 02 §18b-2) |

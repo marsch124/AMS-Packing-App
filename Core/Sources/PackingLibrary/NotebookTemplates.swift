@@ -166,13 +166,14 @@ struct TemplateArt {
         for i in 1...n { h(from + CGFloat(i) * high, x1 ?? l, x2 ?? r) }
     }
     /// Boxes to tick, each with its line.
-    private mutating func ticks(_ from: CGFloat, _ to: CGFloat, x1: CGFloat? = nil, x2: CGFloat? = nil, _ names: [String] = []) {
+    private mutating func ticks(_ from: CGFloat, _ to: CGFloat, x1: CGFloat? = nil, x2: CGFloat? = nil, _ names: [String] = [], tasks: [String] = []) {
         let a = x1 ?? l, e = x2 ?? r, n = names.isEmpty ? rows(from, to, 13 * f) : max(names.count, rows(from, to, 13 * f)), high = (to - from) / CGFloat(n), box = min(6 * f, high * 0.62)
         for i in 0..<n {
             let y = from + CGFloat(i + 1) * high
             ops.append(.box(CGRect(x: a, y: y - box - 1, width: box, height: box)))
             h(y, a + box + 3, e)
             if names.indices.contains(i) { word(names[i], a + box + 4, y - 2, min(small, high * 0.7), fit: e - a - box - 5) }
+            if tasks.indices.contains(i) { word(tasks[i], a + box + 4, y - 2.5, min(7.5 * f, high * 0.62), fit: e - a - box - 5) }
         }
     }
     /// A word and a line behind it, one under the other. Returns where they end.
@@ -256,8 +257,9 @@ struct TemplateArt {
             for n in 0..<3 {
                 let y = t + CGFloat(n) * high
                 word("Habit", l, y + 10 * f, fit: 20 * f); h(y + 11 * f, l + 20 * f, r)
+                if fill.rows.indices.contains(n), !fill.rows[n].isEmpty { word(fill.rows[n], l + 21 * f, y + 9 * f, 7 * f) }
                 let from = y + 13 * f, cell = min(w / 11, (y + high - from) / 3), wide = w / 11
-                for d in 1...31 {
+                for d in 1...NotebookMonth.days(fill.month) {
                     let x = l + (CGFloat((d - 1) % 11) + 0.5) * wide, m = from + (CGFloat((d - 1) / 11) + 0.5) * cell, size = cell * 0.86
                     ops.append(.ring(CGRect(x: x - size / 2, y: m - size / 2, width: size, height: size)))
                     word("\(d)", x, m + cell * 0.15, min(5 * f, cell * 0.42), align: 0.5, fit: size)
@@ -271,8 +273,10 @@ struct TemplateArt {
             ticks(y, b, x2: mid); let n = rows(y, b, 13 * f), high = (b - y) / CGFloat(n)
             for i in 1...n { h(y + CGFloat(i) * high, mid + 3, l + w * 0.8); h(y + CGFloat(i) * high, l + w * 0.81 + 3, r) }
         // Lists
-        case .todo: ticks(t, b)
-        case .todoTwo: ticks(t, b, x2: l + w / 2 - 4); ticks(t, b, x1: l + w / 2 + 4)
+        case .todo: ticks(t, b, tasks: fill.rows)
+        case .todoTwo:
+            let n = rows(t, b, 13 * f)
+            ticks(t, b, x2: l + w / 2 - 4, tasks: Array(fill.rows.prefix(n))); ticks(t, b, x1: l + w / 2 + 4, tasks: Array(fill.rows.dropFirst(n)))
         case .shopping:
             let names = [["Fruit and vegetables", "Bread", "Frozen"], ["Milk and cheese", "Meat and fish", "Home"]], high = (b - t) / 3
             for (c, side) in names.enumerated() { for (i, s) in side.enumerated() {

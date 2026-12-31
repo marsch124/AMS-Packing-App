@@ -44,6 +44,12 @@ struct NotebookScreen: View {
     /// Goes up with a new photo: the pictures are drawn again.
     @State private var coverTurn = 0
     @State private var country = ""
+    /// What is still open goes on the To do pages (0.144).
+    @AppStorage("ams.notebook.openTasks") private var withTasks = true
+    /// The habits' names as he wrote them here, a line each; "" = those of the last page scanned.
+    @AppStorage(HabitNames.key) private var habitsKept = ""
+    /// Another month than the one the date suggests.
+    @State private var month = ""
     /// The Monday of the week he chose: once it is here, "Next week" is this week.
     @AppStorage("ams.notebook.weekMonday") private var weekMonday = ""
     /// As it was before a ready-made notebook was taken.
@@ -72,7 +78,7 @@ struct NotebookScreen: View {
     #endif
 
     struct Part: Identifiable { let id: Int }
-    enum Page: String, Identifiable { case shelf, folds, icons, sets, calendars; var id: String { rawValue } }
+    enum Page: String, Identifiable { case shelf, folds, icons, sets, calendars, tasks, habits; var id: String { rawValue } }
 
     private var fold: NotebookFold { NotebookFold(rawValue: foldRaw) ?? .booklet }
     private var size: NotebookSize { NotebookSize(rawValue: sizeRaw) ?? .a4 }
@@ -120,6 +126,12 @@ struct NotebookScreen: View {
                         door("How to fold", "In pictures", NotebookFolds.mark, AppSection.templates.color, "notebook-folds") { page = .folds }
                     }
                     .disabled(reading).opacity(reading ? 0.45 : 1)
+                    HStack(spacing: 8) {
+                        let open = library.openTasks().count
+                        door("Still to do", open == 0 ? "Nothing open" : open == 1 ? "1 thing" : "\(open) things", PenLook.list, PenLook.task, "notebook-tasks") { page = .tasks }
+                        door("Habits", library.habitPages().first.map { NotebookMonth.title($0.month) } ?? "No page yet", PenLook.chart, PenLook.habit, "notebook-habits") { page = .habits }
+                    }
+                    .disabled(reading).opacity(reading ? 0.45 : 1)
 
                     heading("The next one", blue)
                     let sheets = sheets(refs, library)
@@ -142,6 +154,7 @@ struct NotebookScreen: View {
                     }
                     if let first = sheets.first { partTiles(first, icons).disabled(reading).opacity(reading ? 0.45 : 1) }
                     filled
+                    penParts(sheets.first)
                     choice("Paper") {
                         Picker("Paper", selection: $sizeRaw) { ForEach(NotebookSize.allCases, id: \.rawValue) { Text($0.title).tag($0.rawValue) } }
                             .pickerStyle(.segmented).labelsHidden().accessibilityIdentifier("notebook-size")
@@ -238,6 +251,8 @@ struct NotebookScreen: View {
             case .icons: NotebookIconsScreen().environmentObject(model)
             case .sets: NotebookSetsScreen(now: NotebookSet(id: "", name: "", parts: parts, week: !weekAhead.isEmpty, pouch: pouchId, own: true)) { take($0, week: $0.comingWeek) }.environmentObject(model)
             case .calendars: CalendarChoice()
+            case .tasks: PenTasksScreen().environmentObject(model)
+            case .habits: HabitsScreen().environmentObject(model)
             }
         }
         .sheet(item: $choosing) { p in
@@ -285,15 +300,54 @@ struct NotebookScreen: View {
         }
         var week = Int(weekAhead).flatMap { NotebookWeek(today: Today.local, ahead: $0) }
         if withCalendar, let first = week?.dates.first { week?.events = events[first] ?? [] }
-        return refs.map { NotebookSheet(fold: fold, ref: $0, icons: icons, list: list, week: week, parts: parts, fill: fill(library)) }
+        var out = refs.map { NotebookSheet(fold: fold, ref: $0, icons: icons, list: list, week: week, parts: parts, fill: fill(library)) }
+        for n in out.indices {
+            // Only on the first of several on one A4: a thing to do is there once.
+            if n == 0, withTasks { out[n].tasks = library.tasksToPrint(parts: out[n].parts, size: size, icons: out[n].icons.count).on.mapValues { $0.map(\.text) } }
+            if out[n].parts.values.contains(.habits) { out[n].habits = HabitNames.now(habitsKept, library); out[n].month = habitMonth }
+        }
+        return out
     }
 
     private func fill(_ library: Library) -> NotebookFill {
         NotebookFill(language: language, card: library.emergencyCard(country: country), coverTitle: coverTitle, coverPhoto: cover)
     }
+    private var habitMonth: String { month.isEmpty ? NotebookMonth.forPrint(Today.local) : month }
+
+    /// What the To do pages and the Habits page take from the pages scanned before (0.144).
+    @ViewBuilder private func penParts(_ s: NotebookSheet?) -> some View {
+        if let s, s.parts.values.contains(where: \.isToDo) {
+            let open = model.library.openTasks().filter { !$0.text.isEmpty }.count, on = s.tasks.values.map(\.count).reduce(0, +)
+            if open > 0 {
+                Toggle(isOn: $withTasks) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Print what is still to do").font(.system(.callout)).foregroundStyle(Theme.ink)
+                        Text(!withTasks ? "The To do pages are empty." : on < open ? "\(on) of \(open) fit; the rest waits in the app." : on == 1 ? "1 thing from your last pages." : "\(on) things from your last pages.")
+                            .font(.system(.footnote)).foregroundStyle(Theme.muted)
+                    }
+                }
+                .tint(PenLook.taskFill).accessibilityIdentifier("notebook-open")
+            }
+        }
+        if let s, s.parts.values.contains(.habits) {
+            DropDown(title: "Habits for", heading: .beside, options: (0..<3).map { NotebookMonth.after(String(Today.local.prefix(7)), by: $0) }.map { ($0, NotebookMonth.title($0)) },
+                     selected: habitMonth, id: "notebook-month", tint: PenLook.habit) { month = $0 }
+            ForEach(0..<Library.habitRows, id: \.self) { n in
+                HStack(spacing: 8) {
+                    Text("Habit \(n + 1)").font(.system(.callout)).foregroundStyle(Theme.ink).frame(width: 84, alignment: .leading)
+                    TextField("write it here, or on paper", text: HabitNames.binding($habitsKept, n, model.library)).textFieldStyle(.plain).font(.system(.callout))
+                        .padding(.horizontal, 10).frame(minHeight: Metrics.compact)
+                        .background(RoundedRectangle(cornerRadius: 8).fill(Theme.card))
+                        .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.line, lineWidth: 1))
+                        .accessibilityIdentifier("notebook-habit-\(n)")
+                }
+            }
+        }
+    }
+
     /// What a picture of a part depends on beside its template.
     private func fillKey(_ s: NotebookSheet) -> String {
-        "\(language) \(coverTitle) \(coverTurn) \(cover == nil) \(s.week?.events ?? []) \(s.parts.values.contains(.emergency) ? "\(String(describing: s.fill.card))" : "")"
+        "\(language) \(coverTitle) \(coverTurn) \(cover == nil) \(s.week?.events ?? []) \(s.tasks) \(s.habits) \(s.month) \(s.parts.values.contains(.emergency) ? "\(String(describing: s.fill.card))" : "")"
     }
 
     /// All eight parts at once; what was there can be put back while the page is open.
@@ -517,12 +571,12 @@ struct NotebookScreen: View {
     private func print() {
         let library = model.library
         let refs = library.nextNotebooks(cutA4 ? Notebook.onA4(size) : 1, seen: highest, today: Today.local, size: size, pattern: pattern)
-        let sheets = sheets(refs, library), parts = sheets.first?.parts ?? [:], events = sheets.first.map(Notebook.printedEvents) ?? [], language = language          // as they are now, whatever he taps while it prints
+        let sheets = sheets(refs, library), parts = sheets.first?.parts ?? [:], events = sheets.first.map(Notebook.printedEvents) ?? [], language = language, pen = penPrinted(sheets.first, library)          // as they are now, whatever he taps while it prints
         let pdf = Notebook.pdf(sheets, cutA4: cutA4)
         guard !pdf.isEmpty else { problem = "The page could not be made."; return }
         let paper = Notebook.paper(size, cutA4: cutA4).size
         // A screen test never opens a printer's window.
-        if AMSPackingApp.testing { took(refs, parts, language, events); return }
+        if AMSPackingApp.testing { took(refs, parts, language, events, pen); return }
         #if os(iOS)
         let c = UIPrintInteractionController.shared
         let info = UIPrintInfo(dictionary: nil)
@@ -535,7 +589,7 @@ struct NotebookScreen: View {
         c.delegate = PaperChooser.shared
         let up = c.present(animated: true) { c, done, wrong in
             c.showsNumberOfCopies = true
-            if done { took(refs, parts, language, events) } else if let wrong { problem = "Not printed: \(wrong.localizedDescription)" }
+            if done { took(refs, parts, language, events, pen) } else if let wrong { problem = "Not printed: \(wrong.localizedDescription)" }
         }
         if !up { problem = "This iPhone cannot print now." }
         #else
@@ -559,12 +613,12 @@ struct NotebookScreen: View {
             op.jobTitle = "Notebook"; op.showsPrintPanel = false
             if let window {
                 let end = PrintEnd { done in
-                    if done { took(refs, parts, language, events) } else { problem = "Not printed." }
+                    if done { took(refs, parts, language, events, pen) } else { problem = "Not printed." }
                     printed = nil
                 }
                 printed = end                                       // held until the print says how it went
                 op.runModal(for: window, delegate: end, didRun: #selector(PrintEnd.ran(_:success:info:)), contextInfo: nil)
-            } else if op.run() { took(refs, parts, language, events) } else { problem = "Not printed." }
+            } else if op.run() { took(refs, parts, language, events, pen) } else { problem = "Not printed." }
         }
         if let window {
             // The next turn: the print window has gone by then, and another can come up.
@@ -574,8 +628,14 @@ struct NotebookScreen: View {
     }
 
     /// Printed: only now are the numbers taken, so a print he cancels leaves no gap.
-    private func took(_ refs: [NotebookRef], _ parts: [Int: NotebookTemplate], _ language: String, _ events: [[String]]) {
-        let ok = model.change(undoable: false) { $0.keepPrinted(refs, device: SyncCard.device, parts: parts, language: language, events: events) }
+    private struct PenPrinted { var tasks: [Int: [PrintedTask]] = [:], habits: [String] = [], month: String? }
+    private func penPrinted(_ s: NotebookSheet?, _ library: Library) -> PenPrinted {
+        guard let s else { return PenPrinted() }
+        return PenPrinted(tasks: withTasks ? library.tasksToPrint(parts: s.parts, size: size, icons: s.icons.count).on : [:], habits: s.habits, month: s.month.isEmpty ? nil : s.month)
+    }
+
+    private func took(_ refs: [NotebookRef], _ parts: [Int: NotebookTemplate], _ language: String, _ events: [[String]], _ pen: PenPrinted) {
+        let ok = model.change(undoable: false) { $0.keepPrinted(refs, device: SyncCard.device, parts: parts, language: language, events: events, tasks: pen.tasks, habits: pen.habits, month: pen.month) }
         if ok { said = refs.count == 1 ? "Notebook \(refs[0].number) printed." : "Notebooks \(refs[0].number) to \(refs[refs.count - 1].number) printed." }
         else { problem = "Printed, but its number could not be kept: the next one will carry it too. Their pages stay apart all the same." }
     }
@@ -586,8 +646,12 @@ struct NotebookScreen: View {
         if PhotoTakers.drawn {
             // As he would: a sheet with his own icons once he has some, else one from before 0.139.
             let library = model.library
-            let sheet = library.notebookIcons().isEmpty ? nil : library.printedNotebooks().last.flatMap { sheets([$0.ref], library).first }
-            read(ScanSource(count: 1) { _ in sheet.map { Notebook.sampleScan($0) } ?? Notebook.sampleScan() }); return
+            let book = library.printedNotebooks().last
+            var sheet = library.notebookIcons().isEmpty && book?.parts.isEmpty != false ? nil : book.flatMap { sheets([$0.ref], library).first }
+            if let book { sheet?.tasks = book.tasks.mapValues { $0.map(\.text) }; sheet?.habits = book.habits; sheet?.month = book.month ?? "" }
+            // A day that is always still to come.
+            let p = addDays(Today.local, 20).split(separator: "-").compactMap { Int($0) }, date = "Dentist \(p[2]) \(NotebookMonth.short("\(p[0])-\(p[1])")) 10:30", s = sheet
+            read(ScanSource(count: 1) { _ in s.map { Notebook.sampleScan($0, also: date) } ?? Notebook.sampleScan() }); return
         }
         #if os(iOS)
         guard VNDocumentCameraViewController.isSupported else { problem = "This device has no scanner."; return }
@@ -790,6 +854,9 @@ struct ScanSheet: View {
     @State private var sent = false
     @State private var mail: MailOut?
     @State private var problem = ""
+    /// What the pen says, page by page (0.144).
+    @State private var pens: [Int: PenFound] = [:]
+    @State private var checking: PenCheck?
 
     init(result: ScanResult, mailTo: String) {
         self.result = result; self.mailTo = mailTo
@@ -800,7 +867,10 @@ struct ScanSheet: View {
     }
 
     private static func notKept(_ n: Int, _ why: String) -> String { "\(n == 1 ? "A page" : "\(n) pages") could not be kept on the shelf: \(why)" }
-    private var busy: Bool { sending || !putting.isEmpty || state.values.contains(.sending) }
+    /// The pages whose boxes are being read: closed now, their ticks would be lost.
+    @State private var penning = Set<Int>()
+    private var moving: Bool { sending || !putting.isEmpty || state.values.contains(.sending) }
+    private var busy: Bool { moving || !penning.isEmpty }
 
     var body: some View {
         let green = EDCLook.go
@@ -818,10 +888,10 @@ struct ScanSheet: View {
             .padding(16)
             if busy {
                 VStack(alignment: .leading, spacing: 6) {
-                    HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Keeping and sending\u{2026}").font(.system(.subheadline, weight: .semibold)).foregroundStyle(green) }
+                    HStack(spacing: 8) { ProgressView().controlSize(.small); Text(moving ? "Keeping and sending\u{2026}" : "Reading your pen\u{2026}").font(.system(.subheadline, weight: .semibold)).foregroundStyle(green) }
                         .accessibilityElement(children: .combine).accessibilityIdentifier("scan-busy")
                     if slow {
-                        Text("This takes long. If you close now, a page without \u{201C}Sent\u{201D} may not arrive.").font(.system(.footnote)).foregroundStyle(Theme.ink)
+                        Text("This takes long. If you close now, " + (moving ? "a page without \u{201C}Sent\u{201D} may not arrive." : "the ticks that are not read yet are lost.")).font(.system(.footnote)).foregroundStyle(Theme.ink)
                             .fixedSize(horizontal: false, vertical: true)
                         Button("Close anyway") { dismiss() }.buttonStyle(SmallOutlineButtonStyle(tint: green)).focusEffectDisabled().accessibilityIdentifier("scan-close")
                     }
@@ -848,7 +918,12 @@ struct ScanSheet: View {
         .task {
             guard !begun else { return }
             begun = true
+            readPens()
             await sendCircled()
+        }
+        // Its note came in from the other device: read now.
+        .onChange(of: model.library.printedNotebooks().map(\.id)) { _, _ in
+            for n in result.pages.indices where pens[n]?.state == .waiting { Task { await readPen(n) } }
         }
         .task(id: busy) {
             slow = false
@@ -856,6 +931,10 @@ struct ScanSheet: View {
             slow = true
         }
         .interactiveDismissDisabled(busy)
+        .sheet(item: $checking) { c in
+            if c.habits { HabitCheck(page: model.library.habitPage(ref: c.ref, page: c.page)).environmentObject(model) }
+            else { PenTasksScreen(only: c).environmentObject(model) }
+        }
         .onChange(of: busy, initial: true) { _, busy in KeepAwake.on(busy) }
         .onDisappear { KeepAwake.on(false) }
         #if os(iOS)
@@ -886,6 +965,7 @@ struct ScanSheet: View {
                      : "Circled: \((p.circled.map(\.title) + p.own.map { icon($0).name }).joined(separator: ", "))")
                     .font(.system(.footnote)).foregroundStyle(Theme.muted)
                     .accessibilityIdentifier("scan-circled-\(n)")
+                penPart(n)
                 ForEach(NotebookDoor.allCases) { door in line(n, door) }
                 ForEach(p.ref?.icons ?? [], id: \.self) { id in
                     let own = icon(id)
@@ -898,6 +978,87 @@ struct ScanSheet: View {
         .padding(10)
         .background(RoundedRectangle(cornerRadius: 12).fill(Theme.card))
         .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.line, lineWidth: 1))
+    }
+
+    /// To do or Habits as read, each with Check; and the dates written on it.
+    @ViewBuilder private func penPart(_ n: Int) -> some View {
+        let p = result.pages[n], found = pens[n], library = model.library
+        if found?.state == .waiting {
+            Text("This notebook has not come from your other device yet. Its ticks are read as soon as it is here, while this page is open.")
+                .font(.system(.footnote)).foregroundStyle(Theme.ink).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("scan-wait-\(n)")
+            again(n, PenLook.task)
+        } else if let ref = p.ref, let t = library.printedNotebooks().first(where: { $0.id == ref.id })?.parts[p.page], t.isToDo || t == .habits {
+            let habits = t == .habits, tint = habits ? PenLook.habit : PenLook.task
+            HStack(spacing: 8) {
+                IconMark(path: habits ? PenLook.chart : PenLook.list, size: 22).foregroundStyle(tint)
+                switch found?.state {
+                case nil: Text("Reading your pen\u{2026}").font(.system(.footnote)).foregroundStyle(Theme.muted); Spacer(minLength: 0); ProgressView().controlSize(.small)
+                case .failed, .waiting:
+                    Text("Not read").font(.system(.footnote, weight: .semibold)).foregroundStyle(AppSection.actions.color); Spacer(minLength: 0)
+                    again(n, tint)
+                case .read, .wordless:
+                    let says = habits ? PenLook.words(library.habitPages().first { $0.id == "\(ref.id):\(p.page)" }) : PenLook.words(library.penTasks(notebook: ref.id, page: p.page))
+                    Text(says ?? "Nothing found on it").font(.system(.footnote, weight: .semibold)).foregroundStyle(says == nil ? Theme.muted : tint)
+                        .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("scan-pen-\(n)")
+                    Spacer(minLength: 0)
+                    if found?.state == .wordless {
+                        Text("Words not read").font(.system(.footnote, weight: .semibold)).foregroundStyle(AppSection.actions.color)
+                        again(n, tint)
+                    }
+                    Button("Check") { checking = PenCheck(ref: ref, page: p.page, habits: habits, jpeg: p.jpeg) }
+                        .buttonStyle(SmallOutlineButtonStyle(tint: tint)).focusEffectDisabled().accessibilityIdentifier("scan-check-\(n)")
+                }
+            }
+        }
+        else if found?.state == .failed || found?.state == .wordless {
+            HStack(spacing: 8) {
+                Text("Handwriting not read").font(.system(.footnote, weight: .semibold)).foregroundStyle(AppSection.actions.color); Spacer(minLength: 0)
+                again(n, PenLook.task)
+            }
+        }
+        if let found { HandDateRows(words: found.words, scanned: Today.iso(result.at)) }
+    }
+    private func again(_ n: Int, _ tint: Color) -> some View {
+        Button("Again") { Task { await readPen(n) } }.buttonStyle(SmallOutlineButtonStyle(tint: tint)).focusEffectDisabled().accessibilityIdentifier("scan-again-\(n)")
+    }
+
+    /// The pages that are read with boxes first; what they say is kept at once, and Check puts it right.
+    private func readPens() {
+        let books = model.library.printedNotebooks()
+        func first(_ n: Int) -> Bool { let p = result.pages[n]; return books.first { $0.id == p.ref?.id }?.parts[p.page].map { $0.isToDo || $0 == .habits } ?? false }
+        let order = result.pages.indices.filter(first) + result.pages.indices.filter { !first($0) }
+        penning = Set(result.pages.indices.filter(first))
+        Task { for n in order { await readPen(n) } }
+    }
+    private func readPen(_ n: Int) async {
+        let p = result.pages[n], book = model.library.printedNotebooks().first { $0.id == p.ref?.id }
+        let boxes = book?.parts[p.page].map { $0.isToDo || $0 == .habits } ?? false
+        pens[n] = nil
+        if boxes { penning.insert(n) }
+        defer { penning.remove(n) }
+        let got = await Task.detached(priority: .userInitiated) { () -> (words: String?, pen: PenPage?)? in
+            guard let picture = p.jpeg.flatMap(cgImage) else { return nil }
+            var pen: PenPage?
+            if let ref = p.ref, let book { pen = Notebook.pen(picture, number: p.page, ref: ref, book: book) }
+            guard pen != nil || !boxes else { return nil }
+            return (Notebook.handwriting(picture, number: p.page, ref: p.ref, book: book), pen)
+        }.value
+        guard let got else { pens[n] = PenFound(words: "", state: .failed); return }
+        var ok = true
+        if let ref = p.ref, let pen = got.pen {
+            ok = model.change(named: "Scan a page") { l in
+                switch pen {
+                case .tasks(let lines): l.keepPen(lines, ref: ref, page: p.page, today: Today.local)
+                case .habits(let habits): l.keepHabits(habits, ref: ref, page: p.page, today: Today.local)
+                }
+            }
+            // Only once there is a page with names to follow: an empty one scanned leaves what he typed.
+            if case .habits = pen, ok, model.library.habitPages().first(where: { $0.id == "\(ref.id):\(p.page)" })?.habits.contains(where: { !$0.name.isEmpty }) == true { HabitNames.follow() }
+        }
+        let missing = p.ref != nil && book == nil
+        pens[n] = PenFound(words: got.words ?? "", state: !ok ? .failed : missing ? .waiting : got.words == nil ? .wordless : .read)
+        // Its note came in while this was read: once more, now with it.
+        if missing, model.library.printedNotebooks().contains(where: { $0.id == p.ref?.id }) { await readPen(n) }
     }
 
     private func line(_ n: Int, _ door: NotebookDoor) -> some View {

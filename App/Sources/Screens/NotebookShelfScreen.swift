@@ -78,9 +78,9 @@ enum ShelfKeeper {
                 let new = ((try? ShelfKeeper.shelf.pages()) ?? []).filter { $0.words == nil && !tried.contains($0.id) }
                 for p in new {
                     tried.insert(p.id)
-                    let book = p.ref.flatMap { printed[$0.id] }, template = book?.parts[p.page], fill = NotebookFill(language: book?.language ?? "es"), events = book?.events ?? []
+                    let book = p.ref.flatMap { printed[$0.id] }
                     // Not read now: it stays "not read yet" and is tried again when the shelf opens.
-                    let words = await Task.detached(priority: .utility) { ShelfKeeper.image(p.id, side: 2000).flatMap { Notebook.handwriting($0, number: p.page, ref: p.ref, template: template, fill: fill, events: events) } }.value
+                    let words = await Task.detached(priority: .utility) { ShelfKeeper.image(p.id, side: 2000).flatMap { Notebook.handwriting($0, number: p.page, ref: p.ref, book: book) } }.value
                     if let words, (try? ShelfKeeper.shelf.setWords(p.id, words)) != nil { failed.remove(p.id); done += 1 } else { failed.insert(p.id) }
                 }
             } while again
@@ -300,6 +300,7 @@ struct ShelfPageScreen: View {
                         Text(w.isEmpty ? "No handwriting could be read." : "Read as: \(w.replacingOccurrences(of: "\n", with: " \u{00B7} "))")
                             .font(.system(.footnote)).foregroundStyle(Theme.muted).lineLimit(3).textSelection(.enabled).accessibilityIdentifier("shelf-page-words")
                     }
+                    HandDateRows(words: p.words ?? "", scanned: Today.iso(p.at))
                     if !problem.isEmpty { Text(problem).font(.system(.footnote, weight: .semibold)).foregroundStyle(AppSection.actions.color) }
                     if asking {
                         Text("Remove this page? It cannot be brought back.").font(.system(.body, weight: .semibold)).foregroundStyle(Theme.ink)

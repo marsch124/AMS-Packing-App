@@ -3208,6 +3208,33 @@ On the iPhone the number calls after the system's question; the Mac shows it.
 
 **A chosen week stays that week:** its Monday is kept (`ams.notebook.weekMonday`), so "Next week" chosen on Sunday is "This week" on Monday.
 
+### 18b-4. The pen coming back in (0.144, his picks 1, 3 and 4 of 30 Dec 2026)
+
+**Files.** Core: `NotebookPen.swift` (`PenLine`, `PenHabit`, `PenTask`, `HabitPage`, `HabitChart` and the Library's part), `NotebookPenRead.swift` (`Notebook.pen`, `toDoStrip`), `HandDates.swift` (`HandDate`, `NotebookMonth`). App: `PenScreens.swift` (`PenTasksScreen`, `HabitsScreen`, `HabitCheck`, `HandDateRows`), `ScanSheet` in `NotebookScreen.swift`.
+
+**When.** After a scan, page by page in the background, the To do and Habits pages first. Only a page whose square code was read and whose notebook this device knows; its printed parts say what the page is. What is read is kept at once; Check puts it right. While it runs: "Reading your pen…". Done waits until the To do and Habits pages are read (after a while "Close anyway"). A picture that cannot be opened, or a save that failed: "Not read", Again, on every page. Words that cannot be recognised now: the ticks are kept, "Words not read", Again and Check. A notebook whose note iCloud has not brought yet: the page says so, and reads it when it comes.
+
+**Reading a page.** The picture is laid over the print, which is lined up quarter by quarter (up to 4.8 points each way). Ink is darker than two thirds of the paper just around it, so a shadow is no tick. Writing in two columns is never one line. A box counts as ticked from 6 % ink inside it, a ring from 4 % (measured: empty ones 1 % at most, thin ticks from 6.7 %). Any mark counts: tick, cross, filled. The words come from Vision's text recognition on the device. A line with ink but no words read is kept with an empty text: "Not read. Write it here". A point or stroke read before the words on a ticked line is dropped.
+
+**To do (1).** Both To do templates.
+- One note a line, so two devices never lose each other's: `notebookTasks:<notebook>:<page>:<line>` (t text, d day done, at, number, mine, gone, seen: every place a tick was read in). A line printed on the page from an earlier notebook keeps its first id (`K7QX:2:4` = notebook, page, line): a tick beside it finishes the first one.
+- A page scanned again adds; it never opens a done line, brings back a removed one or changes a text he wrote or saved in Check. A tick he took off stays off, however often it is read. A line written in by hand gets a number by chance from 1000 up. Save writes only what he changed.
+- `notebook-tasks` "Still to do" (`tasks-page`): all open ones, under them Done, the last 8 and "Show all". Tick, change the words, Remove; Cancel and Save.
+- `scan-check-<n>` opens the same page for one scanned page, each line with the picture of its handwriting, and "Add a line" (`tasks-add`).
+- Printing: `notebook-open` "Print what is still to do" (`ams.notebook.openTasks`, on at first) shows with a To do part and something open. They stand on the first lines of the To do parts, oldest first, some lines left free; what does not fit waits and the switch says how many. With several notebooks on one A4 only the first gets them. Unread lines are not printed.
+
+**Habits (4).** One note a habit: `notebookHabits:<notebook>:<page>:<0…2>` (month, number, at, name, days, seen).
+- Printed: the month in the heading, only its days, the names. Names: those of the last scanned page, or as written in `notebook-habit-0…2` (`ams.notebook.habitNames`, on this device, until a Habits page with names is scanned or put right). Month: `notebook-month`, this one or the next two; in the last seven days of a month the next is suggested.
+- `notebook-habits` (`habits-page`): each habit by its name (capitals ignored), the days of its newest month, and from the second month on a bar for each month, twelve at most; a month without a page has a dash, not a nought. Under it the scanned pages with Edit and Remove (asks under the row).
+- `HabitCheck`: month, names, a tap on a day. A habit with days needs a name before Save. The same habit on two pages of one month: the days are put together.
+
+**Dates (3).** Any page read as handwriting, and pages on the shelf. English and Swedish. A line needs words and a day: "Dentist 14 Jan 10:30", "January 14", "14/1", "2027-01-14"; or a weekday together with a time ("Fri 18:00 dinner"). A time or from-to is optional with a date. "1/2", "1/3", "2/3", "1/4" and "3/4" without a time, or with a weekday that is not that date's, are amounts, not days. A year counts up to two years ahead. Without a year it is the next such day counted from the day of the scan, unless that is more than 300 days off: then it has just gone by. Days gone by are not shown.
+`date-add-<n>` "To calendar": on the iPhone Apple's own entry page, filled in, saved by him, no permission needed; after his Add it says "Added". On the Mac the entry goes to the Calendar app as a file and it says "Sent", because the app cannot know whether he kept it. Without a time: the whole day. Without an end: one hour. No alert is set. Which ones were added is kept on this device only (`ams.notebook.inCalendar`, the last 200).
+
+**Everywhere.** The notes are in iCloud and the backup, are passed over by older versions, and are no reason for "not empty". Nothing leaves the device for reading.
+
+**Tests.** `NotebookPenTests` (dates; months; tasks kept, printed, finished on a later page; habits; a page photographed straight, turned and small, read back). Screen test `testNotebookPen`.
+
 ### 18c. Things, photos and care (0.140, his picks 21, 22, 26, 29, 31, 32, 34, 36, 39 to 41, 44 to 47 of 28 Dec 2026)
 
 **Where it is kept.** No new kind of record. All keys are optional; older versions and AMS Inventory keep them unread.

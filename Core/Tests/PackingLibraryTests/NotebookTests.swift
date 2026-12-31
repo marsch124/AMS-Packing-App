@@ -291,7 +291,7 @@ final class NotebookTemplateTests: XCTestCase {
             let read = Notebook.read(scan)
             XCTAssertEqual(read.map(\.page), Array(1...8)); XCTAssertTrue(read.allSatisfy { $0.circled.isEmpty && $0.ref == ref })
             for r in read {
-                let words = try XCTUnwrap(Notebook.handwriting(r.image, number: r.page, ref: ref, template: parts[r.page]))
+                let words = try XCTUnwrap(Notebook.handwriting(r.image, number: r.page, ref: ref, book: PrintedNotebook(ref: ref, icons: [], device: "", parts: parts)))
                 XCTAssertNil(words.range(of: "[A-Za-z]{4}", options: .regularExpression), "\(parts[r.page]!): \(words)")
             }
         }
@@ -378,13 +378,13 @@ final class NotebookTemplateTests: XCTestCase {
         let read = Notebook.read(scan)
         XCTAssertEqual(read.map(\.page), Array(1...8)); XCTAssertTrue(read.allSatisfy { $0.circled.isEmpty })
         for r in read {
-            let words = try XCTUnwrap(Notebook.handwriting(r.image, number: r.page, ref: r.ref, template: parts[r.page], fill: fill, events: week.events))
+            let words = try XCTUnwrap(Notebook.handwriting(r.image, number: r.page, ref: r.ref, book: PrintedNotebook(ref: ref, icons: [], device: "", parts: parts, language: "fr", events: week.events)))
             XCTAssertNil(words.range(of: "[A-Za-z]{4}", options: .regularExpression), "page \(r.page): \(words)")
         }
         // Only what stood on the paper is kept, and it is masked the same.
         let shown = Notebook.printedEvents(s)
         XCTAssertEqual(shown[0], ["09:00 Dentist", "12:30 Lunch with Kim", "2 more"])
-        XCTAssertNil(Notebook.handwriting(read[0].image, number: 1, ref: read[0].ref, events: shown)?.range(of: "[A-Za-z]{4}", options: .regularExpression))
+        XCTAssertNil(Notebook.handwriting(read[0].image, number: 1, ref: read[0].ref, book: PrintedNotebook(ref: ref, icons: [], device: "", events: shown))?.range(of: "[A-Za-z]{4}", options: .regularExpression))
         var kept = Library(); kept.keepPrinted([ref], device: "Mac", parts: parts, language: "fr", events: shown)
         XCTAssertEqual(kept.printedNotebooks()[0].events, shown); XCTAssertEqual(kept.printedNotebooks()[0].language, "fr")
     }

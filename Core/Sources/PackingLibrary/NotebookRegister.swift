@@ -93,6 +93,10 @@ public struct PrintedNotebook: Equatable, Sendable, Identifiable {
     /// The language of its ten words, and what stood on its week from the calendar (0.143).
     public var language = "es"
     public var events: [[String]] = []
+    /// What was open and stands on its To do pages, by part; the names and the month of its Habits page (0.144).
+    public var tasks: [Int: [PrintedTask]] = [:]
+    public var habits: [String] = []
+    public var month: String?
     public var id: String { ref.id }
 }
 
@@ -100,7 +104,7 @@ extension Library {
     static let notebookIconsKey = "notebookIcons"
     static let notebookPrefix = "notebook:"
     static let backupNotebooksKey = "notebooks"
-    static func isNotebookNote(_ key: String) -> Bool { key == notebookIconsKey || key.hasPrefix(notebookPrefix) || key.hasPrefix(notebookSetPrefix) }
+    static func isNotebookNote(_ key: String) -> Bool { key == notebookIconsKey || key.hasPrefix(notebookPrefix) || key.hasPrefix(notebookSetPrefix) || key.hasPrefix(notebookTasksPrefix) || key.hasPrefix(notebookHabitsPrefix) }
 
     private static func icon(_ v: JSONValue) -> NotebookIcon? {
         guard let id = v["id"]?.stringValue, id.count == 2, let name = v["name"]?.stringValue, !name.isEmpty else { return nil }
@@ -139,9 +143,12 @@ extension Library {
             let ref = NotebookRef(id: String(key.dropFirst(Library.notebookPrefix.count)), number: Int(n), start: v["start"]?.stringValue ?? "",
                                   size: NotebookSize(rawValue: v["size"]?.stringValue ?? "") ?? .a4,
                                   pattern: NotebookPattern(rawValue: v["pattern"]?.stringValue ?? "") ?? .dots, icons: icons.map(\.id))
+            var tasks: [Int: [PrintedTask]] = [:]
+            for (part, rows) in v["tasks"]?.objectValue ?? [:] { if let n = Int(part) { tasks[n] = (rows.arrayValue ?? []).compactMap { r in r["id"]?.stringValue.map { PrintedTask(id: $0, text: r["t"]?.stringValue ?? "") } } } }
             return PrintedNotebook(ref: ref, icons: icons, device: v["device"]?.stringValue ?? "",
                                    parts: NotebookTemplate.parts(v["parts"]?.stringValue ?? ""), language: v["language"]?.stringValue ?? "es",
-                                   events: (v["events"]?.arrayValue ?? []).map { ($0.arrayValue ?? []).compactMap(\.stringValue) })
+                                   events: (v["events"]?.arrayValue ?? []).map { ($0.arrayValue ?? []).compactMap(\.stringValue) },
+                                   tasks: tasks, habits: (v["habits"]?.arrayValue ?? []).compactMap(\.stringValue), month: v["month"]?.stringValue)
         }.sorted { ($0.ref.number, $0.ref.start, $0.id) < ($1.ref.number, $1.ref.start, $1.id) }
     }
 
@@ -158,9 +165,10 @@ extension Library {
     }
 
     /// Printed: now the number is taken.
-    public mutating func keepPrinted(_ refs: [NotebookRef], device: String, parts: [Int: NotebookTemplate] = [:], language: String = "es", events: [[String]] = []) {
+    public mutating func keepPrinted(_ refs: [NotebookRef], device: String, parts: [Int: NotebookTemplate] = [:], language: String = "es", events: [[String]] = [],
+                                     tasks: [Int: [PrintedTask]] = [:], habits: [String] = [], month: String? = nil) {
         let icons = notebookIcons()
-        for r in refs {
+        for (n, r) in refs.enumerated() {
             var note: [String: JSONValue] = [
                 "number": .number(Double(r.number)), "start": .string(r.start), "size": .string(r.size.rawValue), "pattern": .string(r.pattern.rawValue),
                 "device": .string(device),
@@ -171,6 +179,12 @@ extension Library {
             if !parts.isEmpty { note["parts"] = .string(NotebookTemplate.kept(parts)) }
             if parts.values.contains(.words) { note["language"] = .string(language) }
             if events.contains(where: { !$0.isEmpty }) { note["events"] = .array(events.map { .array($0.map { .string($0) }) }) }
+            // What is open goes on the first of several notebooks on one A4 only.
+            if n == 0, !tasks.isEmpty { note["tasks"] = .object(Dictionary(uniqueKeysWithValues: tasks.map { ("\($0.key)", .array($0.value.map { .object(["id": .string($0.id), "t": .string($0.text)]) })) })) }
+            if parts.values.contains(.habits) {
+                if habits.contains(where: { !$0.isEmpty }) { note["habits"] = .array(habits.map { .string($0) }) }
+                if let month { note["month"] = .string(month) }
+            }
             meta[Library.notebookPrefix + r.id] = .object(note)
         }
     }

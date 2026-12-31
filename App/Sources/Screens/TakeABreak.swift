@@ -438,17 +438,21 @@ struct BreakEventEditor: UIViewControllerRepresentable {
     let start: Date
     let end: Date
     @Binding var shown: Bool
+    /// A line of the notebook (0.144): perhaps a whole day, no alert of ours, and whether he saved it.
+    var allDay = false, alarm = true
+    var saved: () -> Void = {}
 
-    func makeCoordinator() -> Coordinator { Coordinator(shown: $shown) }
+    func makeCoordinator() -> Coordinator { Coordinator(shown: $shown, saved: saved) }
 
     func makeUIViewController(context: Context) -> EKEventEditViewController {
         let store = EKEventStore()
         let event = EKEvent(eventStore: store)
         event.title = title
-        event.notes = notes
+        event.notes = notes.isEmpty ? nil : notes
+        event.isAllDay = allDay
         event.startDate = start
         event.endDate = end
-        event.addAlarm(EKAlarm(relativeOffset: 0))
+        if alarm { event.addAlarm(EKAlarm(relativeOffset: 0)) }
         let editor = EKEventEditViewController()
         editor.eventStore = store
         editor.event = event
@@ -460,8 +464,10 @@ struct BreakEventEditor: UIViewControllerRepresentable {
 
     final class Coordinator: NSObject, EKEventEditViewDelegate {
         let shown: Binding<Bool>
-        init(shown: Binding<Bool>) { self.shown = shown }
+        let saved: () -> Void
+        init(shown: Binding<Bool>, saved: @escaping () -> Void) { self.shown = shown; self.saved = saved }
         func eventEditViewController(_ controller: EKEventEditViewController, didCompleteWith action: EKEventEditViewAction) {
+            if action == .saved { saved() }
             shown.wrappedValue = false
         }
     }

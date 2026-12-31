@@ -13,6 +13,10 @@ public struct NotebookFill: @unchecked Sendable {
     public var card: EmergencyCard?
     public var coverTitle: String
     public var coverPhoto: CGImage?
+    /// What is printed on a To do page's lines, or a Habits page's three names (0.144).
+    public var rows: [String] = []
+    /// The month of a Habits page, "2027-01"; "" = 31 days.
+    public var month = ""
     public init(language: String = "es", card: EmergencyCard? = nil, coverTitle: String = "", coverPhoto: CGImage? = nil) {
         self.language = LearnWords.languages.contains { $0.code == language } ? language : "es"
         self.card = card; self.coverTitle = coverTitle; self.coverPhoto = coverPhoto

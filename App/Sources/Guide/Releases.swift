@@ -18,6 +18,18 @@ struct Release: Identifiable {
 
 enum Releases {
     static let all: [Release] = [
+        Release(version: "0.144", date: "31 Dec 2026", title: "Your pen comes back in",
+                new: ["Tick with a pen. Before, a scanned To do page was only a picture. Now the app reads the boxes and the lines you wrote: under the page stands, for example, \u{201C}1 done, 2 to do\u{201D}. A tick, a cross or a filled box all count.",
+                      "Check, beside it, shows each line with the picture of your handwriting. Put a word right, tick, remove, or add a line that was missed. A line that could not be read says so. What you put right stays, also when the page is scanned again.",
+                      "Still to do, on the Notebook page: everything open from your scanned To do pages, and what is done with its day.",
+                      "What is still to do is printed on the first lines of the To do pages in your next notebook. Some lines stay free to write on. Tick a printed line there, scan, and it is done everywhere. The switch \u{201C}Print what is still to do\u{201D} turns it off.",
+                      "Habits that count. Tick a ring each day, scan the Habits page, and the days are counted. \u{201C}Habits\u{201D} on the Notebook page shows each habit: its days this month and a bar for every month before.",
+                      "The Habits page prints its month and your habits\u{2019} names. Before, both were empty and it always had 31 rings. The names come from your last page; you can write others before you print. In the last week of a month it offers the next month.",
+                      "Edit, on a scanned Habits page: tap a day to change it, choose the month, write a name.",
+                      "Date by hand. Write \u{201C}Dentist 14 Jan 10:30\u{201D} on any page and scan it. The date stands under the page with \u{201C}To calendar\u{201D}. On the iPhone a filled-in calendar entry opens and you save it. On the Mac it goes to the Calendar app. English and Swedish are read, also \u{201C}Fri 18:00 dinner\u{201D}.",
+                      "The same dates stand on a page on the shelf, as long as the day is still to come."],
+                changed: ["Your lists, habits and pages are on all your devices and in the backup. The handwriting is read on the device itself; nothing is sent away.",
+                          "Pages printed with an older version are read too. A Habits page without a printed month is taken as the month it was printed for; Check lets you change it."]),
         Release(version: "0.143", date: "30 Dec 2026", title: "The notebook fills itself in",
                 new: ["Ready-made notebooks. Before, you chose each of the 8 parts by itself. Now \u{201C}Ready-made\u{201D} on the Notebook page fills all 8 with one tap: My week, Race weekend, Dive trip, Golf day or Meeting day. \u{201C}Put the old one back\u{201D} brings back what was there, as long as the page is open.",
                       "Your own ready-made notebooks. Choose the parts as you like them, give them a name under \u{201C}Your own\u{201D}, Save. They are on all your devices. Remove asks first.",

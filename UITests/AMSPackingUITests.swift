@@ -37,6 +37,39 @@ final class AMSPackingUITests: XCTestCase {
         return app
     }
 
+    // The pouch and notebook tests on both devices: the Mac has a wheel, a right-click, and menus that are no buttons.
+    private func roll(_ app: XCUIApplication, down: Bool, slow: Bool = false) {
+        #if os(macOS)
+        // The page in front: a sheet's own list lies over the window's.
+        let sheet = app.sheets.allElementsBoundByIndex.last, lists = (sheet ?? app).scrollViews
+        let list = lists.firstMatch.exists ? lists.firstMatch : app.scrollViews.firstMatch
+        if list.exists { list.scroll(byDeltaX: 0, deltaY: down ? -260 : 260); usleep(300_000) }
+        #else
+        let v: XCUIGestureVelocity = slow ? .slow : .default
+        if down { app.swipeUp(velocity: v) } else { app.swipeDown(velocity: v) }
+        #endif
+    }
+    private func pressable(_ app: XCUIApplication, _ id: String) -> XCUIElement {
+        #if os(macOS)
+        for _ in 0..<20 {
+            for e in [app.buttons[id].firstMatch, app.menuButtons[id].firstMatch, app.popUpButtons[id].firstMatch, app.menuItems[id].firstMatch] where e.exists { return e }
+            usleep(300_000)
+        }
+        #endif
+        return app.buttons[id].firstMatch
+    }
+    private func flip(_ s: XCUIElement) {
+        let inner = s.switches.firstMatch
+        if inner.exists { inner.tap() } else { s.tap() }
+    }
+    private func held(_ e: XCUIElement) {
+        #if os(macOS)
+        e.rightClick()
+        #else
+        e.press(forDuration: 1.2)
+        #endif
+    }
+
     /// Runs FIRST (tests run in name order): opens the app once, so a freshly started
     /// simulator has done its slow first launch before any real test needs it. On
     /// GitHub the first tests failed at the launch itself — "Failed to get background
@@ -55,9 +88,9 @@ final class AMSPackingUITests: XCTestCase {
         let app = launch("-uiTesting")
         func shot(_ n: String) { let a = XCTAttachment(screenshot: app.screenshot()); a.name = n; a.lifetime = .keepAlways; add(a) }
         func tap(_ id: String) {
-            let b = app.buttons[id]
+            let b = pressable(app, id)
             XCTAssertTrue(b.waitForExistence(timeout: 10), "no \(id)")
-            for _ in 0..<4 where !b.isHittable { app.swipeUp() }
+            for _ in 0..<4 where !b.isHittable { roll(app, down: true) }
             b.tap()
         }
         XCTAssertTrue(app.buttons["edc-setup"].waitForExistence(timeout: 20))
@@ -80,9 +113,9 @@ final class AMSPackingUITests: XCTestCase {
         let app = launch("-uiTestingEDC")
         func shot(_ n: String) { let a = XCTAttachment(screenshot: app.screenshot()); a.name = n; a.lifetime = .keepAlways; add(a) }
         func tap(_ id: String) {
-            let b = app.buttons[id]
+            let b = pressable(app, id)
             XCTAssertTrue(b.waitForExistence(timeout: 10), "no \(id)")
-            for _ in 0..<4 where !b.isHittable { app.swipeUp() }
+            for _ in 0..<4 where !b.isHittable { roll(app, down: true) }
             b.tap()
         }
         XCTAssertTrue(app.buttons["edc-1"].waitForExistence(timeout: 20))
@@ -134,16 +167,16 @@ final class AMSPackingUITests: XCTestCase {
         func shot(_ n: String) { let a = XCTAttachment(screenshot: app.screenshot()); a.name = n; a.lifetime = .keepAlways; add(a) }
         func any(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
         func tap(_ id: String) {
-            let b = app.buttons[id].firstMatch
+            let b = pressable(app, id)
             XCTAssertTrue(b.waitForExistence(timeout: 10), "no \(id)")
-            for _ in 0..<4 where !b.isHittable { app.swipeUp() }
+            for _ in 0..<4 where !b.isHittable { roll(app, down: true) }
             b.tap()
         }
         // Charge tonight: the Flashlight is resting, the Power bank charged already.
         XCTAssertTrue(app.buttons["edc-charge-tonight"].waitForExistence(timeout: 20))
         shot("ch-home")
         tap("edc-charge-tonight"); XCTAssertTrue(app.buttons["edc-tonight-1"].waitForExistence(timeout: 10)); shot("ch-tonight")
-        app.switches["edc-reminder"].firstMatch.switches.firstMatch.tap()
+        flip(app.switches["edc-reminder"].firstMatch)
         XCTAssertTrue(any("edc-reminder-next").waitForExistence(timeout: 5)); shot("ch-reminder")
         tap("edc-tonight-1"); XCTAssertTrue(app.buttons["edc-tonight-1"].isSelected)
         tap("edc-tonight-thing-0"); XCTAssertTrue(app.buttons["edc-battery-edit"].waitForExistence(timeout: 10)); shot("ch-thing")
@@ -157,18 +190,18 @@ final class AMSPackingUITests: XCTestCase {
         tap("edc-thing-done"); tap("edc-charge-done")
         // City: only what is missing hides the four that are right; the care that is due stays.
         tap("edc-1"); XCTAssertTrue(app.buttons["edc-thing-0"].waitForExistence(timeout: 10)); shot("ch-pouch")
-        app.switches["edc-only-missing"].firstMatch.switches.firstMatch.tap()
+        flip(app.switches["edc-only-missing"].firstMatch)
         XCTAssertTrue(app.buttons["edc-thing-4"].waitForNonExistence(timeout: 5)); XCTAssertTrue(app.buttons["edc-thing-2"].exists); shot("ch-missing")
-        app.switches["edc-only-missing"].firstMatch.switches.firstMatch.tap()
+        flip(app.switches["edc-only-missing"].firstMatch)
         // Together with Office: the Power bank is there once, packed in Office.
-        tap("edc-more"); XCTAssertTrue(app.buttons["Check with another pouch"].waitForExistence(timeout: 5)); shot("ch-more")
-        app.buttons["Check with another pouch"].tap(); tap("both-pick-0")
+        tap("edc-more"); XCTAssertTrue(pressable(app, "Check with another pouch").waitForExistence(timeout: 5)); shot("ch-more")
+        pressable(app, "Check with another pouch").tap(); tap("both-pick-0")
         XCTAssertTrue(app.buttons["both-thing-6"].waitForExistence(timeout: 10)); XCTAssertFalse(app.buttons["both-thing-7"].exists); shot("ch-together")
         tap("both-thing-2"); tap("edc-care-done"); tap("edc-thing-done")
         XCTAssertTrue(any("both-go").waitForExistence(timeout: 10), "both right, yet no All Systems Go"); XCTAssertTrue(any("both-shared-Office").exists); sleep(2); shot("ch-together-go")
         tap("both-done")
         // Coming home: one ticked, the others are named on the pouch.
-        tap("edc-more"); app.buttons["Coming home: everything back?"].tap()
+        tap("edc-more"); pressable(app, "Coming home: everything back?").tap()
         tap("edc-back-0"); XCTAssertTrue(any("edc-home-missing").waitForExistence(timeout: 5)); shot("ch-back")
         tap("edc-home-anew"); XCTAssertFalse(app.buttons["edc-back-0"].isSelected); tap("edc-back-0")
         tap("edc-home-done")
@@ -177,7 +210,7 @@ final class AMSPackingUITests: XCTestCase {
         // The sounds, in Settings.
         tap("home-settings")
         let bells = app.buttons["edc-sound-bells"]
-        for _ in 0..<4 where !(bells.exists && bells.isHittable) { app.swipeUp() }
+        for _ in 0..<4 where !(bells.exists && bells.isHittable) { roll(app, down: true) }
         bells.tap(); XCTAssertTrue(bells.isSelected); shot("ch-settings")
     }
 
@@ -188,24 +221,24 @@ final class AMSPackingUITests: XCTestCase {
         func shot(_ n: String) { let a = XCTAttachment(screenshot: app.screenshot()); a.name = n; a.lifetime = .keepAlways; add(a) }
         func any(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
         func tap(_ id: String) {
-            let b = app.buttons[id].firstMatch
+            let b = pressable(app, id)
             XCTAssertTrue(b.waitForExistence(timeout: 10), "no \(id)")
-            for _ in 0..<5 where !b.isHittable { app.swipeUp() }
+            for _ in 0..<5 where !b.isHittable { roll(app, down: true) }
             b.tap()
         }
         func type(_ id: String, _ words: String) {
             let f = app.textFields[id].firstMatch
             XCTAssertTrue(f.waitForExistence(timeout: 10), "no \(id)")
-            for _ in 0..<4 where !f.isHittable { app.swipeUp() }
+            for _ in 0..<4 where !f.isHittable { roll(app, down: true) }
             f.tap(); f.typeText(words)
         }
-        func more(_ words: String) { tap("edc-more"); if !words.hasPrefix("Check"), !words.hasPrefix("Coming") { app.buttons["About this pouch"].firstMatch.tap() }; let b = app.buttons[words].firstMatch; XCTAssertTrue(b.waitForExistence(timeout: 5), "no \(words)"); b.tap() }
+        func more(_ words: String) { tap("edc-more"); if !words.hasPrefix("Check"), !words.hasPrefix("Coming") { pressable(app, "About this pouch").tap() }; let b = pressable(app, words); XCTAssertTrue(b.waitForExistence(timeout: 5), "no \(words)"); b.tap() }
         XCTAssertTrue(app.buttons["edc-all-care"].waitForExistence(timeout: 20)); shot("th-home")
         // A heading, written in Edit and dragged above Keys and Pen.
         tap("edc-1"); tap("edc-edit"); type("edc-edit-heading-name", "In the front\n")
         type("edc-edit-heading-name", "Spare")                 // not added: Save adds it, last
         let grip = any("edc-edit-grip-6"), keys = any("edc-edit-grip-4")
-        if !grip.isHittable { app.swipeUp() }
+        if !grip.isHittable { roll(app, down: true) }
         grip.press(forDuration: 0.6, thenDragTo: keys, withVelocity: .slow, thenHoldForDuration: 0.4); shot("th-edit")
         tap("edc-edit-save")
         XCTAssertTrue(any("edc-head-1").waitForExistence(timeout: 10) || any("edc-head-0").exists, "no heading on the pouch"); sleep(1); shot("th-heading")
@@ -222,8 +255,8 @@ final class AMSPackingUITests: XCTestCase {
         XCTAssertTrue(any("edc-on-tobuy").waitForExistence(timeout: 5)); shot("th-thing-broken"); tap("edc-thing-done")
         XCTAssertTrue(app.buttons["edc-move-1"].waitForExistence(timeout: 10)); shot("th-broken-row")
         // The row's menu, held.
-        app.buttons["edc-thing-3"].firstMatch.press(forDuration: 1.2)
-        let used = app.buttons["Used up: put on To buy"].firstMatch; XCTAssertTrue(used.waitForExistence(timeout: 5), "no menu on the row"); shot("th-row-menu"); used.tap()
+        held(app.buttons["edc-thing-3"].firstMatch)
+        let used = pressable(app, "Used up: put on To buy"); XCTAssertTrue(used.waitForExistence(timeout: 5), "no menu on the row"); shot("th-row-menu"); used.tap()
         XCTAssertTrue(app.staticTexts["On To buy"].firstMatch.waitForExistence(timeout: 5))
         tap("edc-thing-2"); tap("edc-fixed"); XCTAssertTrue(app.buttons["edc-broken"].waitForExistence(timeout: 5)); tap("edc-thing-done")
         // The pouch's own pages.
@@ -236,7 +269,7 @@ final class AMSPackingUITests: XCTestCase {
         XCTAssertTrue(app.buttons["edc-thing-7"].waitForExistence(timeout: 10), "the wish is not in the pouch")
         // Dots on the photo.
         let photo = app.buttons["edc-photo-open"].firstMatch
-        for _ in 0..<5 where !(photo.exists && photo.isHittable) { app.swipeUp() }
+        for _ in 0..<5 where !(photo.exists && photo.isHittable) { roll(app, down: true) }
         photo.tap(); tap("edc-photo-take"); tap("edc-dots-edit"); tap("edc-dots-thing-0"); tap("edc-dots-thing-2")
         let dot = any("edc-dots-dot-1"); XCTAssertTrue(dot.waitForExistence(timeout: 5))
         let from = dot.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)), before = dot.frame.midX
@@ -250,7 +283,7 @@ final class AMSPackingUITests: XCTestCase {
         tap("edc-dots-keep"); XCTAssertTrue(app.buttons["edc-dots-keep"].waitForNonExistence(timeout: 5)); tap("edc-photo-done"); tap("edc-done")
         // All care, and care day.
         tap("edc-all-care"); XCTAssertTrue(app.buttons["edc-allcare-done-0"].waitForExistence(timeout: 10)); shot("th-care")
-        tap("edc-allcare-done-0"); app.switches["edc-careday"].firstMatch.switches.firstMatch.tap()
+        tap("edc-allcare-done-0"); flip(app.switches["edc-careday"].firstMatch)
         XCTAssertTrue(any("edc-careday-next").waitForExistence(timeout: 5)); shot("th-careday"); tap("edc-care-close")
     }
 
@@ -259,25 +292,25 @@ final class AMSPackingUITests: XCTestCase {
         let app = launch("-uiTestingEDC")
         func shot(_ n: String) { let a = XCTAttachment(screenshot: app.screenshot()); a.name = n; a.lifetime = .keepAlways; add(a) }
         func tap(_ id: String) {
-            let b = app.buttons[id]
+            let b = pressable(app, id)
             XCTAssertTrue(b.waitForExistence(timeout: 10), "no \(id)")
-            for _ in 0..<5 where !b.isHittable { app.swipeUp() }
+            for _ in 0..<5 where !b.isHittable { roll(app, down: true) }
             b.tap()
         }
         // The tiles are above the drop-downs: back up to them first.
-        func up() { for _ in 0..<5 where !(app.buttons["notebook-part-1"].exists && app.buttons["notebook-part-1"].isHittable) { app.swipeDown(velocity: .slow) } }
+        func up() { for _ in 0..<5 where !(app.buttons["notebook-part-1"].exists && app.buttons["notebook-part-1"].isHittable) { roll(app, down: false, slow: true) } }
         func part(_ n: Int, _ says: String) { XCTAssertTrue(app.buttons["notebook-part-\(n)"].waitForExistence(timeout: 5), "no part \(n)"); XCTAssertEqual(app.buttons["notebook-part-\(n)"].label, "Part \(n): \(says). Change") }
         func onAll(_ id: String) { tap("notebook-part-8"); app.segmentedControls["template-all"].buttons["All 8 parts"].tap(); tap(id); XCTAssertTrue(app.buttons["template-cancel"].waitForNonExistence(timeout: 5)) }
         // The way in says its name (0.142).
         let door = app.buttons["edc-notebook"]
-        XCTAssertTrue(door.waitForExistence(timeout: 10)); for _ in 0..<5 where !door.isHittable { app.swipeUp() }
+        XCTAssertTrue(door.waitForExistence(timeout: 10)); for _ in 0..<5 where !door.isHittable { roll(app, down: true) }
         XCTAssertTrue(door.label.hasPrefix("Notebook")); XCTAssertGreaterThan(door.frame.width, 80, "the word is not beside the printer")
-        let charge = app.buttons["edc-charge-tonight"]; for _ in 0..<3 where !charge.isHittable { app.swipeUp(velocity: .slow) }
+        let charge = app.buttons["edc-charge-tonight"]; for _ in 0..<3 where !charge.isHittable { roll(app, down: true, slow: true) }
         XCTAssertTrue(charge.isHittable); XCTAssertGreaterThan(charge.frame.minY, door.frame.minY, "Charge is not under the heading"); shot("home-edc")
         XCUIDevice.shared.appearance = .dark; sleep(1); shot("home-edc-night"); XCUIDevice.shared.appearance = .light
         // The choices stay on the device: begin with none, whatever ran before.
         tap("edc-notebook"); onAll("template-free"); part(3, "free to write on")
-        tap("notebook-part-3"); XCTAssertTrue(app.buttons["template-cancel"].waitForExistence(timeout: 5)); shot("tp-picker"); app.swipeUp(); shot("tp-picker-2")
+        tap("notebook-part-3"); XCTAssertTrue(app.buttons["template-cancel"].waitForExistence(timeout: 5)); shot("tp-picker"); roll(app, down: true); shot("tp-picker-2")
         let find = app.textFields["template-search"]
         find.tap(); find.typeText("recipe"); shot("tp-found"); tap("template-recipe")
         XCTAssertTrue(app.buttons["template-cancel"].waitForNonExistence(timeout: 5)); part(3, "Recipe"); part(4, "free to write on")
@@ -286,7 +319,7 @@ final class AMSPackingUITests: XCTestCase {
         XCUIDevice.shared.appearance = .dark; sleep(1); shot("tp-night"); tap("notebook-part-3"); sleep(1); shot("tp-night-picker"); tap("template-cancel"); XCUIDevice.shared.appearance = .light
         onAll("template-day")
         part(1, "Day by the hour"); part(3, "Day by the hour"); part(8, "Day by the hour"); shot("tp-all")
-        for _ in 0..<4 where !(app.buttons["notebook-print"].exists && app.buttons["notebook-print"].isHittable) { app.swipeDown() }
+        for _ in 0..<4 where !(app.buttons["notebook-print"].exists && app.buttons["notebook-print"].isHittable) { roll(app, down: false) }
         tap("notebook-print"); XCTAssertTrue(app.staticTexts["notebook-said"].waitForExistence(timeout: 5))
         onAll("template-free"); up(); part(1, "free to write on"); part(8, "free to write on")
     }
@@ -295,9 +328,9 @@ final class AMSPackingUITests: XCTestCase {
     private func filledTools(_ app: XCUIApplication) -> (any: (String) -> XCUIElement, tap: (String) -> Void, flip: (String) -> Void, shot: (String) -> Void, see: (XCUIElement) -> Void) {
         func any(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
         func shot(_ n: String) { let a = XCTAttachment(screenshot: app.screenshot()); a.name = n; a.lifetime = .keepAlways; add(a) }
-        func see(_ e: XCUIElement) { for _ in 0..<6 where !(e.exists && e.isHittable) { app.swipeUp(velocity: .slow) }; for _ in 0..<8 where !(e.exists && e.isHittable) { app.swipeDown(velocity: .slow) } }
-        func tap(_ id: String) { let b = app.buttons[id].firstMatch; _ = b.waitForExistence(timeout: 6); see(b); XCTAssertTrue(b.exists, "no \(id)"); b.tap() }
-        func flip(_ id: String) { let s = app.switches[id].firstMatch; _ = s.waitForExistence(timeout: 6); see(s); XCTAssertTrue(s.exists, "no \(id)"); s.switches.firstMatch.exists ? s.switches.firstMatch.tap() : s.tap() }
+        func see(_ e: XCUIElement) { for _ in 0..<6 where !(e.exists && e.isHittable) { roll(app, down: true, slow: true) }; for _ in 0..<8 where !(e.exists && e.isHittable) { roll(app, down: false, slow: true) } }
+        func tap(_ id: String) { let b = pressable(app, id); _ = b.waitForExistence(timeout: 6); see(b); XCTAssertTrue(b.exists, "no \(id)"); b.tap() }
+        func flip(_ id: String) { let s = app.switches[id].firstMatch; _ = s.waitForExistence(timeout: 6); see(s); XCTAssertTrue(s.exists, "no \(id)"); self.flip(s) }
         return (any, tap, flip, shot, see)
     }
 
@@ -349,20 +382,45 @@ final class AMSPackingUITests: XCTestCase {
         XCTAssertTrue(t.any("abroad-number-2").waitForExistence(timeout: 5)); t.shot("f-abroad-three")
     }
 
+    /// The pen (0.144): a To do and a Habits page are printed, scanned with ticks and writing, checked and put right; what is
+    /// open goes on the next one; a written date goes to the calendar.
+    func testNotebookPen() {
+        let app = launch("-uiTestingEDC"), t = filledTools(app)
+        func text(_ id: String) -> String { let e = t.any(id); return e.waitForExistence(timeout: 40) ? e.label : "no \(id)" }
+        t.tap("edc-notebook"); t.tap("notebook-tasks"); XCTAssertTrue(t.any("tasks-empty").waitForExistence(timeout: 5)); t.tap("tasks-cancel")
+        t.tap("notebook-habits"); XCTAssertTrue(t.any("habits-empty").waitForExistence(timeout: 5)); t.tap("habits-done")
+        t.tap("notebook-sets"); t.tap("set-dive")          // one without a To do page of its own
+        t.tap("notebook-part-2"); t.tap("template-todo"); t.tap("notebook-part-5"); t.tap("template-habits")
+        let name = app.textFields["notebook-habit-0"]; t.see(name); name.tap(); name.typeText("Stretch\n"); t.shot("p-print")
+        t.tap("notebook-print"); XCTAssertTrue(app.staticTexts["notebook-said"].waitForExistence(timeout: 10))
+        t.tap("notebook-scan")
+        XCTAssertTrue(text("scan-pen-1").contains("1 done, 1 to do"), text("scan-pen-1")); XCTAssertTrue(text("scan-pen-4").contains("Stretch 3"), text("scan-pen-4"))
+        XCTAssertTrue(t.any("date-0").waitForExistence(timeout: 40)); t.see(app.buttons["date-add-0"]); t.shot("p-scan"); t.tap("date-add-0"); XCTAssertTrue(t.any("date-added-0").waitForExistence(timeout: 5)); t.shot("p-scan-2")
+        t.tap("scan-check-1"); XCTAssertTrue(t.any("task-text-1").waitForExistence(timeout: 6)); XCTAssertEqual(app.buttons["task-tick-0"].value as? String, "Done"); sleep(2); t.shot("p-check")
+        t.tap("tasks-add"); let more = app.descendants(matching: .any)["task-text-2"].firstMatch; XCTAssertTrue(more.waitForExistence(timeout: 5)); more.tap(); more.typeText("Sweep the yard"); t.tap("tasks-save")
+        XCTAssertTrue(app.buttons["tasks-save"].waitForNonExistence(timeout: 5)); XCTAssertTrue(text("scan-pen-1").contains("1 done, 2 to do"), text("scan-pen-1"))
+        t.tap("scan-check-4"); t.tap("habit-0-day-7"); t.shot("p-habit"); t.tap("habit-save"); XCTAssertTrue(app.buttons["habit-save"].waitForNonExistence(timeout: 5)); XCTAssertTrue(text("scan-pen-4").contains("Stretch 4"), text("scan-pen-4"))
+        XCTAssertTrue(t.any("scan-busy").waitForNonExistence(timeout: 20)); t.tap("scan-done")
+        let still = app.switches["notebook-open"].firstMatch; XCTAssertTrue(still.waitForExistence(timeout: 6)); XCTAssertTrue(still.label.contains("2 things"), still.label); t.see(still); t.shot("p-next")
+        t.tap("notebook-tasks"); t.tap("task-tick-1"); t.tap("tasks-save"); XCTAssertTrue(app.buttons["tasks-save"].waitForNonExistence(timeout: 5))
+        t.tap("notebook-tasks"); t.shot("p-tasks"); XCUIDevice.shared.appearance = .dark; sleep(1); t.shot("p-tasks-night"); t.tap("tasks-cancel")
+        t.tap("notebook-habits"); XCTAssertTrue(text("habit-0").contains("4 of"), text("habit-0")); t.shot("p-habits-night"); XCUIDevice.shared.appearance = .light; sleep(1); t.shot("p-habits")
+    }
+
     /// The notebook's shelf (0.139): an own icon is made, a notebook printed (no printer in a test), a scanned
     /// page kept, found by its handwriting, looked at and removed.
     func testNotebookShelf() {
         let app = launch("-uiTestingEDC")
         func shot(_ n: String) { let a = XCTAttachment(screenshot: app.screenshot()); a.name = n; a.lifetime = .keepAlways; add(a) }
         func tap(_ id: String) {
-            let b = app.buttons[id]
+            let b = pressable(app, id)
             XCTAssertTrue(b.waitForExistence(timeout: 10), "no \(id)")
-            for _ in 0..<5 where !b.isHittable { app.swipeUp() }
+            for _ in 0..<5 where !b.isHittable { roll(app, down: true) }
             b.tap()
         }
         tap("edc-notebook")
         XCTAssertTrue(app.buttons["notebook-print"].waitForExistence(timeout: 10)); shot("nb-print")
-        tap("notebook-folds"); XCTAssertTrue(app.buttons["folds-done"].waitForExistence(timeout: 10)); XCTAssertTrue(app.descendants(matching: .any)["folds-print"].firstMatch.exists); shot("nb-folds"); app.swipeUp(); shot("nb-folds-2"); tap("folds-done")
+        tap("notebook-folds"); XCTAssertTrue(app.buttons["folds-done"].waitForExistence(timeout: 10)); XCTAssertTrue(app.descendants(matching: .any)["folds-print"].firstMatch.exists); shot("nb-folds"); roll(app, down: true); shot("nb-folds-2"); tap("folds-done")
         app.segmentedControls["notebook-size"].buttons["A6"].tap(); shot("nb-a6"); app.segmentedControls["notebook-size"].buttons["A4"].tap()
         tap("notebook-pattern-squares"); shot("nb-choices")
         tap("notebook-pouch"); tap("notebook-pouch-1")
@@ -373,7 +431,7 @@ final class AMSPackingUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["own-problem"].waitForExistence(timeout: 5), "saved an icon without a name")
         name.tap(); name.typeText("Recipes"); shot("nb-icons"); tap("own-save")
         XCTAssertTrue(app.buttons["own-save"].waitForNonExistence(timeout: 5))
-        for _ in 0..<4 where !app.buttons["notebook-print"].isHittable { app.swipeDown() }
+        for _ in 0..<4 where !app.buttons["notebook-print"].isHittable { roll(app, down: false) }
         shot("nb-ready"); tap("notebook-print")
         XCTAssertTrue(app.staticTexts["notebook-said"].waitForExistence(timeout: 5)); shot("nb-printed")
         tap("notebook-scan")
@@ -400,15 +458,15 @@ final class AMSPackingUITests: XCTestCase {
         func any(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
         func shot(_ n: String) { let a = XCTAttachment(screenshot: app.screenshot()); a.name = n; a.lifetime = .keepAlways; add(a) }
         func tap(_ id: String) {
-            let b = app.buttons[id].firstMatch
+            let b = pressable(app, id)
             XCTAssertTrue(b.waitForExistence(timeout: 10), "no \(id)")
-            for _ in 0..<4 where !b.isHittable { app.swipeUp() }
+            for _ in 0..<4 where !b.isHittable { roll(app, down: true) }
             b.tap()
         }
         func write(_ id: String, _ words: String) {
             let e = any(id); XCTAssertTrue(e.waitForExistence(timeout: 10), "no \(id)"); e.tap(); e.typeText(words)
         }
-        func more(_ line: String) { tap("edc-more"); if ["card", "labels", "page"].contains(line) { app.buttons["Print or share"].firstMatch.tap() }; tap("edc-more-\(line)") }
+        func more(_ line: String) { tap("edc-more"); if ["card", "labels", "page"].contains(line) { pressable(app, "Print or share").tap() }; tap("edc-more-\(line)") }
 
         XCTAssertTrue(app.buttons["edc-1"].waitForExistence(timeout: 20)); shot("home")
         tap("edc-emergency")
@@ -423,7 +481,7 @@ final class AMSPackingUITests: XCTestCase {
         XCTAssertTrue(any("emergency-contact-0").exists); XCTAssertTrue(any("emergency-aid-0").exists); shot("emergency")
         tap("emergency-done")
 
-        tap("edc-1"); tap("edc-more"); XCTAssertTrue(app.buttons["edc-more-trip"].waitForExistence(timeout: 5)); shot("more")
+        tap("edc-1"); tap("edc-more"); XCTAssertTrue(pressable(app, "edc-more-trip").waitForExistence(timeout: 5)); shot("more")
         tap("edc-more-trip"); tap("edc-trips-0-add")
         XCTAssertTrue(any("edc-trips-0-on").waitForExistence(timeout: 5)); XCTAssertFalse(app.buttons["edc-trips-0-add"].exists); shot("trips")
         tap("edc-trips-done")
@@ -436,7 +494,7 @@ final class AMSPackingUITests: XCTestCase {
         let sheet = any("edc-labels-sheet-0")
         XCTAssertTrue(sheet.waitForExistence(timeout: 10)); sleep(1); shot("labels")
         #if os(iOS)
-        app.swipeUp(); sleep(1)
+        roll(app, down: true); sleep(1)
         let seen: String? = CIImage(data: app.screenshot().pngRepresentation).flatMap { image in
             CIDetector(ofType: CIDetectorTypeQRCode, context: nil, options: [CIDetectorAccuracy: CIDetectorAccuracyHigh])?.features(in: image)
                 .compactMap { ($0 as? CIQRCodeFeature)?.messageString }.first
@@ -456,7 +514,7 @@ final class AMSPackingUITests: XCTestCase {
         self.tab(app, "events"); self.tap(app, id: "trip-row-0")
         let part = any("trip-line-0-pouch").exists ? any("trip-line-0-pouch") : app.buttons.matching(NSPredicate(format: "identifier MATCHES %@", "trip-line-\\d+-pouch")).firstMatch
         XCTAssertTrue(part.waitForExistence(timeout: 10), "no pouch on the trip")
-        for _ in 0..<12 where !part.isHittable { app.swipeUp() }
+        for _ in 0..<12 where !part.isHittable { roll(app, down: true) }
         shot("trip-line")
         part.tap(); XCTAssertTrue(app.buttons["edc-thing-5"].waitForExistence(timeout: 10), "the line did not open the pouch"); tap("edc-done")
         self.tap(app, id: "trip-add-open")

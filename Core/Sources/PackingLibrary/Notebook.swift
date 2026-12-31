@@ -72,6 +72,16 @@ public struct NotebookSheet: @unchecked Sendable {
     public var parts: [Int: NotebookTemplate] = [:]
     /// What the app fills in: the words, the emergency page, the front page (0.143).
     public var fill = NotebookFill()
+    /// What is still open, on the To do pages; the names on its Habits page, and its month (0.144).
+    public var tasks: [Int: [String]] = [:]
+    public var habits: [String] = []
+    public var month = ""
+    /// A part's own filling.
+    func fill(_ page: Int) -> NotebookFill {
+        var f = fill
+        if parts[page] == .habits { f.rows = habits; f.month = month } else { f.rows = tasks[page] ?? [] }
+        return f
+    }
     public init(fold: NotebookFold, ref: NotebookRef? = nil, icons: [Icon] = [], list: (title: String, names: [String])? = nil, week: NotebookWeek? = nil,
                 parts: [Int: NotebookTemplate] = [:], fill: NotebookFill = NotebookFill()) {
         self.fill = fill
@@ -189,7 +199,7 @@ public enum Notebook {
     }
 
     /// Words shrink less than the paper, or an A6 could not be read.
-    private static func words(_ size: NotebookSize) -> CGFloat { size == .a4 ? 1 : size == .a5 ? 1.15 : 1.3 }
+    static func words(_ size: NotebookSize) -> CGFloat { size == .a4 ? 1 : size == .a5 ? 1.15 : 1.3 }
     /// Where the part to write on begins and ends.
     static let top: CGFloat = 56
     private static func bottom(_ s: NotebookSheet) -> CGFloat { s.icons.isEmpty ? part.height - 74 : ownY - 23 }
@@ -199,7 +209,7 @@ public enum Notebook {
         // One line at the top: the number, the heading, the date. A list or a week has its name there.
         let template = s.parts[page]
         if template == .cover { drawCover(s, f, ctx); drawFoot(page, s, f, ctx); return }
-        let named = (template == .emergency ? s.fill.card?.title : nil) ?? template?.title ?? (page == 8 ? s.list?.title : page == 1 ? s.week.map { "Week \($0.number)" } : nil)
+        let named = (template == .emergency ? s.fill.card?.title : template == .habits && !s.month.isEmpty ? "Habits, \(NotebookMonth.title(s.month))" : nil) ?? template?.title ?? (page == 8 ? s.list?.title : page == 1 ? s.week.map { "Week \($0.number)" } : nil)
         ctx.setStrokeColor(gray: 0.68, alpha: 1); ctx.setLineWidth(0.6)
         text("\(page)", x: margin, y: 37, size: 11 * f, align: 0, ctx)
         let start = margin + 12 * f, dateLine = right - 39, dateWord = dateLine - 15 * f
@@ -215,7 +225,7 @@ public enum Notebook {
         }
         if let r = s.ref { text("Notebook \(r.number) \u{00B7} \(day(r.start))", x: margin, y: 48, size: 5 * f, align: 0, ctx) }
         let end = bottom(s)
-        if let template { drawArt(TemplateArt(template, in: templateArea(to: end), f: f, seed: seed(s.ref, page), fill: s.fill), ink: template == .emergency ? 0.1 : template == .words ? 0.3 : nil, ctx) }
+        if let template { drawArt(TemplateArt(template, in: templateArea(to: end), f: f, seed: seed(s.ref, page), fill: s.fill(page)), ink: template == .emergency ? 0.1 : template == .words || template.isToDo ? 0.3 : nil, ctx) }
         else if page == 1, let week = s.week { drawWeek(week, to: end, f, ctx) }
         else {
             var from = top
@@ -226,7 +236,7 @@ public enum Notebook {
     }
 
     static func templateArea(to end: CGFloat) -> CGRect { CGRect(x: margin, y: top - 2, width: part.width - 2 * margin, height: end - top + 2) }
-    private static func seed(_ ref: NotebookRef?, _ page: Int) -> Int { (ref?.number ?? 1) * 8 + page }
+    static func seed(_ ref: NotebookRef?, _ page: Int) -> Int { (ref?.number ?? 1) * 8 + page }
 
     /// The front page: his photo as large as it goes, filled to its frame, and his title under it. No number, no date line.
     private static func drawCover(_ s: NotebookSheet, _ f: CGFloat, _ ctx: CGContext) {
@@ -447,7 +457,8 @@ public enum Notebook {
     }
 
     /// A sheet as if scanned, page 1 written on and circled for PARAGON, page 2 for his first own icon — for the app's own screen tests.
-    public static func sampleScan(_ s: NotebookSheet = NotebookSheet(fold: .plain)) -> CGImage? {
+    /// `also`: a second line on page 1. A To do page gets a tick on its first line and a line of handwriting, a Habits page three days.
+    public static func sampleScan(_ s: NotebookSheet = NotebookSheet(fold: .plain), also: String = "") -> CGImage? {
         let k: CGFloat = 3.6
         guard let ctx = CGContext(data: nil, width: Int(sheet.width * k), height: Int(sheet.height * k), bitsPerComponent: 8, bytesPerRow: 0,
                                   space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
@@ -466,6 +477,20 @@ public enum Notebook {
         if !s.icons.isEmpty { ring(2, ownX[0], ownY) }
         let at = place(1, s.fold)
         text("Buy lamp oil", x: CGFloat(at.col) * part.width + 40, y: CGFloat(at.row) * part.height + 110, size: 17, align: 0, font: "Noteworthy-Light", ink: 0.2, ctx)
+        if !also.isEmpty { text(also, x: CGFloat(at.col) * part.width + 24, y: CGFloat(at.row) * part.height + 160, size: 15, align: 0, font: "Noteworthy-Light", ink: 0.2, ctx) }
+        for (n, t) in s.parts where t.isToDo || t == .habits {
+            let at = place(n, s.fold), art = TemplateArt(t, in: templateArea(to: bottom(s)), f: words(s.size), seed: seed(s.ref, n), fill: s.fill(n))
+            ctx.saveGState(); ctx.translateBy(x: CGFloat(at.col) * part.width, y: CGFloat(at.row) * part.height)
+            if at.turned { ctx.translateBy(x: part.width, y: part.height); ctx.rotate(by: .pi) }
+            func tick(_ r: CGRect) { ctx.addLines(between: [CGPoint(x: r.minX + 0.5, y: r.midY), CGPoint(x: r.midX, y: r.maxY), CGPoint(x: r.maxX + 3, y: r.minY - 3)]); ctx.strokePath() }
+            if t == .habits { for r in art.rings() where r.habit == 0 && [2, 3, 5].contains(r.day) { tick(r.ring.insetBy(dx: 3, dy: 3)) } }
+            else {
+                let rows = art.toDoRows(), free = s.tasks[n]?.count ?? 0
+                tick(rows[0].box)
+                for (k, says) in ["Water the plants", "Call the plumber"].enumerated() where rows.indices.contains(free + k) { text(says, x: rows[free + k].x1 + 6, y: rows[free + k].y - 2, size: 12, align: 0, font: "Noteworthy-Light", ink: 0.2, ctx) }
+            }
+            ctx.restoreGState()
+        }
         return ctx.makeImage()
     }
 
@@ -606,11 +631,16 @@ extension Notebook {
     }
 
     /// What is written on a page (`page`: the part alone, upright), read on this device only. nil = it could
-    /// not be read now; "" = nothing found. `number`: which part it is, `template`: what it was printed as. Slow: off the main thread.
-    /// `fill`, `events`: what the app had filled in.
-    public static func handwriting(_ page: CGImage, number: Int, ref: NotebookRef?, template: NotebookTemplate? = nil, fill: NotebookFill = NotebookFill(), events: [[String]] = []) -> String? {
+    /// not be read now; "" = nothing found. `number`: which part it is, `book`: what it was printed as. Slow: off the main thread.
+    public static func handwriting(_ page: CGImage, number: Int, ref: NotebookRef?, book: PrintedNotebook? = nil) -> String? {
+        handLines(page, number: number, ref: ref, book: book)?.map(\.text).filter { $0.count > 1 }.joined(separator: "\n")
+    }
+
+    /// The same, row by row with its place; what Vision splits in one row is put together again. `covering`: printed boxes, for a tick is no letter.
+    static func handLines(_ page: CGImage, number: Int, ref: NotebookRef?, book: PrintedNotebook?, covering: [CGRect] = []) -> [HandLine]? {
+        let template = book?.parts[number]
         // Printed from top to foot, and not kept word by word: nothing on them is searched.
-        if template == .cover || template == .emergency { return "" }
+        if template == .cover || template == .emergency { return [] }
         let f = words(ref?.size ?? .a4)
         // The printed words are covered first, or "Heading" and "Mail" would be found on every page.
         let w = page.width, h = page.height, k = CGFloat(w) / part.width
@@ -626,15 +656,15 @@ extension Notebook {
         if number == 1, ref?.week == true {
             let end = ref?.icons.isEmpty == false ? ownY - 23 : part.height - 74, h = (end - top + 4) / 7
             for n in 0..<7 { ctx.fill(CGRect(x: margin - 1, y: top - 3.5 + CGFloat(n) * h, width: 35 * f, height: 8.5 * f)) }
-            for e in weekWords(events, to: end, f) { ctx.fill(CGRect(x: e.x - 0.5, y: e.y - e.size * 0.85, width: min(measure(e.says, e.size), e.fit) + 1, height: e.size * 1.1)) }
+            for e in weekWords(book?.events ?? [], to: end, f) { ctx.fill(CGRect(x: e.x - 0.5, y: e.y - e.size * 0.85, width: min(measure(e.says, e.size), e.fit) + 1, height: e.size * 1.1)) }
         }
         if let template {
-            let end = ref?.icons.isEmpty == false ? ownY - 23 : part.height - 74
-            for case .word(let s, let x, let y, let size, let align, let fit) in TemplateArt(template, in: templateArea(to: end), f: f, seed: seed(ref, number), fill: fill).ops {
+            for case .word(let s, let x, let y, let size, let align, let fit) in art(template, number: number, ref: ref, book: book).ops {
                 let wide = min(measure(s, size), fit)
                 ctx.fill(CGRect(x: x - wide * align - 0.5, y: y - size * 0.8, width: wide + 1, height: size * 1.05))
             }
         }
+        for r in covering { ctx.fill(r.insetBy(dx: -1.5, dy: -1.5)) }
         ctx.fill(CGRect(x: part.width - margin - 40 - 15 * f, y: 37 - 5 * f, width: 15 * f, height: 7 * f))
         if ref != nil { ctx.fill(CGRect(x: margin - 1, y: 48 - 4.2 * f, width: 72 * f, height: 5.6 * f)) }
         guard let clean = ctx.makeImage() else { return nil }
@@ -642,7 +672,32 @@ extension Notebook {
         ask.recognitionLevel = .accurate; ask.usesLanguageCorrection = true
         ask.recognitionLanguages = languages()
         do { try VNImageRequestHandler(cgImage: clean, options: [:]).perform([ask]) } catch { return nil }
-        return (ask.results ?? []).compactMap { $0.topCandidates(1).first?.string }.filter { $0.count > 1 }.joined(separator: "\n")
+        let edges = template.map { art($0, number: number, ref: ref, book: book).edges() } ?? []
+        func edge(_ from: CGFloat, _ to: CGFloat, _ y: CGFloat) -> CGFloat? { edges.first { $0.x > from && $0.x < to && y > $0.y1 && y < $0.y2 }?.x }
+        var out: [HandLine] = []
+        for o in ask.results ?? [] {
+            // The page is upright: a word read standing on its head is read wrong.
+            guard let read = o.topCandidates(1).first, o.topLeft.x < o.topRight.x else { continue }
+            func place(_ b: CGRect) -> CGRect { CGRect(x: b.minX * part.width, y: (1 - b.maxY) * part.height, width: b.width * part.width, height: b.height * part.height) }
+            let s = read.string, box = place(o.boundingBox)
+            // Read as one across two columns: word by word, each side its own.
+            if let x = edge(box.minX + 6, box.maxX - 6, box.midY) {
+                for right in [false, true] {
+                    var says: [Substring] = [], all = CGRect.null
+                    for w in s.split(separator: " ") {
+                        guard let b = try? read.boundingBox(for: w.startIndex..<w.endIndex) else { continue }
+                        let at = place(b.boundingBox)
+                        if (at.midX > x) == right { says.append(w); all = all.union(at) }
+                    }
+                    if !says.isEmpty { out.append(HandLine(text: says.joined(separator: " "), box: all)) }
+                }
+                continue
+            }
+            if let n = out.lastIndex(where: { abs($0.box.midY - box.midY) < min($0.box.height, box.height) * 0.45 && box.minX > $0.box.midX && box.minX - $0.box.maxX < 34 && edge($0.box.maxX - 6, box.minX + 6, box.midY) == nil }) {
+                out[n].text += " " + s; out[n].box = out[n].box.union(box)
+            } else { out.append(HandLine(text: s, box: box)) }
+        }
+        return out
     }
 }
 
