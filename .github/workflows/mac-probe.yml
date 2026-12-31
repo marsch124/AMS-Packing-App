@@ -10,9 +10,8 @@ jobs:
       fail-fast: false
       matrix:
         tests:
-          - "testEDCLentSurpriseAndWhatIf testNotebookPen"
-          - "testEDCPouchGoesToAllSystemsGo testEDCCardsAndEmergency testNotebookShelf"
-          - "testEDCChargeTonightAndTogether testEDCThingsAndCare"
+          - "testEDCChargeTonightAndTogether"
+          - "testEDCThingsAndCare testNotebookShelf"
     steps:
       - uses: actions/checkout@v4
       - run: brew install xcodegen && xcodegen generate
