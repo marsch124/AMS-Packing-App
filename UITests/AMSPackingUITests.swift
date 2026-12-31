@@ -176,8 +176,10 @@ final class AMSPackingUITests: XCTestCase {
         XCTAssertTrue(app.buttons["edc-charge-tonight"].waitForExistence(timeout: 20))
         shot("ch-home")
         tap("edc-charge-tonight"); XCTAssertTrue(app.buttons["edc-tonight-1"].waitForExistence(timeout: 10)); shot("ch-tonight")
+        #if os(iOS)      // the evening reminder is the iPhone's
         flip(app.switches["edc-reminder"].firstMatch)
         XCTAssertTrue(any("edc-reminder-next").waitForExistence(timeout: 5)); shot("ch-reminder")
+        #endif
         tap("edc-tonight-1"); XCTAssertTrue(app.buttons["edc-tonight-1"].isSelected)
         tap("edc-tonight-thing-0"); XCTAssertTrue(app.buttons["edc-battery-edit"].waitForExistence(timeout: 10)); shot("ch-thing")
         tap("edc-battery-edit"); tap("edc-cable-6")
@@ -257,7 +259,8 @@ final class AMSPackingUITests: XCTestCase {
         // The row's menu, held.
         held(app.buttons["edc-thing-3"].firstMatch)
         let used = pressable(app, "Used up: put on To buy"); XCTAssertTrue(used.waitForExistence(timeout: 5), "no menu on the row"); shot("th-row-menu"); used.tap()
-        XCTAssertTrue(app.staticTexts["On To buy"].firstMatch.waitForExistence(timeout: 5))
+        // On the Mac a row's words are part of its button.
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'On To buy' OR value CONTAINS 'On To buy'")).firstMatch.waitForExistence(timeout: 5))
         tap("edc-thing-2"); tap("edc-fixed"); XCTAssertTrue(app.buttons["edc-broken"].waitForExistence(timeout: 5)); tap("edc-thing-done")
         // The pouch's own pages.
         more("Weight"); XCTAssertTrue(any("edc-weight-total").label.contains("305"), any("edc-weight-total").label); shot("th-weight"); tap("edc-weight-done")
@@ -384,7 +387,10 @@ final class AMSPackingUITests: XCTestCase {
 
     /// The pen (0.144): a To do and a Habits page are printed, scanned with ticks and writing, checked and put right; what is
     /// open goes on the next one; a written date goes to the calendar.
-    func testNotebookPen() {
+    func testNotebookPen() throws {
+        #if os(macOS)
+        throw XCTSkip("Print opens the Mac's own print window, and no test can print there.")
+        #else
         let app = launch("-uiTestingEDC"), t = filledTools(app)
         func text(_ id: String) -> String { let e = t.any(id); return e.waitForExistence(timeout: 40) ? e.label : "no \(id)" }
         t.tap("edc-notebook"); t.tap("notebook-tasks"); XCTAssertTrue(t.any("tasks-empty").waitForExistence(timeout: 5)); t.tap("tasks-cancel")
@@ -405,6 +411,7 @@ final class AMSPackingUITests: XCTestCase {
         t.tap("notebook-tasks"); t.tap("task-tick-1"); t.tap("tasks-save"); XCTAssertTrue(app.buttons["tasks-save"].waitForNonExistence(timeout: 5))
         t.tap("notebook-tasks"); t.shot("p-tasks"); XCUIDevice.shared.appearance = .dark; sleep(1); t.shot("p-tasks-night"); t.tap("tasks-cancel")
         t.tap("notebook-habits"); XCTAssertTrue(text("habit-0").contains("4 of"), text("habit-0")); t.shot("p-habits-night"); XCUIDevice.shared.appearance = .light; sleep(1); t.shot("p-habits")
+        #endif
     }
 
     /// Pouches, 0.145: lent out and back, the surprise test answered, a what-if card opened and changed.
@@ -446,7 +453,10 @@ final class AMSPackingUITests: XCTestCase {
 
     /// The notebook's shelf (0.139): an own icon is made, a notebook printed (no printer in a test), a scanned
     /// page kept, found by its handwriting, looked at and removed.
-    func testNotebookShelf() {
+    func testNotebookShelf() throws {
+        #if os(macOS)
+        throw XCTSkip("Print opens the Mac's own print window, and no test can print there.")
+        #else
         let app = launch("-uiTestingEDC")
         func shot(_ n: String) { let a = XCTAttachment(screenshot: app.screenshot()); a.name = n; a.lifetime = .keepAlways; add(a) }
         func tap(_ id: String) {
@@ -486,6 +496,7 @@ final class AMSPackingUITests: XCTestCase {
         tap("shelf-page-0"); XCTAssertTrue(app.buttons["shelf-remove"].waitForExistence(timeout: 10)); sleep(1); shot("nb-page")
         tap("shelf-remove"); shot("nb-remove"); tap("shelf-remove-yes")
         XCTAssertTrue(app.staticTexts["shelf-none"].waitForExistence(timeout: 10), "the page is still there")
+        #endif
     }
 
     /// The rarer things of a pouch (0.140): the emergency page, on a trip as one line, the card, the page, and
