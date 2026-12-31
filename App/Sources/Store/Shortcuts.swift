@@ -75,6 +75,40 @@ struct OpenNextTripIntent: AppIntent {
     }
 }
 
+/// One of his pouches (0.145): a sticker in it, read by the iPhone, runs "Check a pouch" (his pick 15).
+struct PouchEntity: AppEntity {
+    static var typeDisplayRepresentation: TypeDisplayRepresentation = "Pouch"
+    static var defaultQuery = PouchQuery()
+    let id: String
+    let title: String
+    var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(title)") }
+}
+
+struct PouchQuery: EntityQuery {
+    @MainActor func entities(for identifiers: [String]) async throws -> [PouchEntity] {
+        await LibraryModel.shared.loaded()
+        let here = Self.all().filter { identifiers.contains($0.id) }
+        // One that is gone still runs, so that the app can say so; nothing at all would look broken.
+        return here + identifiers.filter { id in !here.contains { $0.id == id } }.map { PouchEntity(id: $0, title: "A pouch that is not here") }
+    }
+    @MainActor func suggestedEntities() async throws -> [PouchEntity] { await LibraryModel.shared.loaded(); return Self.all() }
+    @MainActor static func all() -> [PouchEntity] { LibraryModel.shared.library.edcPouches().map { PouchEntity(id: $0.id, title: $0.name) } }
+}
+
+struct CheckPouchIntent: AppIntent {
+    static var title: LocalizedStringResource = "Check a pouch"
+    static var description = IntentDescription("Opens the check of one of your pouches in Packing.")
+    static var openAppWhenRun = true
+
+    @Parameter(title: "Pouch") var pouch: PouchEntity
+
+    @MainActor func perform() async throws -> some IntentResult {
+        await LibraryModel.shared.loaded()
+        LibraryModel.shared.openPouch(pouch.id)
+        return .result()
+    }
+}
+
 struct PackingShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(intent: ChooseGrabListIntent(),
@@ -86,6 +120,9 @@ struct PackingShortcuts: AppShortcutsProvider {
         AppShortcut(intent: OpenNextTripIntent(),
                     phrases: ["Open my next trip in \(.applicationName)"],
                     shortTitle: "My next trip", systemImageName: "suitcase")
+        AppShortcut(intent: CheckPouchIntent(),
+                    phrases: ["Check \(\.$pouch) in \(.applicationName)", "Check a pouch in \(.applicationName)"],
+                    shortTitle: "Check a pouch", systemImageName: "checkmark.circle")
         // "Where is my charger in Packing?" (0.69): the bag and pocket, said back.
         AppShortcut(intent: WhereIsIntent(),
                     phrases: ["Where is my \(\.$thing) in \(.applicationName)", "Where's my \(\.$thing) in \(.applicationName)",

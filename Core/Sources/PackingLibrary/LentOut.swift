@@ -6,6 +6,8 @@ import PackingCore
 // `extra["lent"]` {to, on}; "Back home" clears it.
 
 public let LENT_KEY = "lent"
+/// Who had it last, for the name buttons once it is back.
+public let LENT_BEFORE_KEY = "lentBefore"
 /// Days after lending that the first "ask for it back" reminder comes, and between the next ones.
 public let LENT_REMIND_DAYS = 21
 
@@ -27,7 +29,9 @@ extension Library {
     public static func setLent(_ it: inout Item, _ mark: LentMark?) {
         if let mark, !jsTrim(mark.to).isEmpty {
             it.extra[LENT_KEY] = .object(["to": .string(jsTrim(mark.to)), "on": .string(mark.on)])
+            it.extra[EDC_NOW_KEY] = nil                   // in no pouch now
         } else {
+            if let was = lent(it) { it.extra[LENT_BEFORE_KEY] = .string(was.to) }
             it.extra[LENT_KEY] = nil
         }
     }
@@ -48,7 +52,9 @@ extension Library {
     /// People he has lent to before, A–Z, for the name field's suggestions.
     public func lentToNames() -> [String] {
         var seen = Set<String>(), out: [String] = []
-        for it in items { if let l = Library.lent(it), seen.insert(normName(l.to)).inserted { out.append(l.to) } }
+        for it in items {
+            for to in [Library.lent(it)?.to ?? "", it.extra[LENT_BEFORE_KEY]?.stringValue ?? ""] where !jsTrim(to).isEmpty && seen.insert(normName(to)).inserted { out.append(to) }
+        }
         return out.sorted { jsLocaleCompare($0, $1) < 0 }
     }
 

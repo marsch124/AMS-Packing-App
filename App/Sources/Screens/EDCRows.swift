@@ -61,19 +61,19 @@ struct EDCRowView: View {
         let r = row
         HStack(spacing: 8) {
             // Left behind: the tap takes it back first, as in a grab list.
-            Button { if !r.broken.isEmpty { open() } else if r.aside { aside() } else { tick() } } label: {
-                TickCircle(on: r.packed, tint: tint, ring: r.aside || !r.broken.isEmpty ? Theme.line : nil).scaleEffect(1.15)
+            Button { if !r.out.isEmpty { open() } else if r.aside { aside() } else { tick() } } label: {
+                TickCircle(on: r.packed, tint: tint, ring: r.aside || !r.out.isEmpty ? Theme.line : nil).scaleEffect(1.15)
                     .frame(width: 28).frame(minHeight: Metrics.row + 4).contentShape(Rectangle())
             }
             .buttonStyle(.plain).focusEffectDisabled()
             .accessibilityIdentifier("\(id)-tick-\(n)")
-            .accessibilityLabel(!r.broken.isEmpty ? "\(r.item.name), \(r.broken)" : r.aside ? "\(r.item.name), not this time" : r.packed ? "\(r.item.name), packed" : "\(r.item.name), not packed")
+            .accessibilityLabel(!r.out.isEmpty ? "\(r.item.name), \(r.out)" : r.aside ? "\(r.item.name), not this time" : r.packed ? "\(r.item.name), packed" : "\(r.item.name), not packed")
             .accessibilityAddTraits(r.packed ? .isSelected : [])
             if pictures { ThingPhotoThumb(item: r.item, id: "\(id)-thing-\(n)-photo", big: true, open: open) }
             Button(action: open) {
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(spacing: 5) {
-                        Text(r.item.name).font(.system(.body, weight: .medium)).foregroundStyle(r.aside || !r.broken.isEmpty ? Theme.muted : Theme.ink)
+                        Text(r.item.name).font(.system(.body, weight: .medium)).foregroundStyle(r.aside || !r.out.isEmpty ? Theme.muted : Theme.ink)
                             .strikethrough(r.aside, pattern: .solid, color: Theme.muted)
                             .lineLimit(2).multilineTextAlignment(.leading)
                         ForEach(pouches) { p in IconMark(path: EDCLook.icon(p.icon), size: 16).foregroundStyle(EDCLook.tint(p.colour)).accessibilityLabel(p.short) }
@@ -84,7 +84,7 @@ struct EDCRowView: View {
                     if Library.isEDCExample(r.item) {
                         Text("Example").font(.system(.footnote)).foregroundStyle(Theme.muted)
                     }
-                    EDCThingNotes(thing: r.item, broken: r.broken, quiet: r.aside)
+                    EDCThingNotes(thing: r.item, broken: r.broken, lent: r.lent, quiet: r.aside)
                     if !r.elsewhere.isEmpty {
                         Text("Now in \(r.elsewhere)").font(.system(.footnote, weight: .semibold)).foregroundStyle(AppSection.home.color)
                     }
@@ -118,7 +118,7 @@ struct EDCRowView: View {
                 .accessibilityIdentifier("\(id)-charge-\(n)")
                 .accessibilityValue(charged ? "Charged" : "Not charged")
             }
-            if r.broken.isEmpty {
+            if r.out.isEmpty {
                 Button(action: aside) {
                     AsideMark(back: r.aside).onGrid(Metrics.glyph)
                         .frame(width: Metrics.lineButton - 8).frame(minHeight: Metrics.row + 4).contentShape(Rectangle())

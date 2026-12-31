@@ -177,7 +177,7 @@ extension Library {
         let pouches = edcPouches()
         var seen = Set<String>(), out: [EDCBattery] = []
         var byId: [String: Item] = [:]
-        for it in items where Library.hasBattery(it) && !it.retired && !Library.isGone(it) && it.extra[EDC_BROKEN_KEY] == nil { byId[it.id] = it }
+        for it in items where Library.hasBattery(it) && !it.retired && !Library.isGone(it) && !Library.isOut(it) { byId[it.id] = it }
         for p in pouches {
             for tid in p.contents where !p.aside.contains(tid) {
                 guard let it = byId[tid], seen.insert(tid).inserted else { continue }
@@ -211,7 +211,7 @@ extension Library {
             for tid in p.contents where !seen.contains(tid) {
                 if p.aside.contains(tid), Library.edcFresh(p.tickedAt, at: moment) { continue }
                 seen.insert(tid)
-                guard let it = items.first(where: { $0.id == tid }), Library.hasBattery(it), !it.retired, !Library.isGone(it), it.extra[EDC_BROKEN_KEY] == nil else { continue }
+                guard let it = items.first(where: { $0.id == tid }), Library.hasBattery(it), !it.retired, !Library.isGone(it), !Library.isOut(it) else { continue }
                 let last = Library.lastCharged(it)
                 if last.isEmpty {
                     // Ticked on a device that kept no day yet (0.138).

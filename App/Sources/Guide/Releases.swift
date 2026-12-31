@@ -18,6 +18,17 @@ struct Release: Identifiable {
 
 enum Releases {
     static let all: [Release] = [
+        Release(version: "0.145", date: "31 Dec 2026", title: "Your pouches: lend, test, ask and touch",
+                new: ["Lent out. Before, a thing you gave away was still asked for by its pouch. Now press Lend on its page, or hold its line and choose \u{201C}Lent out\u{2026}\u{201D}: who has it and since when. The check leaves it out, and the pouch says \u{201C}1 lent out\u{201D}. \u{201C}Back home\u{201D} brings it back, not ticked. Its place on the list stays.",
+                      "A thing you marked \u{201C}Lent to\u{2026}\u{201D} on its own page before counts for the pouches too.",
+                      "Surprise test. Once a month the app picks three things from your pouches and asks: does the torch still light, does the pen still write? The button stands on Home under EDC as long as one waits for an answer. Yes, Broken or Not now. Broken takes it out of the check, as before. The next month picks others, those not tested for the longest time first.",
+                      "What-if cards: \u{201C}What if\u{2026}\u{201D} on Home, under EDC. Six ready cards: flat tyre on the bike, lost wallet, locked out, phone empty or lost, a cut or a fall, the last train is gone. Each has a few steps and says which of your things helps and in which pouch it is.",
+                      "Edit a card: its name, its steps, and which things help. \u{201C}New card\u{201D} makes your own. A ready card you removed can be brought back.",
+                      "Check by voice, on the iPhone: \u{201C}By voice\u{201D} on a pouch. The app says each thing, you say yes or missing; then it asks whether the ones with a battery are charged. \u{201C}Again\u{201D} repeats, \u{201C}stop\u{201D} ends. The same words are buttons on the screen. At the end it says what is not here, or All Systems Go. A \u{201C}not\u{201D} in your answer is never taken for a yes.",
+                      "Touch the pouch, on the iPhone. Put a small NFC sticker in a pouch; hold the iPhone to it and that pouch\u{2019}s check opens. The stickers are bought separately. You set it up once for each pouch, in Apple\u{2019}s Shortcuts app: More on the pouch, \u{201C}Touch the pouch: a sticker\u{201D} shows the six steps. If the pouch is no longer in the app, it says so.",
+                      "\u{201C}Check a pouch\u{201D} is new in Shortcuts and for Siri, also without a sticker."],
+                changed: ["A thing\u{2019}s page: \u{201C}Used up or broken\u{201D} is now \u{201C}Used up, broken or lent out\u{201D}.",
+                          "What is lent out is also left out of Charge tonight, Coming home, the care that is due the weight of the pouch and the weight on a trip. On the first aid kit of the emergency page it is named as lent out."]),
         Release(version: "0.144", date: "31 Dec 2026", title: "Your pen comes back in",
                 new: ["Tick with a pen. Before, a scanned To do page was only a picture. Now the app reads the boxes and the lines you wrote: under the page stands, for example, \u{201C}1 done, 2 to do\u{201D}. A tick, a cross or a filled box all count.",
                       "Check, beside it, shows each line with the picture of your handwriting. Put a word right, tick, remove, or add a line that was missed. A line that could not be read says so. What you put right stays, also when the page is scanned again.",

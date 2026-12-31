@@ -407,6 +407,43 @@ final class AMSPackingUITests: XCTestCase {
         t.tap("notebook-habits"); XCTAssertTrue(text("habit-0").contains("4 of"), text("habit-0")); t.shot("p-habits-night"); XCUIDevice.shared.appearance = .light; sleep(1); t.shot("p-habits")
     }
 
+    /// Pouches, 0.145: lent out and back, the surprise test answered, a what-if card opened and changed.
+    func testEDCLentSurpriseAndWhatIf() {
+        let app = launch("-uiTestingEDC"), t = filledTools(app)
+        XCTAssertTrue(app.buttons["edc-surprise"].waitForExistence(timeout: 20)); t.see(app.buttons["edc-surprise"]); t.shot("m-home")
+        t.tap("edc-surprise"); XCTAssertTrue(app.buttons["surprise-yes-0"].waitForExistence(timeout: 6)); t.shot("m-surprise")
+        t.tap("surprise-yes-0"); XCTAssertTrue(t.any("surprise-said-0").waitForExistence(timeout: 5)); t.tap("surprise-later-1"); t.tap("surprise-broken-2")
+        t.any("edc-broken-what").tap(); t.any("edc-broken-what").typeText("The clip"); t.tap("edc-broken-save"); XCTAssertTrue(t.any("surprise-said-2").waitForExistence(timeout: 6)); t.shot("m-surprise-2"); t.tap("surprise-done")
+        XCTAssertTrue(app.buttons["edc-surprise"].waitForNonExistence(timeout: 5), "all answered, and still on Home")
+        t.tap("edc-whatif"); t.tap("whatif-2"); t.shot("m-whatif"); t.tap("whatif-edit-2")
+        let title = app.textFields["whatif-edit-title"]; XCTAssertTrue(title.waitForExistence(timeout: 5)); title.tap(); title.typeText(" of home"); t.shot("m-whatif-edit"); t.tap("whatif-edit-save")
+        XCTAssertTrue(app.buttons["whatif-edit-save"].waitForNonExistence(timeout: 5)); XCTAssertTrue(app.buttons["whatif-2"].label.contains("of home"), app.buttons["whatif-2"].label); t.tap("whatif-done")
+        t.tap("edc-1"); t.tap("edc-thing-4"); t.tap("edc-lend"); let to = t.any("edc-lend-to"); XCTAssertTrue(to.waitForExistence(timeout: 5)); t.tap("edc-lend-save")
+        XCTAssertTrue(t.any("edc-lend-problem").waitForExistence(timeout: 5), "lent to nobody"); to.tap(); to.typeText("Kim"); t.shot("m-lend"); t.tap("edc-lend-save")
+        XCTAssertTrue(t.any("edc-lent-words").waitForExistence(timeout: 6)); t.see(t.any("edc-lent-words")); t.shot("m-lent"); t.tap("edc-thing-done")
+        XCTAssertTrue(app.buttons["edc-tick-4"].label.contains("Lent to Kim"), app.buttons["edc-tick-4"].label); t.shot("m-pouch")
+        t.tap("edc-thing-4"); t.tap("edc-lent-back"); XCTAssertTrue(app.buttons["edc-lend"].waitForExistence(timeout: 5)); t.tap("edc-thing-done")
+        #if os(iOS)
+        XCUIDevice.shared.appearance = .dark; t.tap("edc-more"); t.tap("edc-more-touch"); XCTAssertTrue(app.buttons["touch-open"].waitForExistence(timeout: 5)); sleep(1); t.shot("m-touch-night"); t.tap("touch-done"); t.tap("edc-done")
+        t.tap("edc-whatif"); t.tap("whatif-0"); sleep(1); t.shot("m-whatif-night"); XCUIDevice.shared.appearance = .light
+        #endif
+    }
+
+    #if os(iOS)
+    /// Check by voice (0.145): two words heard, the rest by the buttons, and the end says what is missing.
+    func testEDCCheckByVoice() {
+        let app = launch("-uiTestingEDC", ["-uiTestingVoice", "say again,yes"]), t = filledTools(app)
+        XCTAssertTrue(app.buttons["edc-0"].waitForExistence(timeout: 20)); t.tap("edc-0"); t.tap("edc-restart"); t.tap("edc-voice")
+        XCTAssertTrue(t.any("pouch-voice-asks").waitForExistence(timeout: 6))
+        // "say again" stays at the first thing, "yes" goes to the second, and then the room is quiet.
+        XCTAssertTrue(waitUntil { t.any("pouch-voice-at").label.hasPrefix("2 of") }, "the yes was not taken"); t.shot("m-voice")
+        t.tap("pouch-voice-missing")
+        for _ in 0..<40 where app.buttons["pouch-voice-yes"].exists { app.buttons["pouch-voice-yes"].tap(); usleep(250_000) }
+        XCTAssertTrue(t.any("pouch-voice-said").waitForExistence(timeout: 6)); XCTAssertTrue(t.any("pouch-voice-said").label.contains("1 not here") || t.any("pouch-voice-said").label.contains("1 to charge"), t.any("pouch-voice-said").label); t.shot("m-voice-end")
+        t.tap("pouch-voice-done"); XCTAssertTrue(app.buttons["edc-voice"].waitForExistence(timeout: 5)); t.shot("m-voice-pouch")
+    }
+    #endif
+
     /// The notebook's shelf (0.139): an own icon is made, a notebook printed (no printer in a test), a scanned
     /// page kept, found by its handwriting, looked at and removed.
     func testNotebookShelf() {

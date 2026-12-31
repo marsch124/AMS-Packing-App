@@ -197,9 +197,12 @@ public enum EmergencyAbroad {
     /// 🚨 A sentence with a "no" in it gives none: a helper who reads only his own language would take "No nut allergy" for one.
     static func known(_ text: String, _ language: String) -> [String] {
         guard let column = order.firstIndex(of: language) else { return [] }
-        let plain = text.lowercased().split { $0.isNewline || $0 == "." || $0 == ";" }
-            .map { $0.map { $0.isLetter ? String($0) : " " }.joined().split(separator: " ").map(String.init) }
-            .filter { no.isDisjoint(with: $0) }.map { " " + $0.joined(separator: " ") + " " }
+        // In small steps: as one expression GitHub's machine could not compile it.
+        var plain: [String] = []
+        for sentence in text.lowercased().split(whereSeparator: { (c: Character) -> Bool in c.isNewline || c == "." || c == ";" }) {
+            let words: [String] = sentence.split(whereSeparator: { (c: Character) -> Bool in !c.isLetter }).map { String($0) }
+            if no.isDisjoint(with: words) { plain.append(" " + words.joined(separator: " ") + " ") }
+        }
         return medical.compactMap { m in
             guard let his = m.his.first(where: { h in plain.contains { $0.contains(" \(h) ") } }) else { return nil }
             let word = m.is.split(separator: "|").map(String.init)[column]

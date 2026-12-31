@@ -126,11 +126,11 @@ extension Library {
         guard let mine = on.pouch[l.id] else { return [] }
         return mine.contents.flatMap { id -> [Item] in
             guard !mine.aside.contains(id), let t = on.things[id], !t.retired, !Library.isGone(t), !on.own(t),
-                  broken || Library.brokenWords(t).isEmpty else { return [] }
+                  broken || !Library.isOut(t) else { return [] }
             let holding = on.packed.filter { $0.contents.contains(id) && !$0.aside.contains(id) }.map(\.id)
             let now = t.extra[EDC_NOW_KEY]?.stringValue ?? ""
             guard (holding.contains(now) ? now : holding.first) == mine.id else { return [] }
-            if let kit = index.holder[id], let k = on.things[kit], on.own(k) || (broken || Library.brokenWords(k).isEmpty) && on.packed.contains(where: { $0.contents.contains(kit) && !$0.aside.contains(kit) && !$0.aside.contains(id) }),
+            if let kit = index.holder[id], let k = on.things[kit], on.own(k) || (broken || !Library.isOut(k)) && on.packed.contains(where: { $0.contents.contains(kit) && !$0.aside.contains(kit) && !$0.aside.contains(id) }),
                index.contents[kit]?.contains(where: { $0.thing.id == id && !$0.takenOut }) == true { return [] }
             var c = l
             c.id = "\(l.id)|\(id)"; c.name = "\(t.name), in \(mine.name)"; c.sourceItemId = id
@@ -139,7 +139,7 @@ extension Library {
             // Of a kit in the pouch: neither what is a line of its own, nor what he left behind, nor what is broken.
             return [c] + insideLines(c, index: index).filter { k in
                 guard let kid = k.sourceItemId, let thing = on.things[kid] else { return true }
-                return !on.own(thing) && !mine.aside.contains(kid) && (broken || Library.brokenWords(thing).isEmpty)
+                return !on.own(thing) && !mine.aside.contains(kid) && (broken || !Library.isOut(thing))
             }
         }
     }
@@ -492,7 +492,8 @@ extension Library {
         // What does not work, or is too old, is said beside its name: never dropped, never shown as if it were good.
         func named(_ t: Item) -> String {
             let broken = Library.brokenWords(t)
-            let not = [broken.isEmpty ? "" : "b" + broken.dropFirst(), Library.datePast(t, today: today) ? "past its best before date, \(Library.shortDay(t.expiry, today))" : ""]
+            let lent = Library.lentLine(t)
+            let not = [broken.isEmpty ? "" : "b" + broken.dropFirst(), lent.isEmpty ? "" : "l" + lent.dropFirst(), Library.datePast(t, today: today) ? "past its best before date, \(Library.shortDay(t.expiry, today))" : ""]
                 .filter { !$0.isEmpty }.joined(separator: ", ")
             return not.isEmpty ? t.name : "\(t.name) (\(not))"
         }
@@ -501,7 +502,7 @@ extension Library {
         if things.isEmpty { things = it.sub }
         let now = edcsOf(thingId: id).now
         let place = [edcPouch(id: now).map { "Now in \($0.name)" } ?? "", jsTrim(it.storage).isEmpty ? "" : "Kept at home: \(jsTrim(it.storage))"]
-        return EmergencyAid(name: it.name, place: place.filter { !$0.isEmpty }.joined(separator: " \u{00B7} "), things: things)
+        return EmergencyAid(name: named(it), place: Library.lent(it) != nil ? "" : place.filter { !$0.isEmpty }.joined(separator: " \u{00B7} "), things: things)
     }
 
     /// What can be the first aid kit: with nothing typed his pouches and the things that hold things; else every thing in use with those words.

@@ -13,6 +13,8 @@ protocol VoiceIO: AnyObject {
     /// Called when the walk can no longer go on by itself — a call came in, the microphone
     /// was lost — with the words the panel says.
     var interrupted: ((String) -> Void)? { get set }
+    /// The words this walk waits for: they are recognised better.
+    var expects: [String] { get set }
     /// Asks for the microphone and speech recognition (the first time only) and opens
     /// them. nil = ready; otherwise what is missing, in his words, for under the button.
     func prepare() async -> String?
@@ -48,6 +50,7 @@ enum VoiceIOs {
 /// a time, each a moment after it starts listening — as he would answer.
 @MainActor
 final class ScriptedVoice: VoiceIO {
+    var expects: [String] = []
     var interrupted: ((String) -> Void)?
     private var words: [String]
     private let refused: String?

@@ -1665,6 +1665,8 @@ struct ThingEditor: View {
                     thing.maintenance = normalizeMaintenance(care)
                 }
             }
+            // Lent or back home on this page (0.145): off its pouches' ticks, never back as ticked.
+            if was?.extra[LENT_KEY] != saved.extra[LENT_KEY] { lib.lentChanged(thingId: itemId, today: Today.local) }
             lib.edcDueChanged(thingId: itemId, was: due, today: Today.local)      // its EDC pouches: right again, or not (0.140)
             // On or off a template only where he ticked it here (0.93): one the other device
             // put it on meanwhile stays.

@@ -84,19 +84,21 @@ public struct EDCRow: Equatable, Sendable, Identifiable {
     public var elsewhere: String
     /// "Broken: the zip" ("" = no): out of the check until he says it is fixed (0.140).
     public var broken = ""
+    /// "Lent to Kim \u{00B7} 1 Dec 2026" ("" = no): out of the check until it is back (0.145).
+    public var lent = ""
 }
 
 public struct EDCStatus: Equatable, Sendable {
-    public var total = 0, packed = 0, batteries = 0, charged = 0, careDue = 0, aside = 0, broken = 0
+    public var total = 0, packed = 0, batteries = 0, charged = 0, careDue = 0, aside = 0, broken = 0, lent = 0
     /// What All Systems Go leaves out, as it stands beside it: " · 1 left behind · 1 broken".
-    public var without: String { (aside > 0 ? " \u{00B7} \(aside) left behind" : "") + (broken > 0 ? " \u{00B7} \(broken) broken" : "") }
+    public var without: String { (aside > 0 ? " \u{00B7} \(aside) left behind" : "") + (broken > 0 ? " \u{00B7} \(broken) broken" : "") + (lent > 0 ? " \u{00B7} \(lent) lent out" : "") }
     public var allPacked: Bool { total > 0 && packed == total }
     public var ready: Bool { allPacked && charged == batteries && careDue == 0 }
     /// With what All Systems Go leaves out.
     public var fullWords: String { ready ? words + without : words }
     /// The few words on Home's button, before it is ready.
     public var words: String {
-        if total == 0 { return aside > 0 ? "All left behind" : broken > 0 ? "All broken" : "Nothing in it yet" }
+        if total == 0 { return aside > 0 ? "All left behind" : broken > 0 ? "All broken" : lent > 0 ? "All lent out" : "Nothing in it yet" }
         if packed < total { return "\(packed) of \(total) packed" }
         if charged < batteries { return "\(batteries - charged) to charge" }
         if careDue > 0 { return "Care due" }
@@ -244,7 +246,7 @@ extension Library {
             let now = it.extra[EDC_NOW_KEY]?.stringValue ?? ""
             // Broken: nothing is asked of it (0.140).
             let broken = Library.brokenWords(it)
-            if !broken.isEmpty { return EDCRow(item: it, packed: false, charged: nil, careDue: "", aside: false, elsewhere: "", broken: broken) }
+            if Library.isOut(it) { return EDCRow(item: it, packed: false, charged: nil, careDue: "", aside: false, elsewhere: "", broken: broken, lent: Library.lentLine(it)) }
             return EDCRow(item: it, packed: p.packed.contains(tid) && now == id,
                           charged: Library.hasBattery(it) ? p.charged.contains(tid) : nil,
                           careDue: Library.edcDue(it, today: today), aside: p.aside.contains(tid), elsewhere: pouches[now] ?? "")
@@ -254,10 +256,10 @@ extension Library {
     public func edcStatus(id: String, today: String) -> EDCStatus { Library.edcStatus(edcRows(id: id, today: today)) }
 
     public static func edcStatus(_ all: [EDCRow]) -> EDCStatus {
-        let rows = all.filter { !$0.aside && $0.broken.isEmpty }, broken = all.filter { !$0.broken.isEmpty }.count
+        let rows = all.filter { !$0.aside && $0.out.isEmpty }, broken = all.filter { !$0.broken.isEmpty }.count, lent = all.filter { $0.broken.isEmpty && !$0.lent.isEmpty }.count
         return EDCStatus(total: rows.count, packed: rows.filter(\.packed).count, batteries: rows.filter { $0.charged != nil }.count,
                   charged: rows.filter { $0.charged == true }.count, careDue: rows.filter { !$0.careDue.isEmpty }.count,
-                  aside: all.count - rows.count - broken, broken: broken)
+                  aside: all.count - rows.count - broken - lent, broken: broken, lent: lent)
     }
 
     /// The pouches a thing belongs to, and the one it is in now.
@@ -418,7 +420,7 @@ extension Library {
 
     /// Tick: it is in this pouch now — and so no longer in another one. A charge ticked there comes along.
     public mutating func setEDCPacked(id: String, thingId: String, _ on: Bool, today: String) {
-        guard let p = edcPouch(id: id), p.contents.contains(thingId), !(on && items.contains { $0.id == thingId && $0.extra[EDC_BROKEN_KEY] != nil }) else { return }
+        guard let p = edcPouch(id: id), p.contents.contains(thingId), !(on && items.contains { $0.id == thingId && Library.isOut($0) }) else { return }
         if on {
             var full = false
             for q in edcPouches() where q.id != id && (q.packed.contains(thingId) || q.charged.contains(thingId)) {

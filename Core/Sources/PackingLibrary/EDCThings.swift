@@ -46,7 +46,7 @@ public struct EDCGroup: Equatable, Sendable, Identifiable {
 
 extension EDCRow {
     /// Still something to do: not packed, not charged, or care due. Left behind and broken are nothing to do.
-    public var waits: Bool { !aside && broken.isEmpty && (!packed || charged == false || !careDue.isEmpty) }
+    public var waits: Bool { !aside && out.isEmpty && (!packed || charged == false || !careDue.isEmpty) }
 }
 
 extension Library {
@@ -215,12 +215,7 @@ extension Library {
         let since = Library.brokenDay(it)
         let holding = edcPouches().filter { $0.contents.contains(thingId) }.map(\.id)
         for id in holding {
-            change(id) { p in
-                p.packed.remove(thingId); p.charged.remove(thingId); p.aside.remove(thingId)
-                // Not looked for on coming home either. Was it the only tick there, that check is over.
-                p.missing.remove(thingId); p.missingWas.remove(thingId)
-                if p.back.remove(thingId) != nil, p.back.isEmpty { p.missing = p.missingWas; p.missingWas = []; p.backAt = "" }
-            }
+            change(id) { $0.takeAway(thingId) }
         }
         _ = updateThing(id: thingId) {
             $0.extra[EDC_NOW_KEY] = nil
@@ -262,7 +257,7 @@ extension Library {
         let limit = addDays(today, -EDC_YEAR)
         guard p.tickedAt.prefix(10) > limit else { return [] }
         let days = Library.edcDays(items.first { $0.id == id })
-        return edcRows(id: id, today: today).filter { $0.broken.isEmpty && (days[$0.id].map { $0 <= limit } ?? false) }.map(\.item)
+        return edcRows(id: id, today: today).filter { $0.out.isEmpty && (days[$0.id].map { $0 <= limit } ?? false) }.map(\.item)
     }
 
     public mutating func keepInEDC(id: String, thingId: String, today: String) { countDays(id, [thingId], today: today) }
@@ -291,12 +286,12 @@ extension Library {
         public var total: Double { known.reduce(0) { $0 + $1.grams } }
     }
 
-    /// Everything on its list, left behind or not, and the pouch itself. One that holds things counts with them,
+    /// Everything on its list, left behind or not, and the pouch itself; not what is lent out. One that holds things counts with them,
     /// but each thing once: one that is on the list as well has its own line.
     public func edcWeight(id: String, today: String) -> EDCWeight {
         guard let pouch = items.first(where: { $0.id == id }) else { return EDCWeight(known: [], unknown: []) }
         func grams(_ it: Item) -> Double { it.weight.isFinite ? max(0, it.weight) * max(1, effectiveQty(it, 0)) : 0 }
-        let list = [pouch] + edcRows(id: id, today: today).map(\.item)
+        let list = [pouch] + edcRows(id: id, today: today).filter(\.lent.isEmpty).map(\.item)
         var counted = Set(list.map(\.id)), lines: [EDCWeight.Line] = [], unknown = list.filter { grams($0) <= 0 }
         for it in list {
             let out = Set(Library.kitIds(it.extra[KIT_OUT_KEY]))
@@ -427,6 +422,9 @@ extension Library {
         }
         if let h = have, h.extra[EDC_BROKEN_KEY] != nil {
             return "Your \(h.name) is marked broken. Press Fixed, or give the wish another name."
+        }
+        if let h = have, Library.lent(h) != nil {
+            return "Your \(h.name) is lent out. Press Back home, or give the wish another name."
         }
         guard let thing = have?.id ?? addThing(name: w.name)?.id else { return "Give it a name first." }
         _ = updateThing(id: thing) { it in

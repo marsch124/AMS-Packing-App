@@ -35,6 +35,16 @@ final class LibraryModel: ObservableObject {
         // At a cold start the window is not there yet.
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) { SaveNote.shared.show(Library.labelGoneWords(stillComing: coming, device: SyncCard.device), id: "label-gone", seconds: 6) }
     }
+    /// A sticker read by a closed app (0.145): Shortcuts asks before the things are loaded. Twenty seconds at most.
+    func loaded() async {
+        for _ in 0..<100 where state == .loading { try? await Task.sleep(for: .milliseconds(200)) }
+    }
+    /// The pouch's check, over whatever is up; one that is not here is said.
+    func openPouch(_ id: String) {
+        if library.edcPouch(id: id) != nil { thingToOpen = id; return }
+        let coming = SyncWatch.last == nil ? usesICloud && library.isEmpty : SyncWatch.stillComing(self, SyncWatch.last)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { SaveNote.shared.show(Library.pouchGoneWords(stillComing: coming, device: SyncCard.device), id: "pouch-gone", seconds: 6) }
+    }
     /// A page's copy of the library (0.92, `PageDraft`): its changes stay in memory — never
     /// stored, never synced — until the page's Save hands them to the real library.
     let isDraft: Bool

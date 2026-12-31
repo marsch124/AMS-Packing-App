@@ -125,7 +125,7 @@ extension Library {
         guard let it = items.first(where: { $0.id == thingId }), Library.edcDue(it, today: today) != was else { return }
         for p in edcPouches() where p.contents.contains(thingId) {
             // It was not right with this one due: the day it was right before is over.
-            if !was.isEmpty, !p.aside.contains(thingId), it.extra[EDC_BROKEN_KEY] == nil { change(p.id) { $0.checkedAt = "" } }
+            if !was.isEmpty, !p.aside.contains(thingId), !Library.isOut(it) { change(p.id) { $0.checkedAt = "" } }
             settleEDC(p.id, today: today)
         }
     }
@@ -153,7 +153,7 @@ extension Library {
         let pouches = edcPouches()
         var seen = Set<String>(), out: [EDCCareEntry] = []
         var byId: [String: Item] = [:]
-        for it in items where !it.retired && !Library.isGone(it) && it.extra[EDC_BROKEN_KEY] == nil { byId[it.id] = it }
+        for it in items where !it.retired && !Library.isGone(it) && !Library.isOut(it) { byId[it.id] = it }
         for p in pouches {
             for t in p.contents {
                 guard let it = byId[t], seen.insert(t).inserted else { continue }

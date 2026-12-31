@@ -218,7 +218,8 @@ struct EDCFrame: View {
                     .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            HStack { Spacer(minLength: 0); EmergencyDoor() }       // 0.140
+            SurpriseDoor()                                         // 0.145: only while there is one to answer
+            HStack(spacing: 8) { WhatIfDoor(); Spacer(minLength: 0); EmergencyDoor() }
         }
         // Again every 30 seconds, as the sync dot does: one look at the start left the warning standing
         // long after iCloud was done (his report, 27 Dec 2026).

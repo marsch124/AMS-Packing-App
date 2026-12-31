@@ -34,6 +34,7 @@ final class DeviceVoice: NSObject, VoiceIO, AVSpeechSynthesizerDelegate {
     }
 
     var interrupted: ((String) -> Void)?
+    var expects = VoiceWord.expected
 
     private let synth = AVSpeechSynthesizer()
     private let engine = AVAudioEngine()
@@ -127,7 +128,7 @@ final class DeviceVoice: NSObject, VoiceIO, AVSpeechSynthesizerDelegate {
         req.requiresOnDeviceRecognition = true
         req.shouldReportPartialResults = true
         req.taskHint = .confirmation
-        req.contextualStrings = VoiceWord.expected
+        req.contextualStrings = expects
         req.addsPunctuation = false
         request = req
         self.heard = heard
