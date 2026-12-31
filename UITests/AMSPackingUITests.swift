@@ -297,6 +297,7 @@ final class AMSPackingUITests: XCTestCase {
         func shot(_ n: String) { let a = XCTAttachment(screenshot: app.screenshot()); a.name = n; a.lifetime = .keepAlways; add(a) }
         func tap(_ id: String) {
             let b = pressable(app, id)
+            lazily(app, b)
             XCTAssertTrue(b.waitForExistence(timeout: 10), "no \(id)")
             for _ in 0..<5 where !b.isHittable { roll(app, down: true) }
             b.tap()
@@ -304,7 +305,7 @@ final class AMSPackingUITests: XCTestCase {
         // The tiles are above the drop-downs: back up to them first.
         func up() { for _ in 0..<5 where !(app.buttons["notebook-part-1"].exists && app.buttons["notebook-part-1"].isHittable) { roll(app, down: false, slow: true) } }
         func part(_ n: Int, _ says: String) { let b = partTile(app, n); XCTAssertTrue(b.waitForExistence(timeout: 5), "no part \(n)"); XCTAssertEqual(b.label, "Part \(n): \(says). Change") }
-        func onAll(_ id: String) { tap("notebook-part-8"); app.segmentedControls["template-all"].buttons["All 8 parts"].tap(); tap(id); XCTAssertTrue(app.buttons["template-cancel"].waitForNonExistence(timeout: 5)) }
+        func onAll(_ id: String) { tap("notebook-part-8"); allParts(app); tap(id); XCTAssertTrue(app.buttons["template-cancel"].waitForNonExistence(timeout: 5)) }
         // The way in says its name (0.142).
         let door = app.buttons["edc-notebook"]
         XCTAssertTrue(door.waitForExistence(timeout: 10)); for _ in 0..<5 where !door.isHittable { roll(app, down: true) }
@@ -330,17 +331,31 @@ final class AMSPackingUITests: XCTestCase {
         onAll("template-day")
         part(1, "Day by the hour"); part(3, "Day by the hour"); part(8, "Day by the hour"); shot("tp-all")
         for _ in 0..<4 where !(app.buttons["notebook-print"].exists && app.buttons["notebook-print"].isHittable) { roll(app, down: false) }
+        #if os(iOS)          // on the Mac it opens the Mac's own print window
         tap("notebook-print"); XCTAssertTrue(app.staticTexts["notebook-said"].waitForExistence(timeout: 5))
+        #endif
         onAll("template-free"); up(); part(1, "free to write on"); part(8, "free to write on")
     }
 
+    /// The Mac makes what stands in a grid only once it is scrolled to: down the page, then up, until it is there.
+    private func lazily(_ app: XCUIApplication, _ e: XCUIElement) {
+        #if os(macOS)
+        for _ in 0..<24 where !e.exists { roll(app, down: true) }
+        for _ in 0..<24 where !e.exists { roll(app, down: false) }
+        #endif
+    }
+    private func allParts(_ app: XCUIApplication) {
+        #if os(macOS)
+        let b = app.radioButtons["All 8 parts"].firstMatch
+        #else
+        let b = app.segmentedControls["template-all"].buttons["All 8 parts"]
+        #endif
+        XCTAssertTrue(b.waitForExistence(timeout: 5)); b.tap()
+    }
     /// A tile of "What is on each part". On the Mac the grid makes its tiles only once they are scrolled to.
     private func partTile(_ app: XCUIApplication, _ n: Int) -> XCUIElement {
         let b = app.buttons["notebook-part-\(n)"].firstMatch
-        #if os(macOS)
-        for _ in 0..<5 where !b.exists { roll(app, down: true) }
-        for _ in 0..<10 where !b.exists { roll(app, down: false) }
-        #endif
+        lazily(app, b)
         return b
     }
 
@@ -349,7 +364,7 @@ final class AMSPackingUITests: XCTestCase {
         func any(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
         func shot(_ n: String) { let a = XCTAttachment(screenshot: app.screenshot()); a.name = n; a.lifetime = .keepAlways; add(a) }
         func see(_ e: XCUIElement) { for _ in 0..<6 where !(e.exists && e.isHittable) { roll(app, down: true, slow: true) }; for _ in 0..<8 where !(e.exists && e.isHittable) { roll(app, down: false, slow: true) } }
-        func tap(_ id: String) { let b = pressable(app, id); _ = b.waitForExistence(timeout: 6); see(b); XCTAssertTrue(b.exists, "no \(id)"); b.tap() }
+        func tap(_ id: String) { let b = pressable(app, id); _ = b.waitForExistence(timeout: 6); lazily(app, b); see(b); XCTAssertTrue(b.exists, "no \(id)"); b.tap() }
         func flip(_ id: String) {
             #if os(macOS)
             _ = app.sheets.firstMatch.waitForExistence(timeout: 6)
@@ -383,7 +398,9 @@ final class AMSPackingUITests: XCTestCase {
         let title = app.textFields["notebook-cover-title"]; t.see(title); title.tap(); title.typeText("By the sea\n")
         XCTAssertTrue(t.any("notebook-cover-remove").waitForExistence(timeout: 6)); t.see(app.buttons["notebook-part-1"]); t.shot("f-parts")
         XCUIDevice.shared.appearance = .dark; sleep(1); t.shot("f-parts-night"); XCUIDevice.shared.appearance = .light
+        #if os(iOS)          // on the Mac it opens the Mac's own print window
         t.tap("notebook-print"); XCTAssertTrue(app.staticTexts["notebook-said"].waitForExistence(timeout: 10))
+        #endif
     }
 
     /// The reminder tapped with the app closed: the notebook is up with a week and the set on it. And a country the app
