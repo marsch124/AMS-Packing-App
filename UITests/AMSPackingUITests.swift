@@ -418,8 +418,11 @@ final class AMSPackingUITests: XCTestCase {
     /// The Sunday reminder's choices, and the emergency page in another language.
     func testNotebookSundayAndEmergencyAbroad() {
         let app = launch("-uiTestingEDC"), t = filledTools(app)
+        #if os(iOS)          // the Sunday reminder is on the iPhone only
         t.tap("edc-notebook"); t.flip("notebook-sunday"); XCTAssertTrue(t.any("notebook-sunday-set").waitForExistence(timeout: 5)); t.shot("f-sunday")
-        t.tap("notebook-done"); t.tap("edc-emergency"); t.tap("emergency-abroad")
+        t.tap("notebook-done")
+        #endif
+        t.tap("edc-emergency"); t.tap("emergency-abroad")
         XCTAssertTrue(t.any("abroad-help").waitForExistence(timeout: 6)); XCTAssertTrue(t.any("abroad-help").label.contains("ambulancia")); t.shot("f-abroad")
         t.tap("abroad-country"); let norway = app.buttons["abroad-country-27"]; XCTAssertTrue(app.buttons["abroad-country-0"].waitForExistence(timeout: 5)); t.see(norway); norway.tap()
         XCTAssertTrue(t.any("abroad-number-2").waitForExistence(timeout: 5)); t.shot("f-abroad-three")
