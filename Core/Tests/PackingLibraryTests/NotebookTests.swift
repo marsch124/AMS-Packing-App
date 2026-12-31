@@ -51,12 +51,25 @@ final class NotebookTests: XCTestCase {
         let two = [sheet(.booklet, .a5, .dots, id: "AAAA", number: 3), sheet(.booklet, .a5, .dots, id: "BBBB", number: 4)]
         let read = Notebook.read(try XCTUnwrap(photo(two, cutA4: true, k: 5, turn: 0) { _ in }))
         XCTAssertEqual(read.map { "\($0.ref?.id ?? "")\($0.page)" }, ["AAAA", "BBBB"].flatMap { id in (1...8).map { "\(id)\($0)" } })
+        // Smaller in the picture, and held a little crooked: the closer look (0.146) finds what the first one passes over.
+        XCTAssertEqual(Notebook.read(try XCTUnwrap(photo(two, cutA4: true, k: 4.2, turn: 0.01) { _ in })).count, 16)
         if let dir = ProcessInfo.processInfo.environment["EDC_PICTURES"] {
             let four = ["CCCC", "DDDD", "EEEE", "FFFF"].enumerated().map { sheet(.booklet, .a6, .lines, id: $1, number: 5 + $0) }
             save(try XCTUnwrap(photo(four, cutA4: true, k: 3, turn: 0) { _ in }), "a4-four-a6"); save(try XCTUnwrap(photo(two, cutA4: true, k: 3, turn: 0) { _ in }), "a4-two-a5")
             try Notebook.pdf(four, cutA4: true).write(to: URL(fileURLWithPath: dir + "/four-a6.pdf"))
             print("four A6 on one A4 read:", Notebook.read(try XCTUnwrap(photo(four, cutA4: true, k: 4.6, turn: 0) { _ in })).count, "of 32")
         }
+    }
+
+    /// The closer look is only for a picture with room for a page that was not found.
+    func testWhenToLookCloser() throws {
+        let dot = try XCTUnwrap(CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)?.makeImage())
+        func found(_ pages: ClosedRange<Int>, room: Double, id: String = "AAAA") -> [Notebook.Read] {
+            pages.map { Notebook.Read(page: $0, circled: [], ref: NotebookRef(id: id, number: 1, start: today, size: .a4, pattern: .dots, icons: []), own: [], image: dot, room: room) }
+        }
+        XCTAssertTrue(Notebook.missing([])); XCTAssertTrue(Notebook.missing(found(2...8, room: 8.4))); XCTAssertFalse(Notebook.missing(found(1...8, room: 14)))
+        XCTAssertFalse(Notebook.missing(found(3...3, room: 1.4))); XCTAssertTrue(Notebook.missing(found(1...8, room: 17)))
+        XCTAssertFalse(Notebook.missing(found(1...8, room: 17) + found(1...8, room: 17, id: "BBBB"))); XCTAssertTrue(Notebook.missing(found(1...8, room: 17) + found(1...7, room: 17, id: "BBBB")))
     }
 
     func testTheCodeFitsTheSmallestSquareAndRefusesOthers() {

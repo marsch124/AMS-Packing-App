@@ -514,7 +514,7 @@ public enum Notebook {
     public static func read(_ scan: CGImage) -> [Read] {
         guard let grey = Grey(scan) else { return [] }
         var out: [Read] = [], seen = Set<String>()
-        for code in codes(scan) {
+        func take(_ found: [(says: String, corners: [CGPoint])]) { for code in found {
             let new = NotebookRef.read(code.says)
             let old = code.says.hasPrefix(codeStart) ? Int(code.says.dropFirst(codeStart.count)) : nil
             guard let page = new?.page ?? old, (1...8).contains(page), !seen.contains("\(new?.ref.id ?? "") \(page)"),
@@ -523,13 +523,52 @@ public enum Notebook {
             let own = (new?.ref.icons ?? []).enumerated().filter { n, _ in circled(ownX[n], ownY, t, grey) }.map(\.element)
             out.append(Read(page: page, circled: NotebookDoor.allCases.filter { circled(doorX[$0]!, footY, t, grey) }, ref: new?.ref, own: own, image: picture,
                             room: Double(scan.width * scan.height) / Double(part.width * part.height * abs(t.a * t.d - t.b * t.c))))
-        }
+        } }
+        take(codes(scan))
+        // The first look can pass over a page (0.146): look closer, but only where one is missing.
+        if missing(out) { take(closer(scan)) }
         return out.sorted { ($0.ref?.number ?? 0, $0.ref?.id ?? "", $0.page) < ($1.ref?.number ?? 0, $1.ref?.id ?? "", $1.page) }
+    }
+
+    /// Has the picture room for a page that was not found? Nothing found, a notebook not whole, or room for one more sheet.
+    static func missing(_ found: [Read]) -> Bool {
+        guard let room = found.map(\.room).max() else { return true }
+        let books = Dictionary(grouping: found) { $0.ref?.id ?? "" }.values
+        return Double(found.count + 1) <= room && (books.contains { $0.count < 8 } || room >= Double(8 * (books.count + 1)))
     }
 
     /// Every square code in the picture with its corners in pixels, y down. Two readers, for they miss
     /// different things: Core Image reads the small codes of a whole sheet, which Vision passes over
     /// in a large picture; Vision reads blurred ones — piece by piece, so they are large enough.
+    /// The second, closer look (0.146): small pieces, twice as large, through both readers. On an iPhone the first
+    /// look sometimes passes over a page; this one takes longer, so it is only for a sheet with pages missing.
+    private static func closer(_ scan: CGImage) -> [(says: String, corners: [CGPoint])] {
+        let W = CGFloat(scan.width), H = CGFloat(scan.height), cols = 6, rows = 5, wide = W * 0.25, high = H * 0.28, by: CGFloat = 2
+        var out: [(String, [CGPoint])] = []
+        let d = CIDetector(ofType: CIDetectorTypeQRCode, context: nil, options: [CIDetectorAccuracy: CIDetectorAccuracyHigh])
+        for row in 0..<rows { for col in 0..<cols { autoreleasepool {
+            let piece = CGRect(x: (W - wide) * CGFloat(col) / CGFloat(cols - 1), y: (H - high) * CGFloat(row) / CGFloat(rows - 1), width: wide, height: high).integral
+            guard let part = scan.cropping(to: piece),
+                  let ctx = CGContext(data: nil, width: Int(CGFloat(part.width) * by), height: Int(CGFloat(part.height) * by), bitsPerComponent: 8, bytesPerRow: 0,
+                                      space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return }
+            ctx.interpolationQuality = .high
+            ctx.draw(part, in: CGRect(x: 0, y: 0, width: ctx.width, height: ctx.height))
+            guard let big = ctx.makeImage() else { return }
+            for case let f as CIQRCodeFeature in d?.features(in: CIImage(cgImage: big)) ?? [] {
+                guard let says = f.messageString else { continue }
+                out.append((says, [f.topLeft, f.topRight, f.bottomRight, f.bottomLeft].map { CGPoint(x: piece.minX + $0.x / by, y: piece.minY + CGFloat(part.height) - $0.y / by) }))
+            }
+            let ask = VNDetectBarcodesRequest()
+            ask.symbologies = [.qr]
+            try? VNImageRequestHandler(cgImage: big, options: [:]).perform([ask])
+            for o in ask.results ?? [] {
+                guard let says = o.payloadStringValue else { continue }
+                out.append((says, [o.topLeft, o.topRight, o.bottomRight, o.bottomLeft].map { CGPoint(x: piece.minX + $0.x * CGFloat(part.width), y: piece.minY + (1 - $0.y) * CGFloat(part.height)) }))
+            }
+        } } }
+        return out
+    }
+
     private static func codes(_ scan: CGImage) -> [(says: String, corners: [CGPoint])] {
         let W = CGFloat(scan.width), H = CGFloat(scan.height)
         var out: [(String, [CGPoint])] = []
