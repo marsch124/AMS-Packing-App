@@ -69,6 +69,9 @@ extension Library {
         for (key, value) in other.meta where Library.isDeviceNote(key) { lib.meta[key] = value }
         // The notebooks printed so far (0.139): an older file must not take a number back that is on paper.
         for (key, value) in other.meta where Library.isNotebookNote(key) && lib.meta[key] == nil { lib.meta[key] = value }
+        // … and the photos his notebook templates are printed from (0.148).
+        let have = Set(lib.photos.map(\.id)), want = Set(lib.ownTemplatePhotoIds()).subtracting(have)
+        lib.photos += other.photos.filter { want.contains($0.id) }
         return lib
     }
 }

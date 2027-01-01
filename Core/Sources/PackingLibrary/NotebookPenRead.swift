@@ -85,8 +85,8 @@ extension Notebook {
     static func art(_ t: NotebookTemplate, number: Int, ref: NotebookRef?, book: PrintedNotebook?) -> TemplateArt {
         let end = ref?.icons.isEmpty == false ? ownY - 23 : part.height - 74
         var fill = NotebookFill(language: book?.language ?? "es")
-        fill.rows = (t == .habits ? book?.habits : book?.tasks[number]?.map(\.text)) ?? []; fill.month = book?.month ?? ""
-        return TemplateArt(t, in: templateArea(to: end), f: words(ref?.size ?? .a4), seed: seed(ref, number), fill: fill)
+        fill.rows = (t == .habits ? book?.habits : book?.tasks[number]?.map(\.text)) ?? []; fill.month = book?.month ?? ""; fill.extras = book?.extras ?? NotebookExtras()
+        return TemplateArt(t, in: templateArea(to: end), f: words(ref?.size ?? .a4, big: fill.extras.big), seed: seed(ref, number), fill: fill)
     }
 
     /// Where a To do line stands on the page, as a part of its width and height: to show him the handwriting beside what was read.
@@ -99,8 +99,8 @@ extension Notebook {
     }
 
     /// How many lines a To do page has.
-    public static func toDoHolds(_ t: NotebookTemplate, _ size: NotebookSize, icons: Int) -> Int {
-        TemplateArt(t, in: templateArea(to: icons == 0 ? part.height - 74 : ownY - 23), f: words(size)).toDoRows().count
+    public static func toDoHolds(_ t: NotebookTemplate, _ size: NotebookSize, icons: Int, big: Bool = false) -> Int {
+        TemplateArt(t, in: templateArea(to: icons == 0 ? part.height - 74 : ownY - 23), f: words(size, big: big)).toDoRows().count
     }
 
     /// The paper's own brightness: most of a page is empty.

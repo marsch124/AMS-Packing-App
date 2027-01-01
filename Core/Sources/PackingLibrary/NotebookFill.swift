@@ -17,6 +17,10 @@ public struct NotebookFill: @unchecked Sendable {
     public var rows: [String] = []
     /// The month of a Habits page, "2027-01"; "" = 31 days.
     public var month = ""
+    /// His own templates, packing lists, birthdays, training and course (0.148).
+    public var extras = NotebookExtras()
+    /// The pictures of his own templates made from a photo, by the template's id.
+    public var photos: [String: CGImage] = [:]
     public init(language: String = "es", card: EmergencyCard? = nil, coverTitle: String = "", coverPhoto: CGImage? = nil) {
         self.language = LearnWords.languages.contains { $0.code == language } ? language : "es"
         self.card = card; self.coverTitle = coverTitle; self.coverPhoto = coverPhoto

@@ -249,9 +249,9 @@ final class NotebookTemplateTests: XCTestCase {
     /// On every paper, with and without own icons: inside the part, and no two printed words on each other.
     func testEveryTemplateFitsItsPart() {
         XCTAssertEqual(NotebookTemplate.allCases.count, 53)
-        XCTAssertEqual(NotebookTemplate.Group.allCases.flatMap(\.templates).count, 53)
+        XCTAssertEqual(NotebookTemplate.Group.allCases.flatMap(\.templates).count, 55)          // and two over two parts
         XCTAssertEqual(Set(NotebookTemplate.allCases.map(\.title)).count, 53)
-        for t in NotebookTemplate.allCases { for f in [1, 1.15, 1.3] as [CGFloat] { for end in [Notebook.part.height - 74, Notebook.ownY - 23] {
+        for t in NotebookTemplate.allCases { for f in [1, 1.15, 1.3, 1.35, 1.45, 1.55] as [CGFloat] { for end in [Notebook.part.height - 74, Notebook.ownY - 23] {
             let area = Notebook.templateArea(to: end), room = area.insetBy(dx: -0.6, dy: -0.6), ops = TemplateArt(t, in: area, f: f, fill: NotebookFill(card: info("Asthma", 1).emergencyCard(country: "ES"))).ops, says = "\(t) × \(f) to \(Int(end))"
             XCTAssertGreaterThan(ops.count, t == .emergency ? 3 : 5, says)
             var words: [(String, CGRect)] = []

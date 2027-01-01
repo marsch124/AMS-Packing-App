@@ -3251,6 +3251,46 @@ On the iPhone the number calls after the system's question; the Mac shows it.
 
 **Tests.** `NotebookPenTests` (dates; months; tasks kept, printed, finished on a later page; habits; a page photographed straight, turned and small, read back). Screen test `testNotebookPen`.
 
+### 18b-5. Templates of his own, and filled from elsewhere (0.148, his 19 picks of 31 Dec 2026: 1 to 10, 12 to 18, 20, 23)
+
+Dropped for good, never to be offered again: 11, 19, 21, 22, 24, 25.
+
+**Files.** Core: `NotebookOwn.swift` (`OwnBlock`, `OwnTemplate`, `NotebookExtras`, `Notebook.choose/several/apart`, the Library's part, `CalendarWords`), `NotebookTemplates.swift`. App: `NotebookTemplatesScreen.swift` (the chooser, `TemplateArrange`), `OwnTemplateScreen.swift` (`FormPhoto`), `NotebookPlan.swift` (`NotebookPlan`, `NotebookPlanRows`), `CalendarWeek.swift`.
+
+**Names kept.** `NotebookTemplate` is no longer a plain list: the 53 keep their names; new are `monthLeft`, `monthRight`, `mindMapLeft`, `mindMapRight`, `own:<id>` and `pack:<page>:<template id>`. An older version takes a name it does not know for a free part.
+
+**The chooser.** `template-fav-…` Favourites and `template-last-…` Used lately (the last six on printed notebooks, newest first) stand above the groups, only while nothing is searched. The star (`template-star-…`) is filled when it is a favourite. Holding a tile (right-click on the Mac) shows the page large, on the Mac by "See it large" (`template-large`), with: put it on, favourite, "Change it and keep it as your own" (own ones: Change it, Remove…), Hide it. The line under the field says so.
+Search: every word typed must be in the name or the group, or begin one of the template's other words (`NotebookTemplate.also`). Hidden ones are left out, and named: "Hidden: …".
+"Arrange" (`arrange-page`): the groups by grip (arrows too on the Mac), the hidden ones with "Show again"; Cancel and Save. Kept in `meta`: `notebookLook:<name>` (star, hide), one note each, and `notebookGroups` (the order). iCloud, backup, passed over by older versions, no reason for "not empty".
+
+**Several (12).** `template-several`; a number on each tile is its place. They go on the free parts in that order; `template-several-put` says which. What has no room is named. All taken: they take all eight, and that is said before; "Put the old one back" undoes it.
+
+**As last time (13).** `notebook-last`, when something was printed: parts, week (this one, from Friday the next), list, bigger writing. What was removed since is left out. **Empty all 8 parts (15)** `notebook-empty`; `notebook-put-back`.
+
+**Over two parts (14).** Booklet: 2 and 3, 4 and 5, 6 and 7. Fold only: two next to each other in a row, never 4 and 5. The part he pressed is one of the two when it can be, free parts first. Seven days and Notes, four columns on each part; the lines run to the fold. Taking one half off takes the other too. A fold that parts them is said (`notebook-apart`); nothing is moved by itself.
+
+**His own (6, 7, 8).** `own-page`: name (28 letters, one of a kind), "Made from" (`own-from`), the page as it prints, Cancel and Save.
+- My own sections: 1 to 6, each one of `OwnBlock.Kind`, heading, his words one a line, size small, middle, large (1, 2, 3 shares). More words than lines: the last line says "and N more".
+- A ready one: each printed word can be changed or left away, and words put on its empty lines. Not for those the app fills in or reads back (To do, Habits, Month, Training week, Golf card, and the group Filled in for you), the plain papers, Sudoku, Battleships and those over two parts.
+- A photo: the paper is found (Vision), straightened, cleaned, grey, 1400 points at most. The photo is a photo record: it syncs, is in the backup, counts as in use, and goes with its template; a restore of an older file keeps both. Not on this device yet: nothing is printed, and the page says why. Handwriting on such a page is not searched.
+Kept as `notebookOwn:<id>`.
+
+**Packing templates (16).** The last group, one tile each. Names in two columns with boxes, in the template's order. As many parts as it needs, from the chosen one over the free ones after it; chosen again, it moves. "and N more" on the last when it does not fit, and the page says so.
+
+**Month (17).** `notebook-month-for` (this month and the next 14; none = no dates) and `notebook-festive`: the device's birthday calendar and calendars with "holiday" (or its German, Swedish, Spanish, French, Italian word) in their name. "Kim's 50th Birthday" prints "Kim 50". A month that has passed is no longer printed. More than fits in a day: "+ more".
+
+**Training week (18).** `notebook-training`, `notebook-training-week`. Read from the calendar "Training", which AMS Triathlon Training writes when that is switched on there. Swim, Bike, Run, Strength in their columns; any other sport with its name under Strength; "Rest" under Swim. Nothing in that app was changed.
+
+**Golf (20).** `notebook-courses`: he chooses `golf.json` in iCloud Drive, folder AMS Golf Companion. Only names and pars are read, kept as `notebookCourse:<id>`; `notebook-course` chooses. Brought in again, they are brought up to date; none is taken away. Nine holes are printed twice. Nothing in that app was changed.
+
+**Bigger writing (23).** `notebook-big` (`ams.notebook.big`): × 1.35 on A4, 1.45 on A5, 1.55 on A6 (else 1, 1.15, 1.3) for the templates; the week and a pouch's list stay. A template with a fixed number of rows keeps them.
+
+**Read before printing.** The calendar is read again as Print is pressed; if it may not be read, nothing is printed and the page says why.
+
+**Printed.** `notebook:<id>` gets `extras`: one JSON text with all that was filled in, so a scan does not take printed words for handwriting, also when a template was changed or removed since. Read key by key: what a newer version writes differently leaves the rest readable.
+
+**Tests.** `NotebookOwnTests` (13). Screen tests `testNotebookTemplateChooser`, `testNotebookOwnTemplate`, `testNotebookFilledFromElsewhere`.
+
 ### 18c. Things, photos and care (0.140, his picks 21, 22, 26, 29, 31, 32, 34, 36, 39 to 41, 44 to 47 of 28 Dec 2026)
 
 **Where it is kept.** No new kind of record. All keys are optional; older versions and AMS Inventory keep them unread.

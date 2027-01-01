@@ -401,6 +401,67 @@ final class AMSPackingUITests: XCTestCase {
         return (any, tap, flip, shot, see)
     }
 
+    /// His picks of 31 Dec 2026 (0.148): favourites, hidden ones, several at once, all empty, as last time, and the order.
+    func testNotebookTemplateChooser() {
+        let app = launch("-uiTestingEDC"), t = filledTools(app)
+        func part(_ n: Int, _ says: String) { let b = partTile(app, n); XCTAssertTrue(b.waitForExistence(timeout: 8)); XCTAssertEqual(b.label, "Part \(n): \(says). Change") }
+        t.tap("home-notebook-templates"); XCTAssertTrue(app.buttons["template-cancel"].waitForExistence(timeout: 8)); t.shot("tc-chooser")
+        let find = app.textFields["template-search"]
+        t.tap("template-star-day"); XCTAssertTrue(app.buttons["template-fav-day"].waitForExistence(timeout: 5), "no favourite"); t.shot("tc-favourite")
+        let held = app.buttons["template-today"]; t.see(held); self.held(held); t.shot("tc-held")
+        #if os(macOS)
+        app.menuItems["See it large"].firstMatch.tap(); XCTAssertTrue(app.buttons["template-large-back"].waitForExistence(timeout: 5)); t.shot("tc-large"); t.tap("template-large-back"); t.see(held); self.held(held)
+        #endif
+        let hide = app.descendants(matching: .any)["Hide it"].firstMatch; XCTAssertTrue(hide.waitForExistence(timeout: 5)); hide.tap()
+        XCTAssertTrue(t.any("template-said").waitForExistence(timeout: 5)); XCTAssertFalse(app.buttons["template-today"].exists); t.shot("tc-hidden")
+        t.tap("template-arrange"); XCTAssertTrue(app.buttons["arrange-show-today"].waitForExistence(timeout: 5)); t.shot("tc-arrange"); t.tap("arrange-show-today"); t.tap("arrange-save")
+        XCTAssertTrue(app.buttons["template-today"].waitForExistence(timeout: 5), "a hidden one did not come back")
+        find.tap(); find.typeText("cooking"); XCTAssertTrue(app.buttons["template-recipe"].waitForExistence(timeout: 5)); t.shot("tc-cooking"); t.tap("template-cancel")
+        t.tap("notebook-templates"); t.tap("template-several"); t.tap("template-day"); t.tap("template-weekGrid"); t.tap("template-monthLeft"); t.shot("tc-several")
+        t.tap("template-several-put"); XCTAssertTrue(app.buttons["template-cancel"].waitForNonExistence(timeout: 5))
+        part(1, "Day by the hour"); part(2, "Week, three times a day"); part(4, "Month, left half"); part(5, "Month, right half"); t.shot("tc-parts")
+        t.tap("notebook-empty"); part(1, "free to write on"); t.tap("notebook-put-back"); part(1, "Day by the hour")
+        #if os(iOS)          // on the Mac it opens the Mac's own print window
+        t.tap("notebook-print"); XCTAssertTrue(app.staticTexts["notebook-said"].waitForExistence(timeout: 10))
+        t.tap("notebook-empty"); t.tap("notebook-last"); part(5, "Month, right half"); t.tap("notebook-templates"); XCTAssertTrue(app.buttons["template-last-day"].waitForExistence(timeout: 5), "not under Used lately"); t.shot("tc-lately")
+        #endif
+    }
+
+    /// A template of his own: sections, a ready one with his words, a photo (picks 6, 7 and 8).
+    func testNotebookOwnTemplate() {
+        let app = launch("-uiTestingEDC"), t = filledTools(app)
+        func name(_ s: String) { let f = app.textFields["own-name"]; XCTAssertTrue(f.waitForExistence(timeout: 6)); f.tap(); f.typeText(s + "\n") }
+        t.tap("home-notebook-templates"); t.tap("template-make"); XCTAssertTrue(app.buttons["own-save"].waitForExistence(timeout: 6)); t.shot("ow-empty")
+        t.tap("own-save"); XCTAssertTrue(t.any("own-problem").waitForExistence(timeout: 5)); name("Garden")
+        t.tap("own-add"); let words = app.textViews["own-words-0"]; t.see(words); words.tap(); words.typeText("Prune the roses\nSow tomatoes"); t.shot("ow-section")
+        let heading = app.textFields["own-heading-0"]; t.see(heading); heading.tap(); heading.typeText("Spring\n")
+        t.tap("own-add"); t.shot("ow-two"); XCUIDevice.shared.appearance = .dark; sleep(1); t.shot("ow-night"); XCUIDevice.shared.appearance = .light
+        t.tap("own-save"); XCTAssertTrue(t.any("template-said").waitForExistence(timeout: 6)); t.shot("ow-saved")
+        let mine = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'template-own:' AND label == 'Garden'")).firstMatch
+        XCTAssertTrue(mine.waitForExistence(timeout: 5)); mine.tap(); XCTAssertTrue(partTile(app, 1).label.contains("Garden") || partTile(app, 2).label.contains("Garden") || partTile(app, 3).label.contains("Garden")); t.shot("ow-on")
+        t.tap("notebook-templates"); let shop = app.buttons["template-shopping"]; t.see(shop); held(shop)
+        let change = app.descendants(matching: .any)["Change it and keep it as your own"].firstMatch; XCTAssertTrue(change.waitForExistence(timeout: 5)); change.tap()
+        name("My market"); let first = app.textViews["own-lines-0"]; t.see(first); first.tap(); first.typeText("Milk\nBread"); t.shot("ow-ready"); t.tap("own-save"); XCTAssertTrue(t.any("template-said").waitForExistence(timeout: 6))
+        t.tap("template-make"); name("A form"); t.tap("own-from"); t.tap("own-from-0"); t.tap("own-photo"); sleep(2); t.shot("ow-photo"); t.tap("own-save"); XCTAssertTrue(t.any("template-said").waitForExistence(timeout: 8)); t.shot("ow-three")
+    }
+
+    /// Filled from elsewhere (picks 14, 16, 17, 18, 20, 23), and found in Home's big search (5).
+    func testNotebookFilledFromElsewhere() {
+        let app = launch("-uiTestingEDC"), t = filledTools(app)
+        t.tap("search-open"); let field = app.textFields["search-field"].exists ? app.textFields["search-field"] : app.textFields.firstMatch; XCTAssertTrue(field.waitForExistence(timeout: 6)); field.tap(); field.typeText("bike")
+        let hit = app.buttons["search-notebook-1"]; t.see(hit); XCTAssertTrue(hit.waitForExistence(timeout: 5)); t.shot("fe-search"); hit.tap()
+        XCTAssertTrue(app.buttons["template-cancel"].waitForExistence(timeout: 8)); t.tap("template-trainingWeek"); t.flip("notebook-training"); XCTAssertTrue(t.any("notebook-training-week").waitForExistence(timeout: 6))
+        t.tap("notebook-part-2"); t.tap("template-monthLeft"); t.tap("notebook-month-for"); t.tap("notebook-month-for-1"); t.flip("notebook-festive")
+        t.tap("notebook-part-5"); t.tap("template-golf"); t.tap("notebook-courses"); XCTAssertTrue(t.any("notebook-course").waitForExistence(timeout: 6))
+        t.tap("notebook-part-6"); let pack = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'template-pack:'")).firstMatch; for _ in 0..<14 where !pack.exists { roll(app, down: true) }; t.see(pack); t.shot("fe-packs"); pack.tap()
+        t.see(app.buttons["notebook-part-1"]); t.shot("fe-parts"); t.flip("notebook-big"); t.see(app.buttons["notebook-part-1"]); t.shot("fe-big")
+        XCUIDevice.shared.appearance = .dark; sleep(1); t.shot("fe-night"); roll(app, down: true); t.shot("fe-rows-night"); XCUIDevice.shared.appearance = .light; t.shot("fe-rows")
+        #if os(iOS)
+        t.tap("notebook-print"); XCTAssertTrue(app.staticTexts["notebook-said"].waitForExistence(timeout: 10))
+        t.tap("notebook-scan"); sleep(8); t.shot("fe-scan")
+        #endif
+    }
+
     /// A ready-made notebook goes on all parts and can be put back; one of his own is saved, and a name the app has is refused.
     func testNotebookReadyMade() {
         let app = launch("-uiTestingEDC"), t = filledTools(app)
@@ -20806,6 +20867,20 @@ final class AMSPackingUITests: XCTestCase {
                 (1, btn("home-settings"), .before), (2, btn("search-open"), .leading),
                 (3, btn("home-countdown"), .leading), (4, txt("home-grab-heading"), .leading),
                 (5, btn("home-library-events"), .leading), (6, btn("home-new-trip"), .leading)])
+        }
+        // 1b notebook and its templates (0.148).
+        if want("notebook") {
+            fresh("-uiTestingEDC"); tap(app, id: "edc-notebook"); opened("notebook-page")
+            guideShot(app, "notebook", area: [btn("notebook-print"), btn("notebook-big").exists ? btn("notebook-big") : app.switches["notebook-big"]], circles: [
+                (1, btn("notebook-print"), .leading), (2, btn("notebook-scan"), .leading), (3, btn("notebook-templates"), .leading),
+                (4, btn("notebook-part-1"), .leading), (5, app.switches["notebook-big"], .leading)])
+        }
+        if want("templatechooser") {
+            fresh("-uiTestingEDC"); tap(app, id: "home-notebook-templates"); opened("template-page"); sleep(1)
+            btn("template-star-today").tap(); btn("template-star-weekGrid").tap(); sleep(1)
+            guideShot(app, "templatechooser", area: [btn("template-cancel"), btn("template-fav-today")], circles: [
+                (1, app.segmentedControls["template-part"], .leading), (2, btn("template-several"), .leading), (3, btn("template-make"), .leading),
+                (4, btn("template-arrange"), .leading), (5, app.textFields["template-search"], .leading), (6, btn("template-star-fav-today"), .leading)])
         }
         // 2 grablist — an open list under headings.
         if want("grablist") {

@@ -5,7 +5,7 @@ import CoreGraphics
 // kinds pocketmod.com names). All drawn here, for our own page. A template is a list of strokes and words, so the
 // paper, its small picture on the page and the reading of a scan (which covers the printed words) share one source.
 
-public enum NotebookTemplate: String, CaseIterable, Sendable, Identifiable {
+public enum NotebookTemplate: Hashable, CaseIterable, Sendable, Identifiable {
     // Plan
     case day, today, weekGrid, month, year, taskChart, habits, timetable, project
     // Lists
@@ -24,13 +24,52 @@ public enum NotebookTemplate: String, CaseIterable, Sendable, Identifiable {
     case sudoku, dotsAndBoxes, noughts, battleships, score
     // Filled in by the app (0.143)
     case words, emergency, cover
+    // Over two parts, side by side (0.148)
+    case monthLeft, monthRight, mindMapLeft, mindMapRight
+    /// One of his own, by its id; one of his packing templates, by its id, and which of its pages (1, 2 …).
+    case own(String), pack(String, Int)
+
+    /// The 53 of the app. 🚨 The names are kept on paper's records: never change one.
+    private static let named: [(NotebookTemplate, String)] = [
+        (.day, "day"), (.today, "today"), (.weekGrid, "weekGrid"), (.month, "month"), (.year, "year"), (.taskChart, "taskChart"), (.habits, "habits"),
+        (.timetable, "timetable"), (.project, "project"), (.todo, "todo"), (.todoTwo, "todoTwo"), (.shopping, "shopping"), (.packing, "packing"),
+        (.gifts, "gifts"), (.holiday, "holiday"), (.lent, "lent"), (.readWatch, "readWatch"), (.meeting, "meeting"), (.cornell, "cornell"),
+        (.call, "call"), (.contacts, "contacts"), (.prosCons, "prosCons"), (.fourBoxes, "fourBoxes"), (.mindMap, "mindMap"), (.journal, "journal"),
+        (.smallSquares, "smallSquares"), (.triangles, "triangles"), (.handwriting, "handwriting"), (.music, "music"), (.storyboard, "storyboard"),
+        (.recipe, "recipe"), (.meals, "meals"), (.coffee, "coffee"), (.travelDay, "travelDay"), (.expenses, "expenses"), (.car, "car"),
+        (.measures, "measures"), (.workout, "workout"), (.trainingWeek, "trainingWeek"), (.raceDay, "raceDay"), (.dive, "dive"), (.golf, "golf"),
+        (.medicine, "medicine"), (.pressure, "pressure"), (.healthInfo, "healthInfo"), (.sudoku, "sudoku"), (.dotsAndBoxes, "dotsAndBoxes"),
+        (.noughts, "noughts"), (.battleships, "battleships"), (.score, "score"), (.words, "words"), (.emergency, "emergency"), (.cover, "cover"),
+    ]
+    private static let halves: [(NotebookTemplate, String)] = [(.monthLeft, "monthLeft"), (.monthRight, "monthRight"), (.mindMapLeft, "mindMapLeft"), (.mindMapRight, "mindMapRight")]
+    private static let toName = Dictionary(uniqueKeysWithValues: named + halves), byName = Dictionary(uniqueKeysWithValues: (named + halves).map { ($0.1, $0.0) })
+    public static let allCases: [NotebookTemplate] = named.map(\.0)
+
+    /// As it is kept: no comma in it, and an older version takes one it does not know for a free part.
+    public var rawValue: String {
+        switch self {
+        case .own(let id): return "own:\(id)"
+        case .pack(let id, let page): return "pack:\(page):\(id)"
+        default: return NotebookTemplate.toName[self] ?? ""
+        }
+    }
+    public init?(rawValue: String) {
+        if let t = NotebookTemplate.byName[rawValue] { self = t; return }
+        let p = rawValue.split(separator: ":", maxSplits: 2, omittingEmptySubsequences: false).map(String.init)
+        if p.count == 2, p[0] == "own", !p[1].isEmpty { self = .own(p[1]) }
+        else if p.count == 3, p[0] == "pack", let page = Int(p[1]), page > 0, !p[2].isEmpty { self = .pack(p[2], page) }
+        else { return nil }
+    }
 
     public var id: String { rawValue }
 
     public enum Group: String, CaseIterable, Sendable, Identifiable {
-        case plan = "Plan", lists = "Lists", notes = "Notes", paper = "Paper", food = "Food", way = "On the way", sport = "Sport and health", games = "Games", filled = "Filled in for you"
+        case plan = "Plan", lists = "Lists", notes = "Notes", paper = "Paper", food = "Food", way = "On the way", sport = "Sport and health", games = "Games", filled = "Filled in for you", mine = "Your own", packing = "Your packing templates"
         public var id: String { rawValue }
-        public var templates: [NotebookTemplate] { NotebookTemplate.allCases.filter { $0.group == self } }
+        /// The app's; what goes over two parts stands beside the small one, by its left half. His own come from the library.
+        public var templates: [NotebookTemplate] {
+            NotebookTemplate.allCases.filter { $0.group == self }.flatMap { t -> [NotebookTemplate] in t == .month ? [t, .monthLeft] : t == .mindMap ? [t, .mindMapLeft] : [t] }
+        }
     }
 
     public var group: Group {
@@ -44,6 +83,10 @@ public enum NotebookTemplate: String, CaseIterable, Sendable, Identifiable {
         case .workout, .trainingWeek, .raceDay, .dive, .golf, .medicine, .pressure, .healthInfo: return .sport
         case .sudoku, .dotsAndBoxes, .noughts, .battleships, .score: return .games
         case .words, .emergency, .cover: return .filled
+        case .monthLeft, .monthRight: return .plan
+        case .mindMapLeft, .mindMapRight: return .notes
+        case .own: return .mine
+        case .pack: return .packing
         }
     }
 
@@ -103,6 +146,12 @@ public enum NotebookTemplate: String, CaseIterable, Sendable, Identifiable {
         case .words: return "Ten words to learn"
         case .emergency: return "Emergency page"
         case .cover: return "Front page"
+        case .monthLeft: return "Month, left half"
+        case .monthRight: return "Month, right half"
+        case .mindMapLeft: return "Mind map, left half"
+        case .mindMapRight: return "Mind map, right half"
+        case .own: return "Your own"                     // its name is in the library (`Library.templateName`)
+        case .pack: return "Packing list"
         }
     }
 
@@ -111,8 +160,13 @@ public enum NotebookTemplate: String, CaseIterable, Sendable, Identifiable {
     /// The eight parts as one line to keep: names with commas between, empty = free to write on.
     public static func parts(_ kept: String) -> [Int: NotebookTemplate] {
         var out: [Int: NotebookTemplate] = [:]
-        for (n, s) in kept.split(separator: ",", omittingEmptySubsequences: false).prefix(8).enumerated() { out[n + 1] = NotebookTemplate(rawValue: String(s)) }
+        for (n, s) in kept.split(separator: ",", omittingEmptySubsequences: false).prefix(8).enumerated() { out[n + 1] = NotebookTemplate(rawValue: String(s.hasSuffix("+") ? s.dropLast() : s)) }
         return out
+    }
+    /// For a printed notebook: a page whose boxes are read carries a "+" when its rows are wider. A version before 0.148
+    /// does not know that name and leaves the page alone; it would look for the boxes in the wrong place.
+    static func keptPrinted(_ parts: [Int: NotebookTemplate], big: Bool) -> String {
+        !big || parts.isEmpty ? kept(parts) : (1...8).map { n in parts[n].map { $0.rawValue + ($0.isToDo || $0 == .habits ? "+" : "") } ?? "" }.joined(separator: ",")
     }
     public static func kept(_ parts: [Int: NotebookTemplate]) -> String {
         parts.isEmpty ? "" : (1...8).map { parts[$0]?.rawValue ?? "" }.joined(separator: ",")
@@ -130,6 +184,10 @@ struct TemplateArt {
         case word(String, x: CGFloat, y: CGFloat, size: CGFloat, align: CGFloat, fit: CGFloat)
     }
     private(set) var ops: [Op] = []
+    /// An empty line he can have words printed on: which heading it stands under ("" = none), and where the words go.
+    struct Slot { let section: String, x: CGFloat, y: CGFloat, size: CGFloat, fit: CGFloat }
+    private(set) var slots: [Slot] = []
+    private var section = ""
     let area: CGRect
     /// How much larger words and rows are on small paper.
     let f: CGFloat
@@ -144,29 +202,36 @@ struct TemplateArt {
 
     // MARK: Tools
 
-    private var l: CGFloat { area.minX }
-    private var r: CGFloat { area.maxX }
-    private var t: CGFloat { area.minY }
-    private var b: CGFloat { area.maxY }
-    private var w: CGFloat { area.width }
-    /// A row to write in: 5 mm on A4.
-    private var row: CGFloat { 14 * f }
-    private var small: CGFloat { 5.5 * f }
+    mutating func add(_ op: Op) { ops.append(op) }
+    mutating func empty() { ops = []; slots = [] }
+    mutating func slot(_ x: CGFloat, _ y: CGFloat, _ size: CGFloat, _ fit: CGFloat) { slots.append(Slot(section: section, x: x, y: y, size: size, fit: fit)) }
 
-    private mutating func h(_ y: CGFloat, _ x1: CGFloat, _ x2: CGFloat, strong: Bool = false) { ops.append(.line(CGPoint(x: x1, y: y), CGPoint(x: x2, y: y), strong: strong)) }
-    private mutating func v(_ x: CGFloat, _ y1: CGFloat, _ y2: CGFloat, strong: Bool = false) { ops.append(.line(CGPoint(x: x, y: y1), CGPoint(x: x, y: y2), strong: strong)) }
-    private mutating func word(_ s: String, _ x: CGFloat, _ y: CGFloat, _ size: CGFloat? = nil, align: CGFloat = 0, fit: CGFloat? = nil) {
+    var l: CGFloat { area.minX }
+    var r: CGFloat { area.maxX }
+    var t: CGFloat { area.minY }
+    var b: CGFloat { area.maxY }
+    var w: CGFloat { area.width }
+    /// A row to write in: 5 mm on A4.
+    var row: CGFloat { 14 * f }
+    var small: CGFloat { 5.5 * f }
+
+    mutating func h(_ y: CGFloat, _ x1: CGFloat, _ x2: CGFloat, strong: Bool = false) { ops.append(.line(CGPoint(x: x1, y: y), CGPoint(x: x2, y: y), strong: strong)) }
+    mutating func v(_ x: CGFloat, _ y1: CGFloat, _ y2: CGFloat, strong: Bool = false) { ops.append(.line(CGPoint(x: x, y: y1), CGPoint(x: x, y: y2), strong: strong)) }
+    mutating func word(_ s: String, _ x: CGFloat, _ y: CGFloat, _ size: CGFloat? = nil, align: CGFloat = 0, fit: CGFloat? = nil) {
         ops.append(.word(s, x: x, y: y, size: size ?? small, align: align, fit: fit ?? (align == 0 ? r - x : w)))
     }
-    private func rows(_ from: CGFloat, _ to: CGFloat, _ high: CGFloat? = nil) -> Int { max(1, Int((to - from) / (high ?? row) + 0.001)) }
+    func rows(_ from: CGFloat, _ to: CGFloat, _ high: CGFloat? = nil) -> Int { max(1, Int((to - from) / (high ?? row) + 0.001)) }
 
     /// Lines to write on, evenly down to `to`.
-    private mutating func lines(_ from: CGFloat, _ to: CGFloat, x1: CGFloat? = nil, x2: CGFloat? = nil) {
+    mutating func lines(_ from: CGFloat, _ to: CGFloat, x1: CGFloat? = nil, x2: CGFloat? = nil) {
         let n = rows(from, to), high = (to - from) / CGFloat(n)
-        for i in 1...n { h(from + CGFloat(i) * high, x1 ?? l, x2 ?? r) }
+        for i in 1...n {
+            let y = from + CGFloat(i) * high, a = x1 ?? l, e = x2 ?? r
+            h(y, a, e); slot(a + 1, y - 2.5, min(7.5 * f, high * 0.62), e - a - 2)
+        }
     }
     /// Boxes to tick, each with its line.
-    private mutating func ticks(_ from: CGFloat, _ to: CGFloat, x1: CGFloat? = nil, x2: CGFloat? = nil, _ names: [String] = [], tasks: [String] = []) {
+    mutating func ticks(_ from: CGFloat, _ to: CGFloat, x1: CGFloat? = nil, x2: CGFloat? = nil, _ names: [String] = [], tasks: [String] = []) {
         let a = x1 ?? l, e = x2 ?? r, n = names.isEmpty ? rows(from, to, 13 * f) : max(names.count, rows(from, to, 13 * f)), high = (to - from) / CGFloat(n), box = min(6 * f, high * 0.62)
         for i in 0..<n {
             let y = from + CGFloat(i + 1) * high
@@ -174,11 +239,12 @@ struct TemplateArt {
             h(y, a + box + 3, e)
             if names.indices.contains(i) { word(names[i], a + box + 4, y - 2, min(small, high * 0.7), fit: e - a - box - 5) }
             if tasks.indices.contains(i) { word(tasks[i], a + box + 4, y - 2.5, min(7.5 * f, high * 0.62), fit: e - a - box - 5) }
+            else if !names.indices.contains(i) { slot(a + box + 4, y - 2.5, min(7.5 * f, high * 0.62), e - a - box - 5) }
         }
     }
     /// A word and a line behind it, one under the other. Returns where they end.
     @discardableResult
-    private mutating func fields(_ names: [String], _ from: CGFloat, _ high: CGFloat? = nil, x1: CGFloat? = nil, x2: CGFloat? = nil, label: CGFloat = 40) -> CGFloat {
+    mutating func fields(_ names: [String], _ from: CGFloat, _ high: CGFloat? = nil, x1: CGFloat? = nil, x2: CGFloat? = nil, label: CGFloat = 40) -> CGFloat {
         let a = x1 ?? l, e = x2 ?? r, high = high ?? row
         for (i, s) in names.enumerated() {
             let y = from + CGFloat(i + 1) * high
@@ -188,36 +254,37 @@ struct TemplateArt {
         return from + CGFloat(names.count) * high
     }
     /// A heading above, then columns to the end. Widths are parts of the whole; `first` fills the first column.
-    private mutating func table(_ heads: [(String, CGFloat)], _ from: CGFloat, _ to: CGFloat, first: [String] = [], count: Int? = nil) {
-        let all = heads.map(\.1).reduce(0, +), top = from + 9 * f
+    mutating func table(_ heads: [(String, CGFloat)], _ from: CGFloat, _ to: CGFloat, first: [String] = [], count: Int? = nil) {
+        let all = heads.map(\.1).reduce(0, +), head = min(9 * f, (to - from) * 0.45), top = from + head
         let n = count ?? (first.isEmpty ? rows(top, to) : first.count), high = (to - top) / CGFloat(n)
         var x = l
         for (i, c) in heads.enumerated() {
             let wide = w * c.1 / all
-            word(c.0, x + 2, top - 2.5 * f, fit: wide - 3)
+            word(c.0, x + 2, top - head * 0.28, min(small, head * 0.7), fit: wide - 3)
             if i > 0 { v(x, from, to) }
             x += wide
         }
         h(top, l, r, strong: true)
         for i in 1...n { h(top + CGFloat(i) * high, l, r) }
         let wide = w * heads[0].1 / all
+        if first.isEmpty { for i in 1...n { slot(l + 2, top + CGFloat(i) * high - 2.5, min(7 * f, high * 0.62), wide - 4) } }
         for (i, s) in first.enumerated() { word(s, l + 2, top + (CGFloat(i) + 0.5) * high + 2 * f, min(small, high * 0.75), fit: wide - 3) }
     }
     /// Boxes in columns, each with its name in the corner.
-    private mutating func boxes(_ names: [String], columns: Int, _ from: CGFloat, _ to: CGFloat) {
+    mutating func boxes(_ names: [String], columns: Int, _ from: CGFloat, _ to: CGFloat) {
         let down = (names.count + columns - 1) / columns, wide = w / CGFloat(columns), high = (to - from) / CGFloat(down)
         for (i, s) in names.enumerated() {
             let x = l + CGFloat(i % columns) * wide, y = from + CGFloat(i / columns) * high
             ops.append(.box(CGRect(x: x, y: y, width: wide, height: high)))
-            if !s.isEmpty { word(s, x + 2.5, y + 7 * f, fit: wide - 5) }
+            if !s.isEmpty { word(s, x + 2.5, y + min(7 * f, high * 0.8), min(small, high * 0.62), fit: wide - 5) }
         }
     }
     /// A square net; every `strong`th line darker.
-    private mutating func net(_ x: CGFloat, _ y: CGFloat, _ cell: CGFloat, _ across: Int, _ down: Int, strong: Int = 0) {
+    mutating func net(_ x: CGFloat, _ y: CGFloat, _ cell: CGFloat, _ across: Int, _ down: Int, strong: Int = 0) {
         for i in 0...across { v(x + CGFloat(i) * cell, y, y + CGFloat(down) * cell, strong: strong > 0 && i % strong == 0) }
         for i in 0...down { h(y + CGFloat(i) * cell, x, x + CGFloat(across) * cell, strong: strong > 0 && i % strong == 0) }
     }
-    private mutating func title(_ s: String, _ y: CGFloat) -> CGFloat { word(s, l, y + 9 * f, 6 * f); return y + 10 * f }
+    mutating func title(_ s: String, _ y: CGFloat) -> CGFloat { section = s; word(s, l, y + 9 * f, 6 * f); return y + 10 * f }
 
     private static let days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 
@@ -244,11 +311,10 @@ struct TemplateArt {
             y = title("If there is time", y + 3 * high + 2)
             ticks(y, b)
         case .weekGrid: table([("", 0.6), ("Morning", 1), ("Afternoon", 1), ("Evening", 1)], t, b, first: days)
-        case .month:
-            let top = t + 9 * f, cell = w / 7, high = (b - top) / 6
-            for (i, d) in days.enumerated() { word(d, l + (CGFloat(i) + 0.5) * cell, top - 2.5 * f, align: 0.5, fit: cell) }
-            for i in 0...7 { v(l + CGFloat(i) * cell, top, b) }
-            for i in 0...6 { h(top + CGFloat(i) * high, l, r) }
+        case .month: month(Array(0..<7), from: l, cell: w / 7)
+        // Seven days and a column for notes over both pages: four columns each, the fold between Thursday and Friday.
+        case .monthLeft: month(Array(0..<4), from: l, cell: (w + Notebook.margin) / 4)
+        case .monthRight: month(Array(4..<8), from: l - Notebook.margin, cell: (w + Notebook.margin) / 4)
         case .year: boxes(["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], columns: 3, t, b)
         case .taskChart: table([("What", 3.4)] + days.map { ($0, 1) }, t, b)
         case .habits:
@@ -281,14 +347,14 @@ struct TemplateArt {
             let names = [["Fruit and vegetables", "Bread", "Frozen"], ["Milk and cheese", "Meat and fish", "Home"]], high = (b - t) / 3
             for (c, side) in names.enumerated() { for (i, s) in side.enumerated() {
                 let x = l + CGFloat(c) * (w / 2 + 4), y = t + CGFloat(i) * high
-                word(s, x, y + 9 * f, 6 * f, fit: w / 2 - 4); ticks(y + 10 * f, y + high, x1: x, x2: x + w / 2 - 4)
+                section = s; word(s, x, y + 9 * f, 6 * f, fit: w / 2 - 4); ticks(y + 10 * f, y + high, x1: x, x2: x + w / 2 - 4)
             } }
         case .packing:
             let names = [("Clothes", ["Shirts", "Underwear", "Socks", "Jacket"]), ("Wash bag", ["Toothbrush", "Medicines", "Sunscreen"]),
                          ("Papers", ["Passport", "Tickets", "Cards"]), ("Devices", ["Phone", "Charger", "Headphones"])], high = (b - t) / 2
             for (i, part) in names.enumerated() {
                 let x = l + CGFloat(i % 2) * (w / 2 + 4), y = t + CGFloat(i / 2) * high
-                word(part.0, x, y + 9 * f, 6 * f, fit: w / 2 - 4); ticks(y + 10 * f, y + high, x1: x, x2: x + w / 2 - 4, part.1)
+                section = part.0; word(part.0, x, y + 9 * f, 6 * f, fit: w / 2 - 4); ticks(y + 10 * f, y + high, x1: x, x2: x + w / 2 - 4, part.1)
             }
         case .gifts: table([("Who", 1), ("Idea", 1.8), ("Price", 0.6), ("Got it", 0.55)], t, b)
         case .holiday:
@@ -311,7 +377,7 @@ struct TemplateArt {
         case .cornell:
             let foot = b - (b - t) * 0.24, x = l + w * 0.3
             word("Cues", l, t + 7 * f, 6 * f, fit: w * 0.3 - 4); word("Notes", x + 4, t + 7 * f, 6 * f)
-            v(x, t, foot, strong: true); lines(t + 9 * f, foot, x1: x + 4); h(foot, l, r, strong: true)
+            section = "Notes"; v(x, t, foot, strong: true); lines(t + 9 * f, foot, x1: x + 4); h(foot, l, r, strong: true)
             let y = title("In short", foot + 1); lines(y, b)
         case .call:
             var y = fields(["Who", "Number", "About"], t)
@@ -324,17 +390,12 @@ struct TemplateArt {
             let y = fields(["Question"], t), end = b - row, mid = l + w / 2, top = y + 10 * f
             word("For", l, top - 2.5 * f, 6 * f, fit: w / 2 - 5); word("Against", mid + 5, top - 2.5 * f, 6 * f, fit: w / 2 - 5)
             h(top, l, r, strong: true); v(mid, y + 2, end - 2, strong: true)
-            lines(top, end - 2, x2: mid - 5); lines(top, end - 2, x1: mid + 5); fields(["So"], end)
+            section = "For"; lines(top, end - 2, x2: mid - 5); section = "Against"; lines(top, end - 2, x1: mid + 5); fields(["So"], end)
         case .fourBoxes: boxes(["Urgent and important", "Important, not urgent", "Urgent, not important", "Neither"], columns: 2, t, b)
-        case .mindMap:
-            let c = CGPoint(x: area.midX, y: area.midY), rx = w * 0.19, ry = (b - t) * 0.12
-            ops.append(.ring(CGRect(x: c.x - rx, y: c.y - ry, width: 2 * rx, height: 2 * ry)))
-            for (dx, dy) in [(-1.0, -1.0), (0, -1), (1, -1), (-1, 1), (0, 1), (1, 1)] {
-                let ex = w * 0.155, ey = (b - t) * 0.09, e = CGPoint(x: c.x + dx * (w / 2 - ex), y: c.y + dy * ((b - t) / 2 - ey))
-                ops.append(.ring(CGRect(x: e.x - ex, y: e.y - ey, width: 2 * ex, height: 2 * ey)))
-                let from = CGPoint(x: c.x + dx * rx * 0.72, y: c.y + dy * ry * (dx == 0 ? 1 : 0.69)), to = CGPoint(x: e.x - dx * ex * 0.55, y: e.y - dy * ey * (dx == 0 ? 1 : 0.84))
-                ops.append(.line(from, to, strong: false))
-            }
+        case .mindMap: mindMap(middle: area.midX, wide: w)
+        // One map over both pages; what lies beyond the fold is the other page's.
+        case .mindMapLeft: mindMap(middle: r + Notebook.margin, wide: 2 * (w + Notebook.margin) - 2)
+        case .mindMapRight: mindMap(middle: l - Notebook.margin, wide: 2 * (w + Notebook.margin) - 2)
         case .journal:
             var y = fields(["Where", "Weather", "With"], t)
             y = title("What happened", y + 1); let end = b - row
@@ -412,6 +473,7 @@ struct TemplateArt {
         case .workout:
             table([("Exercise", 2), ("Set 1", 0.8), ("Set 2", 0.8), ("Set 3", 0.8), ("Set 4", 0.8)], t, b - row); fields(["It felt"], b - row, label: 28)
         case .trainingWeek: table([("", 0.55), ("Swim", 1), ("Bike", 1), ("Run", 1), ("Strength", 1)], t, b, first: days + ["Sum"])
+            trainingCells()
         case .raceDay:
             var y = fields(["Race", "Start", "Goal"], t, min(row, (b - t) / 11), label: 28)
             y += 3; let end = b - (b - y) * 0.36
@@ -427,6 +489,7 @@ struct TemplateArt {
             // Two halves beside each other: 1–9 and 10–18.
             let gap: CGFloat = 8, wide = (w - gap) / 2, top = t + row, end = b, high = (end - top - 9 * f) / 10
             fields(["Course"], t, row - 3, label: 28)
+            if let g = fill.extras.golf { word(g.name, l + 29 * f, t + row - 5, 7 * f, fit: w - 30 * f) }
             for side in 0..<2 {
                 let x = l + CGFloat(side) * (wide + gap), y = top + 9 * f, cols: [(String, CGFloat)] = [("Hole", 0.24), ("Par", 0.22), ("Strokes", 0.30), ("Putts", 0.24)]
                 var at = x
@@ -436,7 +499,9 @@ struct TemplateArt {
                     at += wide * c.1
                 }
                 h(y, x, x + wide, strong: true)
+                let pars = (0..<9).compactMap { fill.extras.golf?.par($0 + side * 9) }
                 for n in 0..<10 {
+                    if let par = n < pars.count ? pars[n] : n == 9 && pars.count == 9 ? pars.reduce(0, +) : nil { word("\(par)", x + wide * 0.35, y + (CGFloat(n) + 0.5) * high + 2 * f, min(small, high * 0.75), align: 0.5, fit: wide * 0.2) }
                     word(n == 9 ? "Sum" : "\(n + 1 + side * 9)", x + 1.5, y + (CGFloat(n) + 0.5) * high + 2 * f, min(small, high * 0.75), fit: wide * 0.24 - 2.5)
                     h(y + CGFloat(n + 1) * high, x, x + wide, strong: n == 8)
                 }
@@ -497,6 +562,8 @@ struct TemplateArt {
                 h(y, front, front + half)
             }
         case .emergency: emergency(fill.card)
+        case .own(let id): if let o = fill.extras.own[id] { own(o) }
+        case .pack(let id, let page): if let p = fill.extras.packs[id] { pack(p, page) }
         case .cover:
             // The photo and the title are drawn by `Notebook.drawCover`; this is their place, for the small picture.
             let frame = CGRect(x: l, y: t, width: w, height: (b - t) * 0.76)
@@ -505,6 +572,17 @@ struct TemplateArt {
             ops.append(.line(CGPoint(x: l + 8, y: foot), a, strong: true)); ops.append(.line(a, CGPoint(x: l + w * 0.56, y: foot), strong: true))
             ops.append(.line(CGPoint(x: l + w * 0.5, y: foot - 14), c, strong: true)); ops.append(.line(c, CGPoint(x: r - 8, y: foot), strong: true))
             word("Your title", area.midX, b - 8 * f, 12 * f, align: 0.5)
+        }
+    }
+
+    private mutating func mindMap(middle: CGFloat, wide: CGFloat) {
+        let c = CGPoint(x: middle, y: area.midY), rx = wide * 0.19, ry = (b - t) * 0.12
+        ops.append(.ring(CGRect(x: c.x - rx, y: c.y - ry, width: 2 * rx, height: 2 * ry)))
+        for (dx, dy) in [(-1.0, -1.0), (0, -1), (1, -1), (-1, 1), (0, 1), (1, 1)] {
+            let ex = wide * 0.155, ey = (b - t) * 0.09, e = CGPoint(x: c.x + dx * (wide / 2 - ex), y: c.y + dy * ((b - t) / 2 - ey))
+            ops.append(.ring(CGRect(x: e.x - ex, y: e.y - ey, width: 2 * ex, height: 2 * ey)))
+            let from = CGPoint(x: c.x + dx * rx * 0.72, y: c.y + dy * ry * (dx == 0 ? 1 : 0.69)), to = CGPoint(x: e.x - dx * ex * 0.55, y: e.y - dy * ey * (dx == 0 ? 1 : 0.84))
+            ops.append(.line(from, to, strong: false))
         }
     }
 

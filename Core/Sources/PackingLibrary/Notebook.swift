@@ -200,6 +200,8 @@ public enum Notebook {
 
     /// Words shrink less than the paper, or an A6 could not be read.
     static func words(_ size: NotebookSize) -> CGFloat { size == .a4 ? 1 : size == .a5 ? 1.15 : 1.3 }
+    /// … and in the templates with "Bigger writing" on (0.148): words and rows about a third larger on A4, a little less more on small paper, where they are larger already.
+    static func words(_ size: NotebookSize, big: Bool) -> CGFloat { !big ? words(size) : size == .a4 ? 1.35 : size == .a5 ? 1.45 : 1.55 }
     /// Where the part to write on begins and ends.
     static let top: CGFloat = 56
     private static func bottom(_ s: NotebookSheet) -> CGFloat { s.icons.isEmpty ? part.height - 74 : ownY - 23 }
@@ -209,7 +211,7 @@ public enum Notebook {
         // One line at the top: the number, the heading, the date. A list or a week has its name there.
         let template = s.parts[page]
         if template == .cover { drawCover(s, f, ctx); drawFoot(page, s, f, ctx); return }
-        let named = (template == .emergency ? s.fill.card?.title : template == .habits && !s.month.isEmpty ? "Habits, \(NotebookMonth.title(s.month))" : nil) ?? template?.title ?? (page == 8 ? s.list?.title : page == 1 ? s.week.map { "Week \($0.number)" } : nil)
+        let named = (template == .emergency ? s.fill.card?.title : template == .habits && !s.month.isEmpty ? "Habits, \(NotebookMonth.title(s.month))" : template.flatMap(s.fill.extras.heading)) ?? template?.title ?? (page == 8 ? s.list?.title : page == 1 ? s.week.map { "Week \($0.number)" } : nil)
         ctx.setStrokeColor(gray: 0.68, alpha: 1); ctx.setLineWidth(0.6)
         text("\(page)", x: margin, y: 37, size: 11 * f, align: 0, ctx)
         let start = margin + 12 * f, dateLine = right - 39, dateWord = dateLine - 15 * f
@@ -225,7 +227,14 @@ public enum Notebook {
         }
         if let r = s.ref { text("Notebook \(r.number) \u{00B7} \(day(r.start))", x: margin, y: 48, size: 5 * f, align: 0, ctx) }
         let end = bottom(s)
-        if let template { drawArt(TemplateArt(template, in: templateArea(to: end), f: f, seed: seed(s.ref, page), fill: s.fill(page)), ink: template == .emergency ? 0.1 : template == .words || template.isToDo ? 0.3 : nil, ctx) }
+        if let template {
+            let fill = s.fill(page), area = templateArea(to: end)
+            ctx.saveGState()
+            ctx.clip(to: CGRect(x: 0, y: 0, width: w, height: part.height))          // a half ends at the fold
+            if case .own(let id) = template, fill.extras.own[id]?.photo.isEmpty == false { drawPhoto(fill.photos[id], area, ctx) }
+            else { drawArt(TemplateArt(template, in: area, f: words(s.size, big: fill.extras.big), seed: seed(s.ref, page), fill: fill), ink: template == .emergency ? 0.1 : template == .words || template.isToDo || fill.extras.fills(template) ? 0.3 : nil, ctx) }
+            ctx.restoreGState()
+        }
         else if page == 1, let week = s.week { drawWeek(week, to: end, f, ctx) }
         else {
             var from = top
@@ -233,6 +242,17 @@ public enum Notebook {
             drawPattern(s.ref?.pattern ?? .dots, from: from, to: end, step: 14.17 / scale(s.size), ctx)
         }
         drawFoot(page, s, f, ctx)
+    }
+
+    /// A page made from his photo: whole, as large as it goes, in the middle. Not here yet (iCloud) or gone: an empty frame.
+    private static func drawPhoto(_ photo: CGImage?, _ area: CGRect, _ ctx: CGContext) {
+        guard let photo, photo.width > 0, photo.height > 0 else { ctx.setStrokeColor(gray: 0.7, alpha: 1); ctx.setLineWidth(0.6); ctx.stroke(area); return }
+        let k = min(area.width / CGFloat(photo.width), area.height / CGFloat(photo.height)), size = CGSize(width: CGFloat(photo.width) * k, height: CGFloat(photo.height) * k)
+        ctx.saveGState()
+        ctx.translateBy(x: area.midX - size.width / 2, y: area.midY + size.height / 2); ctx.scaleBy(x: 1, y: -1)
+        ctx.interpolationQuality = .high
+        ctx.draw(photo, in: CGRect(origin: .zero, size: size))
+        ctx.restoreGState()
     }
 
     static func templateArea(to end: CGFloat) -> CGRect { CGRect(x: margin, y: top - 2, width: part.width - 2 * margin, height: end - top + 2) }
@@ -281,7 +301,8 @@ public enum Notebook {
         if fill.card == nil { fill.card = EmergencyAbroad.card("ES", info: EmergencyInfo()) }          // a sample, in the list of templates only
         ctx.saveGState()
         ctx.translateBy(x: 6 - area.minX, y: pictureSize.height + area.minY - 6); ctx.scaleBy(x: 1, y: -1)
-        if let t { drawArt(TemplateArt(t, in: area, f: 1, fill: fill), bold: true, ctx) } else { drawPattern(pattern, from: area.minY, to: area.maxY, step: 14.17, ctx) }
+        if case .own(let id)? = t, fill.extras.own[id]?.photo.isEmpty == false { drawPhoto(fill.photos[id], area, ctx) }
+        else if let t { drawArt(TemplateArt(t, in: area, f: words(.a4, big: fill.extras.big), fill: fill), bold: true, ctx) } else { drawPattern(pattern, from: area.minY, to: area.maxY, step: 14.17, ctx) }
         ctx.restoreGState()
     }
 
@@ -479,7 +500,7 @@ public enum Notebook {
         text("Buy lamp oil", x: CGFloat(at.col) * part.width + 40, y: CGFloat(at.row) * part.height + 110, size: 17, align: 0, font: "Noteworthy-Light", ink: 0.2, ctx)
         if !also.isEmpty { text(also, x: CGFloat(at.col) * part.width + 24, y: CGFloat(at.row) * part.height + 160, size: 15, align: 0, font: "Noteworthy-Light", ink: 0.2, ctx) }
         for (n, t) in s.parts where t.isToDo || t == .habits {
-            let at = place(n, s.fold), art = TemplateArt(t, in: templateArea(to: bottom(s)), f: words(s.size), seed: seed(s.ref, n), fill: s.fill(n))
+            let at = place(n, s.fold), art = TemplateArt(t, in: templateArea(to: bottom(s)), f: words(s.size, big: s.fill.extras.big), seed: seed(s.ref, n), fill: s.fill(n))
             ctx.saveGState(); ctx.translateBy(x: CGFloat(at.col) * part.width, y: CGFloat(at.row) * part.height)
             if at.turned { ctx.translateBy(x: part.width, y: part.height); ctx.rotate(by: .pi) }
             func tick(_ r: CGRect) { ctx.addLines(between: [CGPoint(x: r.minX + 0.5, y: r.midY), CGPoint(x: r.midX, y: r.maxY), CGPoint(x: r.maxX + 3, y: r.minY - 3)]); ctx.strokePath() }
@@ -683,6 +704,7 @@ extension Notebook {
         let template = book?.parts[number]
         // Printed from top to foot, and not kept word by word: nothing on them is searched.
         if template == .cover || template == .emergency { return [] }
+        if case .own(let id)? = template, book?.extras.own[id]?.photo.isEmpty == false { return [] }          // a form from a photo: its printed words are not known
         let f = words(ref?.size ?? .a4)
         // The printed words are covered first, or "Heading" and "Mail" would be found on every page.
         let w = page.width, h = page.height, k = CGFloat(w) / part.width

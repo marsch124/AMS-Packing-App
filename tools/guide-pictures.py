@@ -4,7 +4,7 @@
 The screen test `testGuidePictures` walks the app with the invented sample library and writes, for
 each picture, the whole screen (<name>.png) and where the guide cuts it and puts its numbered circles
 (<name>.json, in points). Run it twice on one simulator — light, then dark — and give the two folders
-to this script:
+to this script (with --add, pictures that are not in the folders stay):
 
     xcrun simctl ui <device> appearance light   # then the test with TEST_RUNNER_GUIDE_SHOTS=<day folder>
     xcrun simctl ui <device> appearance dark    # then again with TEST_RUNNER_GUIDE_SHOTS=<night folder>
@@ -54,18 +54,25 @@ def stack(top, low, scale, look):
 
 
 def main():
+    # --add: only the pictures in the folders are made; all others stay as they are (0.148).
+    adding = "--add" in sys.argv
+    if adding:
+        sys.argv.remove("--add")
     if len(sys.argv) != 3:
         sys.exit(__doc__)
     day_dir, night_dir = sys.argv[1], sys.argv[2]
     names = sorted(f[:-5] for f in os.listdir(day_dir) if f.endswith(".json") and "~" not in f)
     if not names:
         sys.exit(f"no pictures in {day_dir}")
-    if os.path.isdir(CATALOG):
+    if os.path.isdir(CATALOG) and not adding:
         shutil.rmtree(CATALOG)
-    os.makedirs(CATALOG)
+    os.makedirs(CATALOG, exist_ok=True)
     with open(os.path.join(CATALOG, "Contents.json"), "w") as f:
         json.dump({"info": {"author": "xcode", "version": 1}}, f, indent=2)
     marks, total = {}, 0
+    if adding:
+        with open(MARKS) as f:
+            marks = json.load(f)
     for name in names:
         with open(os.path.join(day_dir, name + ".json")) as f:
             info = json.load(f)
@@ -81,7 +88,7 @@ def main():
             circles += [[int(n), round(mx - lx, 1), round(my - ly + h + GAP, 1)] for n, mx, my in lower["marks"]]
             h = h + GAP + lh
         folder = os.path.join(CATALOG, f"guide-{name}.imageset")
-        os.makedirs(folder)
+        os.makedirs(folder, exist_ok=True)
         images = []
         for look, src in (("day", day_dir), ("night", night_dir)):
             if not os.path.exists(os.path.join(src, name + ".png")):

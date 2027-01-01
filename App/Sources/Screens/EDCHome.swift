@@ -20,6 +20,7 @@ enum EDCMark {
     static let cable = "M8 3.5v4 M13 3.5v4 M6 7.5h9v3.2a4.5 4.5 0 0 1-9 0Z M10.5 15.2v1.8c0 1.9 1.3 3 3 3s3-1.1 3-3v-1.5c0-1.4 1-2.2 2.2-2.2h1.3"
     /// PARAGON's cut stone, as on the notebook.
     static let paragon = "M7.5 5h9l4 5-8.5 10-8.5-10Z M3.5 10h17"
+    static let star = "M12 4l2.5 5.1 5.6.8-4 4 .9 5.6-5-2.6-5 2.6.9-5.6-4-4 5.6-.8Z"
     static let house = "M4 11.5 12 4.5l8 7 M6 10v9.5h12V10"
 }
 

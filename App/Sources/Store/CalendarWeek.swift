@@ -57,6 +57,43 @@ final class CalendarWeek {
         let box = Box(store: store, ask: store.predicateForEvents(withStart: first, end: end, calendars: use))
         return await Task.detached(priority: .userInitiated) { Self.lines(box.store.events(matching: box.ask), days) }.value
     }
+
+    /// The names on each day of these calendars, without the times (0.148).
+    private func names(_ dates: [String], in use: [EKCalendar]) async -> [[String]]? {
+        guard !use.isEmpty else { return dates.map { _ in [] } }
+        let days = dates.compactMap(Self.day)
+        guard days.count == dates.count, let first = days.first, let last = days.last, let end = Calendar.current.date(byAdding: .day, value: 1, to: last) else { return nil }
+        let box = Box(store: store, ask: store.predicateForEvents(withStart: first, end: end, calendars: use))
+        return await Task.detached(priority: .userInitiated) { Self.lines(box.store.events(matching: box.ask), days, times: false) }.value
+    }
+
+    /// The device's own birthday calendar and the holidays it follows.
+    private var festive: [EKCalendar] {
+        let words = ["holiday", "feiertag", "helgdag", "festivo", "feria", "f\u{00E9}ri\u{00E9}", "festivit\u{00E0}"]
+        return store.calendars(for: .event).filter { c in c.type == .birthday || words.contains { c.title.localizedStandardContains($0) } }
+    }
+    func festiveNames() -> [String] { AMSPackingApp.testing ? ["Birthdays", "Holidays"] : allowed ? festive.map(\.title) : [] }
+    /// Birthdays and holidays of a month by its day, "6": Epiphany; nil = it may not be read.
+    func festive(_ month: String) async -> [String: [String]]? {
+        guard allowed else { return nil }
+        if AMSPackingApp.testing { return ["6": ["Epiphany"], "20": ["Kim Example 50"]] }
+        let dates = (1...NotebookMonth.days(month)).map { String(format: "%@-%02d", month, $0) }
+        guard let got = await names(dates, in: festive) else { return nil }
+        var out: [String: [String]] = [:]
+        for (n, day) in got.enumerated() where !day.isEmpty { out["\(n + 1)"] = day.map(CalendarWords.birthday) }
+        return out
+    }
+
+    /// The calendar AMS Triathlon Training writes its sessions into.
+    static let trainingName = "Training"
+    private var training: [EKCalendar] { store.calendars(for: .event).filter { $0.title == Self.trainingName } }
+    var hasTraining: Bool { AMSPackingApp.testing || (allowed && !training.isEmpty) }
+    /// The plan of these seven days; nil = it may not be read.
+    func training(_ dates: [String]) async -> [[String]]? {
+        guard allowed else { return nil }
+        if AMSPackingApp.testing { return [["Swim 40"], ["Bike 1h30min"], ["Run 35"], ["Rest day"], ["Strength 45"], ["Bike 3h"], ["Run 1h10min"]] }
+        return await names(dates, in: training)
+    }
     /// A day's first moment, also where the clocks change at midnight and there is no 00:00.
     private static func day(_ iso: String) -> Date? {
         let p = iso.split(separator: "-").compactMap { Int($0) }
@@ -67,7 +104,7 @@ final class CalendarWeek {
     /// The store may be read from any thread.
     private struct Box: @unchecked Sendable { let store: EKEventStore; let ask: NSPredicate }
 
-    nonisolated private static func lines(_ all: [EKEvent], _ days: [Date]) -> [[String]] {
+    nonisolated private static func lines(_ all: [EKEvent], _ days: [Date], times: Bool = true) -> [[String]] {
         let clock = DateFormatter(); clock.locale = Locale(identifier: "en_GB"); clock.dateFormat = "HH:mm"
         // Cancelled, or he said no.
         let mine = all.filter { e in e.status != .canceled && e.attendees?.first(where: \.isCurrentUser)?.participantStatus != .declined }
@@ -79,7 +116,7 @@ final class CalendarWeek {
                 let name = (e.title ?? "").split(whereSeparator: \.isWhitespace).joined(separator: " "), says = name.isEmpty ? "No title" : name
                 // All day, or begun on a day before: no time.
                 let whole = e.isAllDay || start < day
-                rows.append((!whole, start, whole ? says : "\(clock.string(from: start)) \(says)"))
+                rows.append((!whole, start, whole || !times ? says : "\(clock.string(from: start)) \(says)"))
             }
             rows.sort { ($0.0 ? 1 : 0, $0.1, $0.2) < ($1.0 ? 1 : 0, $1.1, $1.2) }
             var seen = Set<String>()                        // the same entry in two calendars

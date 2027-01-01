@@ -108,7 +108,7 @@ struct NotebookSetsScreen: View {
             Button { take(s); dismiss() } label: {
                 HStack(alignment: .top, spacing: 10) {
                     Text(s.name).font(.system(.callout, weight: .semibold)).foregroundStyle(tint).frame(width: 92, alignment: .leading).multilineTextAlignment(.leading)
-                    Text(Self.words(s, pouch: model.library.edcPouch(id: s.pouch)?.name)).font(.system(.footnote)).foregroundStyle(Theme.ink)
+                    Text(Self.words(s, pouch: model.library.edcPouch(id: s.pouch)?.name, name: model.library.templateName)).font(.system(.footnote)).foregroundStyle(Theme.ink)
                         .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)
                 }
@@ -126,10 +126,10 @@ struct NotebookSetsScreen: View {
     }
 
     /// "Week, To do, Dive (4), 2 free"
-    static func words(_ s: NotebookSet, pouch: String?) -> String {
+    static func words(_ s: NotebookSet, pouch: String?, name of: (NotebookTemplate) -> String = \.title) -> String {
         var names: [(String, Int)] = []
         for n in 1...8 {
-            let name = s.parts[n]?.title ?? (n == 1 && s.week ? "Week" : n == 8 ? pouch.map { "List of \($0)" } ?? "" : "")
+            let name = s.parts[n].map(of) ?? (n == 1 && s.week ? "Week" : n == 8 ? pouch.map { "List of \($0)" } ?? "" : "")
             if name.isEmpty { continue }
             if let k = names.firstIndex(where: { $0.0 == name }) { names[k].1 += 1 } else { names.append((name, 1)) }
         }

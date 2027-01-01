@@ -81,6 +81,7 @@ extension Library {
     /// bag's photos are stored), or as a trip's photo of all its bags (the Packing day, 0.79)?
     func photoInUse(_ id: String) -> Bool {
         if items.contains(where: { photoRefs($0).contains(id) || Library.paperIds($0).contains(id) || Library.wishPhotoIds($0).contains(id) }) { return true }
+        if ownTemplatePhotoIds().contains(id) { return true }          // a notebook template from a photo (0.148)
         return trips.contains { t in
             t.entries.contains { photoRefs($0).contains(id) }
                 || (t.extra[BAG_PHOTOS_KEY]?.objectValue ?? [:]).values.contains { Library.bagPhotoIds($0).contains(id) }
@@ -96,6 +97,7 @@ extension Library {
     /// times things).
     func photoIdsInUse() -> Set<String> {
         var used = Set(items.flatMap { photoRefs($0) + Library.paperIds($0) + Library.wishPhotoIds($0) })   // + its papers (0.119), a pouch's wishes (0.140)
+        used.formUnion(ownTemplatePhotoIds())
         for t in trips {
             for line in t.entries { used.formUnion(photoRefs(line)) }
             for bag in (t.extra[BAG_PHOTOS_KEY]?.objectValue ?? [:]).values { used.formUnion(Library.bagPhotoIds(bag)) }

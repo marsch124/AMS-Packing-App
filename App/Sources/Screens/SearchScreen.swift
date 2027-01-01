@@ -25,12 +25,13 @@ struct SearchScreen: View {
     @State private var opened: Opened?
 
     enum Opened: Identifiable {
-        case thing(String), list(String), trip(String)
+        case thing(String), list(String), trip(String), notebook(String)
         var id: String {
             switch self {
             case .thing(let x): return "thing:\(x)"
             case .list(let x): return "list:\(x)"
             case .trip(let x): return "trip:\(x)"
+            case .notebook(let x): return "notebook:\(x)"
             }
         }
     }
@@ -66,7 +67,7 @@ struct SearchScreen: View {
             KeyboardAwayScroll {
                 VStack(alignment: .leading, spacing: 0) {
                     if jsTrim(query).isEmpty {
-                        note("Type to search across everything — your things, your templates, your trips and your to-dos.")
+                        note("Type to search across everything — your things, your templates, the notebook\u{2019}s templates, your trips and your to-dos.")
                     } else if found.isEmpty {
                         note("Nothing matches “\(jsTrim(query))”.")
                             .accessibilityIdentifier("search-none")
@@ -118,6 +119,7 @@ struct SearchScreen: View {
             case .thing(let id): ThingEditor(itemId: id).environmentObject(model)
             case .list(let id): TemplateDetail(listId: id).environmentObject(model)
             case .trip(let id): TripScreen(tripId: id).environmentObject(model)
+            case .notebook(let name): NotebookScreen(templates: true, query: name).environmentObject(model)
             }
         }
         .accessibilityElement(children: .contain)
@@ -134,7 +136,7 @@ struct SearchScreen: View {
         let name: String
         let under: String
         let kind: Kind
-        enum Kind { case thing, list, trip, todo }
+        enum Kind { case thing, list, trip, todo, notebook }
         /// The line of a thing's notes the search found it by (0.69).
         var note: NoteHit? = nil
         /// The thing itself, for its photo (0.90). nil for everything else.
@@ -191,6 +193,13 @@ struct SearchScreen: View {
                             total: lists.count))
         }
 
+        // The pages of the paper notebook (0.148, his pick 5). His packing templates stand above already.
+        let hidden = library.hiddenTemplates()
+        let pages = (library.ownTemplates().map { NotebookTemplate.own($0.id) } + NotebookTemplate.Group.allCases.flatMap(\.templates)).filter { !hidden.contains($0) && $0.fits(needle, named: library.templateChoiceName($0)) }
+        if !pages.isEmpty {
+            out.append(Part(id: "notebook", title: "Notebook templates", rows: pages.map { Row(id: $0.rawValue, name: library.templateChoiceName($0), under: $0.group.rawValue, kind: .notebook) }, total: pages.count))
+        }
+
         let trips = library.trips.filter {
             normName($0.name).contains(needle) || normName($0.destination).contains(needle)
         }
@@ -223,6 +232,7 @@ struct SearchScreen: View {
         case .thing: opened = .thing(row.id)
         case .list: opened = .list(row.id)
         case .trip: opened = .trip(row.id)
+        case .notebook: opened = .notebook(row.name)          // the templates open with it found; a tap puts it on a part
         case .todo:
             // A to-do is not a thing to open; it lives on the To do tab, which the
             // frame opens. (Until 5 Oct 2026 it asked a screen that was never told

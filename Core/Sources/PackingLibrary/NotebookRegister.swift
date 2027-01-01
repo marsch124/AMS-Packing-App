@@ -97,6 +97,10 @@ public struct PrintedNotebook: Equatable, Sendable, Identifiable {
     public var tasks: [Int: [PrintedTask]] = [:]
     public var habits: [String] = []
     public var month: String?
+    /// What else the app filled in, as it was printed (0.148).
+    public var extras = NotebookExtras()
+    /// Printed before 0.148: its week and its list were not kept.
+    public var old = false
     public var id: String { ref.id }
 }
 
@@ -104,7 +108,7 @@ extension Library {
     static let notebookIconsKey = "notebookIcons"
     static let notebookPrefix = "notebook:"
     static let backupNotebooksKey = "notebooks"
-    static func isNotebookNote(_ key: String) -> Bool { key == notebookIconsKey || key.hasPrefix(notebookPrefix) || key.hasPrefix(notebookSetPrefix) || key.hasPrefix(notebookTasksPrefix) || key.hasPrefix(notebookHabitsPrefix) || key.hasPrefix(whatIfPrefix) || key == surpriseKey }
+    static func isNotebookNote(_ key: String) -> Bool { key == notebookIconsKey || key.hasPrefix(notebookPrefix) || key.hasPrefix(notebookSetPrefix) || key.hasPrefix(notebookTasksPrefix) || key.hasPrefix(notebookHabitsPrefix) || key.hasPrefix(whatIfPrefix) || key == surpriseKey || isTemplateNote(key) }
 
     private static func icon(_ v: JSONValue) -> NotebookIcon? {
         guard let id = v["id"]?.stringValue, id.count == 2, let name = v["name"]?.stringValue, !name.isEmpty else { return nil }
@@ -148,7 +152,8 @@ extension Library {
             return PrintedNotebook(ref: ref, icons: icons, device: v["device"]?.stringValue ?? "",
                                    parts: NotebookTemplate.parts(v["parts"]?.stringValue ?? ""), language: v["language"]?.stringValue ?? "es",
                                    events: (v["events"]?.arrayValue ?? []).map { ($0.arrayValue ?? []).compactMap(\.stringValue) },
-                                   tasks: tasks, habits: (v["habits"]?.arrayValue ?? []).compactMap(\.stringValue), month: v["month"]?.stringValue)
+                                   tasks: tasks, habits: (v["habits"]?.arrayValue ?? []).compactMap(\.stringValue), month: v["month"]?.stringValue,
+                                   extras: NotebookExtras.read(v["extras"]?.stringValue), old: v["extras"] == nil)
         }.sorted { ($0.ref.number, $0.ref.start, $0.id) < ($1.ref.number, $1.ref.start, $1.id) }
     }
 
@@ -166,7 +171,7 @@ extension Library {
 
     /// Printed: now the number is taken.
     public mutating func keepPrinted(_ refs: [NotebookRef], device: String, parts: [Int: NotebookTemplate] = [:], language: String = "es", events: [[String]] = [],
-                                     tasks: [Int: [PrintedTask]] = [:], habits: [String] = [], month: String? = nil) {
+                                     tasks: [Int: [PrintedTask]] = [:], habits: [String] = [], month: String? = nil, extras: NotebookExtras = NotebookExtras()) {
         let icons = notebookIcons()
         for (n, r) in refs.enumerated() {
             var note: [String: JSONValue] = [
@@ -176,7 +181,7 @@ extension Library {
                     .map { .object(["id": .string($0.id), "name": .string($0.name), "icon": .string($0.icon)]) }),
             ]
             // The printed code has no room for it, and older versions pass over a key they do not know.
-            if !parts.isEmpty { note["parts"] = .string(NotebookTemplate.kept(parts)) }
+            if !parts.isEmpty { note["parts"] = .string(NotebookTemplate.keptPrinted(parts, big: extras.big)) }
             if parts.values.contains(.words) { note["language"] = .string(language) }
             if events.contains(where: { !$0.isEmpty }) { note["events"] = .array(events.map { .array($0.map { .string($0) }) }) }
             // What is open goes on the first of several notebooks on one A4 only.
@@ -185,6 +190,7 @@ extension Library {
                 if habits.contains(where: { !$0.isEmpty }) { note["habits"] = .array(habits.map { .string($0) }) }
                 if let month { note["month"] = .string(month) }
             }
+            if let s = extras.kept { note["extras"] = .string(s) }
             meta[Library.notebookPrefix + r.id] = .object(note)
         }
     }

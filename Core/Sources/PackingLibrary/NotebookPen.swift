@@ -155,11 +155,11 @@ extension Library {
 
     /// What is open, on the To do pages of the next notebook: as many as leave three lines free on each. Lines that
     /// could not be read are left out.
-    public func tasksToPrint(parts: [Int: NotebookTemplate], size: NotebookSize, icons: Int) -> (on: [Int: [PrintedTask]], left: Int) {
+    public func tasksToPrint(parts: [Int: NotebookTemplate], size: NotebookSize, icons: Int, big: Bool = false) -> (on: [Int: [PrintedTask]], left: Int) {
         var open = openTasks().filter { !$0.text.isEmpty }.map { PrintedTask(id: $0.id, text: $0.text) }, on: [Int: [PrintedTask]] = [:]
         for n in parts.keys.sorted() {
             guard let t = parts[n], t.isToDo, !open.isEmpty else { continue }
-            let take = open.prefix(max(0, Notebook.toDoHolds(t, size, icons: icons) - 3))
+            let take = open.prefix(max(0, Notebook.toDoHolds(t, size, icons: icons, big: big) - 3))
             if !take.isEmpty { on[n] = Array(take); open.removeFirst(take.count) }
         }
         return (on, open.count)
