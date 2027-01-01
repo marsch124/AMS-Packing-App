@@ -67,6 +67,13 @@ struct NotebookPlanRows: View {
     @AppStorage(NotebookPlan.courseKey) private var course = ""
     @State private var choosing = false
     @State private var brought = ""
+    /// Why new courses did not come in by themselves; "" = they did.
+    @State private var missed = ""
+    @State private var known = GolfFile.known
+    @State private var looking = false
+    /// A file he chose is being read; `chosen` counts them.
+    @State private var reading = false
+    @State private var chosen = 0
 
     var body: some View {
         if NotebookPlan.hasMonth(parts) { monthRows }
@@ -109,32 +116,73 @@ struct NotebookPlanRows: View {
             if let c = all.first(where: { $0.id == course }), !c.pars.contains(where: { $0 > 0 }) { note("No par is typed for \(c.name) in AMS Golf Companion.") }
         }
         HStack(spacing: 8) {
-            Button(all.isEmpty ? "Bring in my courses" : "Bring them in again") { if AMSPackingApp.testing { took(Data(Self.test.utf8)) } else { choosing = true } }
-                .buttonStyle(SmallOutlineButtonStyle(tint: tint)).focusEffectDisabled().accessibilityIdentifier("notebook-courses")
+            Button(reading ? "Reading the file\u{2026}" : known ? "Choose the file again" : all.isEmpty ? "Bring in my courses" : "Bring them in again") { if AMSPackingApp.testing { testFile() } else { choosing = true } }
+                .buttonStyle(SmallOutlineButtonStyle(tint: tint)).focusEffectDisabled().disabled(reading).accessibilityIdentifier("notebook-courses")
                 .fileImporter(isPresented: $choosing, allowedContentTypes: [.json]) { r in
                     switch r {
                     case .failure(let e): say("The file could not be opened: \(e.localizedDescription)")
-                    case .success(let url):
-                        let granted = url.startAccessingSecurityScopedResource()
-                        defer { if granted { url.stopAccessingSecurityScopedResource() } }
-                        if let data = try? Data(contentsOf: url) { took(data) } else { say("The file could not be read. It may still be in iCloud; try again in a moment.") }
+                    case .success(let url): Task { await chose(url) }
                     }
                 }
             if !brought.isEmpty { Text(brought).font(.system(.footnote, weight: .semibold)).foregroundStyle(EDCLook.go).accessibilityIdentifier("notebook-courses-said") }
         }
-        if all.isEmpty { note("Choose \u{201C}golf\u{201D} in the folder AMS Golf Companion in iCloud Drive. Only the names of the courses and their pars are taken.") }
+        .task { await look() }
+        .onReceive(NotificationCenter.default.publisher(for: Self.front)) { _ in Task { await look() } }
+        if !missed.isEmpty { note(missed) }
+        else if known, all.isEmpty { note("No course is here yet. Those in AMS Golf Companion come in by themselves.") }
+        else if all.isEmpty { note("Choose \u{201C}golf\u{201D} in the folder AMS Golf Companion in iCloud Drive, once on this \(SyncCard.device). Only the names of the courses and their pars are taken.") }
+        else { note(known ? "New courses in AMS Golf Companion come in by themselves." : "Choose the file \u{201C}golf\u{201D} once on this \(SyncCard.device), and new courses come in by themselves.") }
     }
 
-    private static let test = #"{"courses":[{"id":"c1","name":"Links by the sea","holes":[{"number":1,"par":4},{"number":2,"par":3},{"number":3,"par":5},{"number":4,"par":4},{"number":5,"par":4},{"number":6,"par":3},{"number":7,"par":5},{"number":8,"par":4},{"number":9,"par":4}]}]}"#
+    #if os(macOS)
+    private static let front = NSApplication.didBecomeActiveNotification
+    #else
+    private static let front = UIApplication.didBecomeActiveNotification
+    #endif
 
-    private func took(_ data: Data) {
-        brought = ""
+    /// Looks into the remembered file: when the Golf card is on the page, and when the app comes back to the front.
+    private func look() async {
+        guard known, !looking, !reading else { return }
+        looking = true; defer { looking = false }
+        let round = chosen, data = await GolfFile.again()
+        // He chose a file while this one was read: that one counts.
+        guard round == chosen else { return }
+        guard let data else { brought = ""; missed = "The file of AMS Golf Companion could not be read just now, so new courses did not come in. If this stays, choose it again."; return }
+        guard let got = Library.golfCourses(in: data) else { brought = ""; missed = "The file you chose is no longer the one of AMS Golf Companion. Choose it again: its name is \u{201C}golf\u{201D}."; return }
+        missed = ""
+        let news = model.library.golfNews(got, seen: GolfFile.seen)
+        guard !(news.new + news.changed).isEmpty else { GolfFile.seen = got.map(\.mark); return }
+        guard model.change(undoable: false, { $0.keepGolfCourses(news.new + news.changed) }) else { missed = "New courses could not be kept. They are looked for again the next time."; return }
+        GolfFile.seen = got.map(\.mark)
+        let names = news.new.map(\.name).joined(separator: ", ")
+        brought = names.isEmpty ? "Brought up to date." : "New: \(names)"
+    }
+
+    private func chose(_ url: URL) async {
+        brought = ""; missed = ""; chosen += 1; reading = true
+        let data = await GolfFile.read(url)
+        reading = false
+        guard let data else { say("The file could not be read. It may still be in iCloud; try again in a moment."); return }
         guard let got = Library.golfCourses(in: data) else { say("That is not the file of AMS Golf Companion. Its name is \u{201C}golf\u{201D}."); return }
-        guard !got.isEmpty else { say("There is no course in AMS Golf Companion yet."); return }
-        guard model.change(named: "Bring in courses", { $0.keepGolfCourses(got) }) else { say("The courses could not be kept. Try again."); return }
-        say("")
+        let kept = GolfFile.remember(url); known = GolfFile.known
+        if !kept { missed = "This \(SyncCard.device) does not let the app remember the file. Choose it again when there is a new course." }
+        guard !got.isEmpty else { say(kept ? "" : "There is no course in AMS Golf Companion yet."); return }
+        let news = model.library.golfNews(got)
+        if !(news.new + news.changed).isEmpty {
+            guard model.change(named: "Bring in courses", { $0.keepGolfCourses(news.new + news.changed) }) else { say("The courses could not be kept. Try again."); return }
+        }
+        say(""); GolfFile.seen = got.map(\.mark)
         if !model.library.golfCourses().contains(where: { $0.id == course }) { course = got[0].id }
         brought = got.count == 1 ? "1 course is here." : "\(got.count) courses are here."
+    }
+
+    /// The screen tests have no file window: a file of their own goes the same way, and gets a second course once it is remembered.
+    private func testFile() {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("golf.json")
+        func course(_ id: String, _ name: String) -> String { "{\"id\":\"\(id)\",\"name\":\"\(name)\",\"holes\":[" + [4, 3, 5, 4, 4, 3, 5, 4, 4].enumerated().map { "{\"number\":\($0 + 1),\"par\":\($1)}" }.joined(separator: ",") + "]}" }
+        func write(_ all: [String]) { try? Data("{\"courses\":[\(all.joined(separator: ","))]}".utf8).write(to: url, options: .atomic) }
+        write([course("c1", "Links by the sea")])
+        Task { await chose(url); write([course("c1", "Links by the sea"), course("c2", "Dunes")]) }
     }
 
     /// On only once the calendar may be read.

@@ -104,6 +104,13 @@ final class NotebookOwnTests: XCTestCase {
         let courses = try XCTUnwrap(Library.golfCourses(in: Data(file.utf8)))
         XCTAssertEqual(courses, [.init(id: "c1", name: "Links", pars: [4, 5, 0, 0, 0, 0, 0, 0, 3])]); XCTAssertNil(Library.golfCourses(in: Data("[]".utf8)))
         var lib = Library(); lib.keepGolfCourses(courses); XCTAssertEqual(lib.golfCourses(), courses); XCTAssertTrue(lib.isEmpty)
+        // A par no hole has is none, so the same file is never "changed" each time.
+        let odd = try XCTUnwrap(Library.golfCourses(in: Data(#"{"courses":[{"id":"x","name":"Odd","holes":[{"number":1,"par":12},{"number":2,"par":-1}]}]}"#.utf8)))
+        var l2 = Library(); l2.keepGolfCourses(odd); XCTAssertEqual(odd[0].pars, [0, 0]); XCTAssertTrue(l2.golfNews(odd).changed.isEmpty)
+        // Looked at again by itself: only what is new or other.
+        let more = Library.GolfCourse(id: "c9", name: "Dunes", pars: [3]), other = Library.GolfCourse(id: "c1", name: "Links", pars: [4])
+        XCTAssertTrue(lib.golfNews(courses).new.isEmpty && lib.golfNews(courses).changed.isEmpty)
+        XCTAssertEqual(lib.golfNews(courses + [more]).new, [more]); XCTAssertEqual(lib.golfNews([other]).changed, [other]); XCTAssertEqual(lib.golfNews([other], seen: [other.mark]).changed, []); XCTAssertEqual(lib.golfNews([more], seen: [more.mark]).new, [more]); XCTAssertEqual(lib.golfNews([]).new, [])
         let golf = NotebookExtras.Golf(name: "Links", pars: courses[0].pars); XCTAssertEqual(golf.par(10), 5); XCTAssertNil(golf.par(2))
         fill.extras.golf = NotebookExtras.Golf(name: "The Old Course by the sea", pars: [4, 3, 5, 4, 4, 3, 5, 4, 4, 4, 3, 5, 4, 4, 3, 5, 4, 4]); fits(.golf, fill, "golf")
     }

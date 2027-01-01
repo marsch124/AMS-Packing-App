@@ -630,7 +630,10 @@ extension Library {
 
     // MARK: Courses (20)
 
-    public struct GolfCourse: Equatable, Sendable, Identifiable { public var id: String, name: String, pars: [Int] }
+    public struct GolfCourse: Equatable, Sendable, Identifiable {
+        public var id: String, name: String, pars: [Int]
+        public var mark: String { "\(id)|\(name)|\(pars.map(String.init).joined(separator: ","))" }
+    }
     public func golfCourses() -> [GolfCourse] {
         meta.compactMap { k, v in
             guard k.hasPrefix(Library.golfCoursePrefix), let name = v["name"]?.stringValue, !name.isEmpty else { return nil }
@@ -653,8 +656,15 @@ extension Library {
         guard let f = try? JSONDecoder().decode(File.self, from: file) else { return nil }
         return f.courses.compactMap(\.course).filter { $0.meta?.deletedAt == nil && !jsTrim($0.name).isEmpty }.map { c in
             let by = Dictionary((c.holes ?? []).map { ($0.number, $0.par ?? 0) }, uniquingKeysWith: { a, _ in a }), last = min(18, by.keys.max() ?? 0)
-            return GolfCourse(id: c.id, name: jsTrim(c.name), pars: last < 1 ? [] : (1...last).map { by[$0] ?? 0 })
+            return GolfCourse(id: c.id, name: jsTrim(c.name), pars: last < 1 ? [] : (1...last).map { n in by[n].flatMap { (0...9).contains($0) ? $0 : nil } ?? 0 })
         }
+    }
+    /// Those of `all` that are not here yet, and those that are here with another name or other pars. `seen`: what this device
+    /// found in the file the last time; one that is still the same there is no news, so a device whose file is behind never
+    /// puts an old par back over the newer one of another device.
+    public func golfNews(_ all: [GolfCourse], seen: [String] = []) -> (new: [GolfCourse], changed: [GolfCourse]) {
+        let here = Dictionary(golfCourses().map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        return (all.filter { here[$0.id] == nil }, all.filter { here[$0.id] != nil && here[$0.id] != $0 && !seen.contains($0.mark) })
     }
     /// Brought in, new or as they are now; one that is no longer in the file stays.
     public mutating func keepGolfCourses(_ all: [GolfCourse]) { for c in all { meta[Library.golfCoursePrefix + c.id] = .object(["name": .string(c.name), "pars": .array(c.pars.map { .number(Double($0)) })]) } }

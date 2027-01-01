@@ -78,6 +78,7 @@
 		4D8BC6C9156CCE2B2D8024DA /* FirstRunView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D92F0E3A8310A4DC718C68EB /* FirstRunView.swift */; };
 		4F3FD7E1E457A44E56AB6E19 /* Headings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8DCA03D292255B391659C37C /* Headings.swift */; };
 		4FB386F844C21D11A57C1624 /* SpotlightCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6EDF0001E815ADB2E4A5B008 /* SpotlightCard.swift */; };
+		5078679155C85217ED2C3EBA /* GolfFile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52DF1ACEA432957EDA7ADB35 /* GolfFile.swift */; };
 		53420525B59119AC567626BD /* NotebookIconsScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B03C5C037D6D777B7D3BFFC /* NotebookIconsScreen.swift */; };
 		537301A95A548908C201670F /* NotebookSetsScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5853E491DB643840DC34366 /* NotebookSetsScreen.swift */; };
 		5547A0181FA977E7AFEB037F /* SVGPath.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF39781FD9E90DDA3B6B2E30 /* SVGPath.swift */; };
@@ -308,6 +309,7 @@
 		50CC55A1ED7361E6D2747FF6 /* SundayNotebook.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SundayNotebook.swift; sourceTree = "<group>"; };
 		50CD73DFBC2243DAE7B30588 /* VoicePanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoicePanel.swift; sourceTree = "<group>"; };
 		50ECBD63D40D3724EE139868 /* thing-comb.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = "thing-comb.jpg"; sourceTree = "<group>"; };
+		52DF1ACEA432957EDA7ADB35 /* GolfFile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GolfFile.swift; sourceTree = "<group>"; };
 		534AF493408BF588BA9222FF /* AMSPackingApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AMSPackingApp.swift; sourceTree = "<group>"; };
 		55FAAC5753777A7E40ED20AA /* ScreenHeader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenHeader.swift; sourceTree = "<group>"; };
 		561D366F952FDB76D3DE181F /* thing-passport.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = "thing-passport.jpg"; sourceTree = "<group>"; };
@@ -564,6 +566,7 @@
 				6250D8D69B24236FE30918C3 /* EDCReminder.swift */,
 				5799D84209CA656EEE129EFC /* EditTiming.swift */,
 				09CEA44FC29BD0EB0658E8C9 /* Forecast.swift */,
+				52DF1ACEA432957EDA7ADB35 /* GolfFile.swift */,
 				DA931354D6C271CA13ADF2E1 /* GoSound.swift */,
 				B06DDE5C80364D52BA79C9D6 /* InventoryReminders.swift */,
 				E85262A8D75E3FFA9A6E252A /* LibraryModel.swift */,
@@ -977,6 +980,7 @@
 				2F08456F712C8BEB09FE08B2 /* FlightsAndStay.swift in Sources */,
 				622AD0B67DC095DE2E934855 /* Forecast.swift in Sources */,
 				D39690A9865468D28B008797 /* GoSound.swift in Sources */,
+				5078679155C85217ED2C3EBA /* GolfFile.swift in Sources */,
 				06CC2A1B9CF836CDC54430F1 /* GrabCollectionScreen.swift in Sources */,
 				A89146F8E0653B517FB816BD /* GrabIconPicker.swift in Sources */,
 				5BB780225F4AD5294A389DF4 /* GrabMenu.swift in Sources */,

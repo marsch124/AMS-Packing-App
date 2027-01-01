@@ -36,7 +36,7 @@ enum Releases {
                       "Your packing templates as a page with boxes to tick. A long one goes on over the next free parts; if something does not fit, the page says how many.",
                       "Month with its dates: choose the month. \u{201C}With birthdays and holidays\u{201D} prints those of your calendar.",
                       "Training week with your plan: \u{201C}With my training plan\u{201D} prints the sessions AMS Triathlon Training has put into your calendar.",
-                      "Golf card with your course: press \u{201C}Bring in my courses\u{201D} once and choose the file of AMS Golf Companion; then the card has the course\u{2019}s name and the par of each hole.",
+                      "Golf card with your course: press \u{201C}Bring in my courses\u{201D} once and choose the file of AMS Golf Companion; then the card has the course\u{2019}s name and the par of each hole. The app remembers the file: a new course comes in by itself when you open the Notebook page with a Golf card on it.",
                       "Bigger writing: one switch for larger words and wider rows on every template."],
                 changed: ["The templates have three more buttons: \u{201C}Several\u{201D}, \u{201C}Make your own\u{201D} and \u{201C}Arrange\u{201D}.",
                           "One template over two parts needs two parts side by side. If you change the fold afterwards, the page says so when they no longer lie together."],

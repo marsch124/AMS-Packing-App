@@ -453,6 +453,9 @@ final class AMSPackingUITests: XCTestCase {
         XCTAssertTrue(app.buttons["template-cancel"].waitForExistence(timeout: 8)); t.tap("template-trainingWeek"); t.flip("notebook-training"); XCTAssertTrue(t.any("notebook-training-week").waitForExistence(timeout: 6))
         t.tap("notebook-part-2"); t.tap("template-monthLeft"); t.tap("notebook-month-for"); t.tap("notebook-month-for-1"); t.flip("notebook-festive")
         t.tap("notebook-part-5"); t.tap("template-golf"); t.tap("notebook-courses"); XCTAssertTrue(t.any("notebook-course").waitForExistence(timeout: 6))
+        // The file is remembered: a course added to it comes in when the page is opened again (his ask of 1 Jan 2027).
+        t.tap("notebook-done"); t.tap("search-done"); t.tap("edc-notebook"); let new = app.staticTexts["notebook-courses-said"]; t.see(new); XCTAssertTrue(new.waitForExistence(timeout: 8), "the new course did not come in")
+        XCTAssertTrue("\(new.label) \(new.value as? String ?? "")".contains("New: Dunes")); t.shot("fe-golf")
         t.tap("notebook-part-6"); let pack = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'template-pack:'")).firstMatch; for _ in 0..<14 where !pack.exists { roll(app, down: true) }; t.see(pack); t.shot("fe-packs"); pack.tap()
         t.see(app.buttons["notebook-part-1"]); t.shot("fe-parts"); t.flip("notebook-big"); t.see(app.buttons["notebook-part-1"]); t.shot("fe-big")
         XCUIDevice.shared.appearance = .dark; sleep(1); t.shot("fe-night"); roll(app, down: true); t.shot("fe-rows-night"); XCUIDevice.shared.appearance = .light; t.shot("fe-rows")
