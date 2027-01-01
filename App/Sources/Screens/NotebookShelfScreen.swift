@@ -116,7 +116,7 @@ struct ShelfScreen: View {
                 Spacer()
                 Button("Done") { dismiss() }
                     .buttonStyle(HeaderButtonStyle(tint: ShelfLook.fill)).focusEffectDisabled()
-                    .keyboardShortcut(.cancelAction).commandS { dismiss() }
+                    .pageKey(.cancelAction).commandS { dismiss() }
                     .accessibilityIdentifier("shelf-done")
             }
             .padding(16)
@@ -181,7 +181,7 @@ struct ShelfScreen: View {
         .sheet(item: $open, onDismiss: load) { ShelfPageScreen(pages: $0.pages, at: $0.id).environmentObject(model) }
         .frame(minWidth: 560, minHeight: 640)
         #endif
-        .accessibilityElement(children: .contain)
+        .holdsPageKeys().accessibilityElement(children: .contain)
         .accessibilityIdentifier("shelf-screen")
     }
 

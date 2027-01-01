@@ -18,6 +18,21 @@ struct Release: Identifiable {
 
 enum Releases {
     static let all: [Release] = [
+        Release(version: "0.149", date: "2 Jan 2027", title: "A search in every long list",
+                new: ["Every list with more than ten choices has a search on top. Type a few letters of any word in the name, and only what fits is left.",
+                      "On a thing\u{2019}s page and a template\u{2019}s page: Kind of thing, Whose it is, Kept at home, Usually packed in, Pocket, When, Condition and Section. Renaming, removing and making a new entry work as before, also in what the search has found.",
+                      "Nothing found? The list offers to add the name you typed, where it takes new names.",
+                      "New trip and Trip settings: with more than ten templates, one button opens them all with a search. The ones you picked stay on the page as pills; tap a pill to take it off. Before, every template was a pill.",
+                      "On these templates, on a thing\u{2019}s page, works the same way. So does \u{201C}Put it on which template\u{201D} in a trip review.",
+                      "Countries on the emergency pages, and \u{201C}Made from\u{201D} when you make a notebook template.",
+                      "\u{201C}Give it a room\u{201D} after a trip, \u{201C}Where is it kept?\u{201D} on a trip, and the rooms of the room walk.",
+                      "The table of your things: the choices in a cell, \u{201C}Columns\u{201D}, \u{201C}Filter\u{201D}, \u{201C}Sort\u{201D} and changing many things at once.",
+                      "Bags, once you have more than ten: \u{201C}Move to bag\u{201D}, \u{201C}Add a bag\u{201D}, and where a deleted bag\u{2019}s things go.",
+                      "The things on a what-if card of your pouches."],
+                changed: ["On the iPhone a long list opens as a page from below, so there is room for the keyboard. Short lists look as before.",
+                          "On the Mac, letters typed in an open long list go into its search. Arrows and Return choose, Escape closes.",
+                          "Return in a list that takes new names, such as Kept at home, adds the name you typed. It takes one of yours only when the name is the same.",
+                          "You drag entries into another order while the search is empty."]),
         Release(version: "0.148", date: "1 Jan 2027", title: "Notebook templates: yours now",
                 new: ["Favourites: every notebook template has a star. Tap it, and the template stands first, under \u{201C}Favourites\u{201D}.",
                       "Used lately: the last six templates you printed stand at the top too.",

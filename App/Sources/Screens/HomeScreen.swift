@@ -572,7 +572,27 @@ struct Pills: View {
     /// (the seasons, 0.78 — `HomeScreen.seasonIcon`), drawn as Travelling by draws Plane and
     /// RV. Such a pill's accessibility value is that key, so a test can see the drawing is there.
     var icons: ((String) -> String?)? = nil
+    /// Options that may be many (his templates): with more than ten, only the picked ones stand here as pills and
+    /// one more opens them all with a search (0.149). nil = every option is a pill, however many.
+    var find: PillsFind? = nil
+    /// Only the picked ones, with no opener: the opener stands above (`TemplateFinder`).
+    var onlyPicked = false
     let choose: (String) -> Void
+
+    /// More options than a wall of pills should hold, and a list to find them in.
+    private var long: Bool { find != nil && PickRows.long(options.count) }
+
+    /// Is this option a pill now? The one the Mac's arrows are on always is.
+    private func stands(_ n: Int, _ id: String) -> Bool {
+        if onlyPicked || long { return (selected.contains(id) && find?.several != false) || cursor == n }
+        return true
+    }
+
+    private var opener: String {
+        guard let find else { return "" }
+        if find.several { return selected.isEmpty ? "Choose templates\u{2026}" : "Add or remove\u{2026}" }
+        return options.first { selected.contains($0.id) }?.label ?? "Choose\u{2026}"
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -587,7 +607,7 @@ struct Pills: View {
             // picked, a little less padding — smaller than any heading over them, and
             // still 36 tall to press.
             FlowRow(spacing: 6) {
-                ForEach(Array(options.enumerated()), id: \.element.id) { n, o in
+                ForEach(Array(options.enumerated()).filter { stands($0.offset, $0.element.id) }, id: \.element.id) { n, o in
                     let on = selected.contains(o.id)
                     let tone = tones?(o.id)
                     let lent = on && borrowed
@@ -621,9 +641,19 @@ struct Pills: View {
                     #endif
                     .accessibilityAddTraits(on ? .isSelected : [])
                 }
+                if let find, long {
+                    PickOpener(items: { PickRows.items(options.map { ($0.id, $0.label) }) }, chosen: selected, several: find.several,
+                               tint: tint, key: id, open: find.open, pick: choose) { PickPill(words: opener, tint: tint) }
+                }
             }
         }
     }
+}
+
+/// How a long row of pills is searched: several picked or one, and whether its list is open (the page's Escape waits).
+struct PillsFind {
+    var several = true
+    let open: Binding<Bool>
 }
 
 /// The heading over a row of pills: a band of its own (the editors), a title inside

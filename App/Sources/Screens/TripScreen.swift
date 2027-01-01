@@ -45,6 +45,9 @@ struct TripScreen: View {
     /// The line whose place is being chosen (his ask, 2026-09-26: set a place for
     /// "No place set" in one or two taps, without leaving the trip).
     @State private var placing: String?
+    /// Move to bag's list, and Where is … kept's, are open (0.149).
+    @State private var pickingBag = false
+    @State private var pickingPlace = false
     /// What the last Trip settings save did to the list, said under the loop.
     @State private var rebuiltNote = ""
     @State private var newPlace = ""
@@ -340,8 +343,9 @@ struct TripScreen: View {
                         // Escape closes it, as Done does (the spec pass, 5 Oct 2026 — on the Mac,
                         // and on an iPhone with a keyboard).
                         // …unless lines are selected (0.105): then Esc lets them go, as in the Finder (`SelectionKeys`).
-                        .keyboardShortcut(.cancelAction)
-                        .commandS { dismiss() }                         // ⌘S = Done (0.103)
+                        // …and not while one of its two searched lists is open: Escape is that list's.
+                        .pageKey(.cancelAction, when: !pickingBag && !pickingPlace)
+                        .commandS(when: !pickingBag && !pickingPlace) { dismiss() }                         // ⌘S = Done (0.103)
                         .accessibilityIdentifier("trip-done")
                 }
                 .frame(minHeight: Metrics.tap)
@@ -852,6 +856,7 @@ struct TripScreen: View {
                 withAnimation(.easeIn(duration: 0.55)) { sweeping = false }
             }
         }
+        .holdsPageKeys()
         .accessibilityIdentifier("trip-detail")
         #if os(macOS)
         .frame(minWidth: 520, minHeight: 640)
@@ -1229,13 +1234,7 @@ struct TripScreen: View {
                 .buttonStyle(.plain).focusEffectDisabled()
                 .accessibilityIdentifier("trip-select-aside")
             if !bags.isEmpty {
-                Menu {
-                    ForEach(Array(bags.enumerated()), id: \.offset) { k, bag in
-                        Button(bag) { moveSelection(bag, lines) }
-                            .accessibilityIdentifier("trip-select-bag-\(k)")
-                    }
-                } label: {
-                    HStack(spacing: 4) {
+                let face = HStack(spacing: 4) {
                         Text("Move to bag")
                         SVGPath.path("M7 10l5 5 5-5")
                             .stroke(style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round))
@@ -1246,11 +1245,23 @@ struct TripScreen: View {
                     .padding(.horizontal, 10).frame(minHeight: Metrics.chip)
                     .overlay(Capsule().stroke(tint, lineWidth: 1.4))
                     .contentShape(Capsule())
+                if PickRows.long(bags.count) {
+                    PickOpener(items: { PickRows.items(bags.map { ($0, $0) }) }, tint: tint, key: "trip-select-bag", open: $pickingBag,
+                               pick: { moveSelection($0, lines) }) { face }
+                        .fixedSize()
+                        .accessibilityLabel("Move to bag")
+                } else {
+                    Menu {
+                        ForEach(Array(bags.enumerated()), id: \.offset) { k, bag in
+                            Button(bag) { moveSelection(bag, lines) }
+                                .accessibilityIdentifier("trip-select-bag-\(k)")
+                        }
+                    } label: { face }
+                    .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+                    .focusEffectDisabled()
+                    .accessibilityIdentifier("trip-select-bag")
+                    .accessibilityLabel("Move to bag")
                 }
-                .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
-                .focusEffectDisabled()
-                .accessibilityIdentifier("trip-select-bag")
-                .accessibilityLabel("Move to bag")
             }
             Button { picked.clear() } label: { chip("Clear") }
                 .buttonStyle(.plain).focusEffectDisabled()
@@ -1456,17 +1467,25 @@ struct TripScreen: View {
                     .font(.system(.footnote, weight: .semibold))
                     .accessibilityIdentifier("trip-place-close")
             }
-            FlowRow(spacing: 6) {
-                ForEach(Array(model.library.storagePlaces().enumerated()), id: \.offset) { i, place in
-                    Button { putAway(line, place) } label: {
-                        Text(place).font(.system(.footnote, weight: .semibold)).foregroundStyle(Theme.ink)
-                            .padding(.horizontal, 10).frame(minHeight: 32)
-                            .background(Capsule().fill(Theme.bg))
-                            .overlay(Capsule().stroke(Theme.line, lineWidth: 1))
-                            .contentShape(Capsule())
+            let places = model.library.storagePlaces()
+            if PickRows.long(places.count) {
+                PickOpener(items: { PickRows.items(places.map { ($0, $0) }) }, tint: AppSection.events.color, key: "trip-place",
+                           open: $pickingPlace, pick: { putAway(line, $0) }) {
+                    PickPill(words: "Choose a place\u{2026}", tint: AppSection.events.color)
+                }
+            } else {
+                FlowRow(spacing: 6) {
+                    ForEach(Array(places.enumerated()), id: \.offset) { i, place in
+                        Button { putAway(line, place) } label: {
+                            Text(place).font(.system(.footnote, weight: .semibold)).foregroundStyle(Theme.ink)
+                                .padding(.horizontal, 10).frame(minHeight: 32)
+                                .background(Capsule().fill(Theme.bg))
+                                .overlay(Capsule().stroke(Theme.line, lineWidth: 1))
+                                .contentShape(Capsule())
+                        }
+                        .buttonStyle(.plain).focusEffectDisabled()
+                        .accessibilityIdentifier("trip-place-\(i)")
                     }
-                    .buttonStyle(.plain).focusEffectDisabled()
-                    .accessibilityIdentifier("trip-place-\(i)")
                 }
             }
             HStack(spacing: 8) {
@@ -1482,7 +1501,7 @@ struct TripScreen: View {
                 // switched off until the spec pass, 5 Oct 2026); pressed with nothing typed
                 // it says so under the field.
                 Button {
-                    if jsTrim(newPlace).isEmpty { placeNeeds = "Type a place first, or tap one above." } else { putAway(line, newPlace) }
+                    if jsTrim(newPlace).isEmpty { placeNeeds = "Type a place first, or choose one above." } else { putAway(line, newPlace) }
                 } label: {
                     Text("Save").font(.system(.subheadline, weight: .semibold))
                         .foregroundStyle(Color.white)

@@ -34,6 +34,8 @@ struct TripSettingsScreen: View {
     /// Flights and stay (0.80, spec 07 part 18 B): the trip's own, padded to Out and Home.
     @State private var travel = TripTravel()
     @State private var activities: Set<String> = []
+    /// The searchable list of templates is open: Escape and ⌘S are not the page's meanwhile.
+    @State private var finding = false
     /// Indoor / Outdoor / Race PER WORKOUT (0.67): template id → its contexts. A trip
     /// made before 0.67 opens with each workout showing the trip-wide ones — what its
     /// list was built with — so a Save without a change rebuilds the same list.
@@ -71,7 +73,7 @@ struct TripSettingsScreen: View {
                 Button("Cancel") { dismiss() }
                     .buttonStyle(BarCancelStyle(tint: AppSection.events.color)).focusEffectDisabled()
                     .font(.system(.body, weight: .semibold))
-                    .keyboardShortcut(.cancelAction)            // Escape = Cancel (the spec pass, 5 Oct 2026)
+                    .keyboardShortcut(finding ? nil : .cancelAction)            // Escape = Cancel (the spec pass, 5 Oct 2026)
                     .accessibilityIdentifier("tripset-cancel")
                 Spacer()
                 Text("Trip settings").font(.system(.title3, weight: .bold)).foregroundStyle(Theme.ink)
@@ -81,7 +83,7 @@ struct TripSettingsScreen: View {
                 // every page that changes something) — the same as Save changes at the foot.
                 Button("Save") { save(flat) }
                     .buttonStyle(HeaderButtonStyle(tint: AppSection.events.color, filled: true)).focusEffectDisabled()
-                    .keyboardShortcut("s", modifiers: .command)  // ⌘S = Save
+                    .keyboardShortcut(finding ? nil : KeyboardShortcut("s", modifiers: .command))  // ⌘S = Save
                     .accessibilityIdentifier("tripset-save-top")
             }
             .padding(16)
@@ -114,13 +116,22 @@ struct TripSettingsScreen: View {
                     if hasDates {
                         LeaveTimes(out: $leaveOut, home: $leaveHome, id: "tripset-leave", tint: AppSection.events.color)
                     }
-                    ForEach(choices, id: \.group.id) { choice in
+                    // More than ten templates (0.149): one button finds them all, and only the picked ones are pills.
+                    let many = TemplateFinder.long(choices)
+                    if many {
+                        TemplateFinder(choices: choices, chosen: activities, id: "tripset-activity", open: $finding) { id in
+                            if activities.contains(id) { activities.remove(id) } else { activities.insert(id) }
+                            if !stillNeeded.isEmpty { stillNeeded = needs(flat) }
+                        }
+                    }
+                    ForEach(choices.filter { c in !many || c.lists.contains { activities.contains($0.id) } }, id: \.group.id) { choice in
                         Pills(title: Library.areaWords(ActivityArea(id: choice.group.id, name: choice.group.label)),
                               options: choice.lists.map { ($0.id, $0.name) },
                               selected: activities, id: "tripset-activity", tint: AppSection.templates.color,
                               startIndex: flat.firstIndex { $0.id == choice.lists[0].id } ?? 0,
                               // His colour for a template (0.91), else a workout's own — as on Create new trip.
-                              tones: TemplateTone.byId(choice.lists, workouts: choice.group.id == "WET")) { id in
+                              tones: TemplateTone.byId(choice.lists, workouts: choice.group.id == "WET"),
+                              onlyPicked: many) { id in
                             if activities.contains(id) { activities.remove(id) } else { activities.insert(id) }
                             if !stillNeeded.isEmpty { stillNeeded = needs(flat) }
                         }

@@ -346,17 +346,10 @@ struct Cell: View {
 
     private func choice(_ path: WritableKeyPath<Item, String>, _ which: TableColumns.Answers) -> some View {
         let now = answers.shown(which, jsTrim(thing[keyPath: path]))
-        return Menu {
-            ForEach(answers.list(which), id: \.self) { answer in
-                Button(answer.label) {
-                    model.change { _ = $0.updateThing(id: thing.id) { it in it[keyPath: path] = answer.value } }
-                }
-            }
-            Divider()
-            Button("Leave blank") {
-                model.change { _ = $0.updateThing(id: thing.id) { it in it[keyPath: path] = "" } }
-            }
-        } label: {
+        let rows = answers.list(which).map { (id: $0.value, name: $0.label) }
+        return answer(rows, blank: "Leave blank", chosen: jsTrim(thing[keyPath: path])) { value in
+            model.change { _ = $0.updateThing(id: thing.id) { it in it[keyPath: path] = value } }
+        } face: {
             Text(now.isEmpty ? "—" : now)
                 .font(.system(.footnote, weight: now.isEmpty ? .semibold : .regular))
                 .foregroundStyle(now.isEmpty ? AppSection.care.color : Theme.ink)
@@ -366,9 +359,24 @@ struct Cell: View {
                 .background(now.isEmpty ? AppSection.care.color.opacity(0.10) : Color.clear)
                 .contentShape(Rectangle())
         }
-        .menuStyle(.borderlessButton)
-        .accessibilityIdentifier(id)
         .accessibilityValue(now)
+    }
+
+    /// A cell's answers: a menu, or the searchable list once there are more than ten (0.149) — his places always are.
+    @ViewBuilder
+    private func answer<Face: View>(_ rows: [(id: String, name: String)], blank: String, chosen: String,
+                                    _ set: @escaping (String) -> Void, @ViewBuilder face: @escaping () -> Face) -> some View {
+        if PickRows.long(rows.count) {
+            PickOpener(items: { PickRows.items(rows, none: blank) }, chosen: [chosen], tint: AppSection.care.color, key: id, pick: set, face: face)
+        } else {
+            Menu {
+                ForEach(rows, id: \.id) { row in Button(row.name) { set(row.id) } }
+                Divider()
+                Button(blank) { set("") }
+            } label: { face() }
+            .menuStyle(.borderlessButton)
+            .accessibilityIdentifier(id)
+        }
     }
 
     private func tick(_ on: Bool, _ set: @escaping (Bool) -> Void) -> some View {
@@ -426,17 +434,9 @@ struct Cell: View {
             case .section:
                 let sections = answers.sectionsOf[only.templateId] ?? []
                 let now = sections.first { $0.id == only.section }?.name ?? ""
-                Menu {
-                    ForEach(sections, id: \.id) { section in
-                        Button(section.name) {
-                            model.change { _ = $0.updateMembership(memId: only.id) { $0.section = section.id } }
-                        }
-                    }
-                    Divider()
-                    Button("No section") {
-                        model.change { _ = $0.updateMembership(memId: only.id) { $0.section = "" } }
-                    }
-                } label: {
+                answer(sections.map { (id: $0.id, name: $0.name) }, blank: "No section", chosen: only.section) { value in
+                    model.change { _ = $0.updateMembership(memId: only.id) { $0.section = value } }
+                } face: {
                     Text(now.isEmpty ? (sections.isEmpty ? "—" : "Where?") : now)
                         .font(.system(.footnote, weight: now.isEmpty ? .semibold : .regular))
                         .foregroundStyle(now.isEmpty ? (sections.isEmpty ? Theme.muted : AppSection.care.color) : Theme.ink)
@@ -445,8 +445,6 @@ struct Cell: View {
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                         .contentShape(Rectangle())
                 }
-                .menuStyle(.borderlessButton)
-                .accessibilityIdentifier(id)
                 .accessibilityValue(now)
             }
         } else {
@@ -487,6 +485,9 @@ struct ColumnPicker: View {
     /// The column carried by its grip, and each row's height — one place (0.72).
     @State private var carried: ReorderDrag?
     @State private var heights: [String: CGFloat] = [:]
+
+    /// What is typed to find a column that is not showing (0.149).
+    @State private var find = ""
 
     private var ids: [String] { TableColumns.ids(chosen, library: library) }
 
@@ -552,7 +553,11 @@ struct ColumnPicker: View {
                     Text("NOT SHOWING")
                         .font(.system(.caption, weight: .semibold)).foregroundStyle(Theme.muted).kerning(0.6)
                         .padding(.top, 18).padding(.bottom, 6)
-                    ForEach(all.filter { !shown.contains($0.id) }) { column in
+                    let hidden = all.filter { !shown.contains($0.id) }
+                    let found = PickRows.order(find, hidden.map(\.title))
+                    if PickRows.field(hidden.count, find) { PickSearchField(text: $find, id: "columns-search").padding(.bottom, 4) }
+                    if found.isEmpty, !hidden.isEmpty { PickNothing(typed: find, id: "columns-nothing") }
+                    ForEach(found.map { hidden[$0] }) { column in
                         Button { show(column.id) } label: {
                             HStack {
                                 Text(column.title)

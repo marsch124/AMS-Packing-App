@@ -499,6 +499,8 @@ struct ThingEditor: View {
     @FocusState private var typing: ThingField?
     /// The template pill the arrows are on in On these templates.
     @State private var pillAt: Int?
+    /// The searchable list of templates is open (more than ten, 0.149): the page's keys wait for it.
+    @State private var finding = false
     /// The pill the arrows are on in each row of Only on some trips (0.75), by kind.
     @State private var limitAt: [TripLimit: Int] = [:]
     /// The drop-down whose list is open (its field's id), for the line at the foot.
@@ -573,7 +575,7 @@ struct ThingEditor: View {
                     .buttonStyle(BarCancelStyle(tint: AppSection.care.color)).focusEffectDisabled()
                     .font(.system(.body, weight: .semibold))
                     // Escape = Cancel, never Save (Escape everywhere, 5 Oct 2026) — while the Remove card asks, the card's (0.107).
-                    .keyboardShortcut(kindAsk == nil ? .cancelAction : nil)
+                    .pageKey(.cancelAction, when: kindAsk == nil && !finding)
                     .accessibilityIdentifier("thing-cancel")
                 Spacer()
                 Button("Save") { save() }
@@ -581,7 +583,7 @@ struct ThingEditor: View {
                     .font(.system(.body, weight: .semibold)).foregroundStyle(AppSection.care.color)
                     #if os(iOS)
                     // ⌘S = Save (0.92); the Mac's is the Thing menu's. Not while the Remove card asks (0.107).
-                    .keyboardShortcut(kindAsk == nil ? KeyboardShortcut("s", modifiers: .command) : nil)
+                    .pageKey(KeyboardShortcut("s", modifiers: .command), when: kindAsk == nil && !finding)
                     #endif
                     .accessibilityIdentifier("thing-save")
             }
@@ -670,7 +672,7 @@ struct ThingEditor: View {
                         .keyed(.owner)
                     Pills(title: "On these templates", options: templates.map { ($0.id, $0.name) }, selected: onLists,
                           id: "thing-lists", tint: AppSection.templates.color, heading: .band,
-                          cursor: at == .templates ? pillAt : nil) { id in
+                          cursor: at == .templates ? pillAt : nil, find: PillsFind(open: $finding)) { id in
                         toggleTemplate(id)
                         #if os(macOS)
                         // A click puts the arrows on that pill.
@@ -834,7 +836,7 @@ struct ThingEditor: View {
         // A swipe down with something changed asks first (0.92, the app's rule; spec 06 §20a) — until
         // then a swipe was Cancel without a word.
         .asksBeforeDiscarding(thingChanged) { dismiss() }
-        .accessibilityElement(children: .contain)
+        .holdsPageKeys().accessibilityElement(children: .contain)
         .accessibilityIdentifier("thing-detail")
         #if os(macOS)
         .frame(minWidth: 520, minHeight: 600)
@@ -2141,6 +2143,7 @@ extension ThingEditor {
     /// (made here with ⌘N) takes the list as it is after the save.
     fileprivate func step(_ dir: Int) {
         guard let order else { return }
+        finding = false                                  // the list of templates is the page's that is left
         let before = walk ?? order()
         guard commit(), let id = shown else { return }
         var list = before
@@ -2222,16 +2225,25 @@ extension ThingEditor {
     fileprivate func key(_ e: NSEvent) -> NSEvent? {
         guard let mine = keyHome.window else { return e }
         let drop = keyHome.drop
-        // Keys for this page only: its window, or the list one of its drop-downs has open.
-        guard e.window === mine || drop.open != nil else { return e }
         let mods = e.keyModifiers
         let code = e.keyCode
+
+        // The searchable list of templates (0.149): every key is its own; the page's commands wait. Asked before the
+        // window is: the list has a window of its own, and the menu would still take the commands from there.
+        // The Remove card of a kind (and its own "Move them to" list) is held the same way: ⌘↓ put it over ANOTHER thing.
+        if finding || keyHome.asking {
+            let letter = e.charactersIgnoringModifiers?.lowercased() ?? ""
+            let pages = ["s", "n", "j"].contains(letter) || code == KeyCode.down || code == KeyCode.up
+            if mods == .command && pages { return nil }
+            if finding { return e }
+        }
+
+        // Keys for this page only: its window, or the list one of its drop-downs has open.
+        guard e.window === mine || drop.open != nil else { return e }
 
         // The Remove card of a kind of thing (0.107): Escape is its Cancel, Tab and Space its own; the page's
         // commands (⌘S, ⌘N, ⌘J, Return) wait until it has its answer.
         if keyHome.asking {
-            let letter = e.charactersIgnoringModifiers?.lowercased() ?? ""
-            if mods == .command && ["s", "n", "j"].contains(letter) { return nil }
             if mods.isEmpty && (code == KeyCode.returnKey || code == KeyCode.enter) { return nil }
             return e
         }
@@ -2423,6 +2435,7 @@ extension ThingEditor {
         case KeyCode.left: pillAt = max(n - 1, 0)
         case KeyCode.right: pillAt = min(n + 1, list.count - 1)
         case KeyCode.space: toggleTemplate(list[n].id)
+        case KeyCode.down where PickRows.long(list.count): finding = true       // ↓ opens the list, as on a drop-down
         case KeyCode.up, KeyCode.down, KeyCode.delete: break
         default:
             guard let words = e.typedWords else { return e }

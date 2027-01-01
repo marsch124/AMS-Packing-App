@@ -7,6 +7,10 @@ import PackingCore
 // kinds of drop-downs everywhere? I think it would lend itself perfectly for 'usually
 // packed in', 'Kind of thing' etc." So every PICK-ONE list on the thing's page and on
 // a template's row is one of these; lists where several may be picked stay pills.
+//
+// Long ones are searched (0.149, his ask of 1 Jan 2027): with more than ten rows the open list has a search field on
+// top, ready to type in, with SearchPick's look and matching (`PickSearch.hits`). Every row keeps its place's id, its
+// pen and its Remove while something is typed; only the order of his (grip, ↑ ↓) waits until the field is empty.
 
 /// The names a drop-down gives its parts, for the tests and VoiceOver. Made from one
 /// prefix they are the ids its pills had, so a test that named a pill still finds the
@@ -122,6 +126,10 @@ struct DropDown: View {
     let tools: DropDownRowTools?
     /// The 2-point ring of the field in focus on a thing's page (Mac, 0.68); nil = none.
     let ring: Color?
+    /// Whether a long list has a search: not for months and weeks, which are read in their order.
+    let search: Bool
+    /// What is shown as chosen is only the app's guess: picking that row stores it. Otherwise it changes nothing.
+    let guessed: Bool
     let choose: (String) -> Void
 
     @State private var open = false
@@ -137,12 +145,22 @@ struct DropDown: View {
     /// The row being carried by its grip (0.70), and each row's height — one place.
     @State private var carried: ReorderDrag?
     @State private var heights: [String: CGFloat] = [:]
+    /// The open list has a search (decided as it opens, so a row made or removed in it never changes its shape).
+    @State private var long = false
+    @State private var find = ""
+    /// The row (its value) to show once the search is emptied by a rename.
+    @State private var goTo: String?
+    /// The row Return takes: the one the arrows are on, an index into `keyRows`; one past the last = the offer of a
+    /// new entry (Mac keys). In a searched list also the first row found.
+    private var lit: Int? {
+        get { litAt?.place(in: keyed.map(\.id)) }
+        nonmutating set { litAt = newValue.flatMap { PickLit(place: $0, in: keyed.map(\.id)) } }
+    }
+    /// …kept by the row's own key, so it stays on ITS row when rows come, go or change places.
+    @State private var litAt: PickLit?
     #if os(macOS)
     /// The Mac's keys on a thing's page (0.68): given by the page; nil elsewhere.
     @Environment(\.dropDownKeys) private var keys
-    /// The row the arrows are on in the open list (an index into `keyRows`; one past the
-    /// last = the offer of a new entry).
-    @State private var lit: Int?
     /// The letters typed, and when the last came: a pause of a second starts afresh.
     @State private var ahead = ""
     @State private var aheadAt = Date.distantPast
@@ -165,11 +183,11 @@ struct DropDown: View {
          selected: String, id: DropDownIds,
          tint: Color = AppSection.care.color, blank: String? = nil, other: Bool = false, unknown: String? = nil,
          same: @escaping (String, String) -> Bool = { $0 == $1 }, newEntry: DropDownNew? = nil,
-         tools: DropDownRowTools? = nil, ring: Color? = nil, choose: @escaping (String) -> Void) {
+         tools: DropDownRowTools? = nil, ring: Color? = nil, search: Bool = true, guessed: Bool = false, choose: @escaping (String) -> Void) {
         self.title = title; self.heading = heading
         self.options = options; self.selected = selected; self.ids = id
         self.tint = tint; self.blank = blank; self.other = other; self.unknown = unknown; self.same = same
-        self.newEntry = newEntry; self.tools = tools; self.ring = ring; self.choose = choose
+        self.newEntry = newEntry; self.tools = tools; self.ring = ring; self.search = search; self.guessed = guessed; self.choose = choose
     }
 
     /// The words of the choice that stands — what the field shows and says.
@@ -226,6 +244,7 @@ struct DropDown: View {
             #if os(macOS)
             keys?.clicked?(ids.field)
             #endif
+            long = search && PickRows.long(keyRows.count)
             open = true
         } label: {
             if heading == .inline {
@@ -263,11 +282,15 @@ struct DropDown: View {
         // it fits — a field near the top opens downwards. (Kept at home's list was fixed ABOVE
         // its field, and on a row's Bag, near the top, it was squeezed to three rows.)
         .popover(isPresented: $open) {
-            list.presentationCompactAdaptation(.popover)
+            // A searched list is a sheet on the iPhone, as SearchPick is: beside its field the keyboard would leave it three rows.
+            list.presentationCompactAdaptation(long ? .sheet : .popover)
         }
+        .preference(key: ListOpenKey.self, value: open)      // the page's Escape waits (`holdsPageKeys`)
         .onChange(of: open) { _, now in
-            if !now { typed = ""; needs = ""; renaming = nil; asking = nil; nameNeeds = "" }
-            #if os(macOS)
+            if !now { typed = ""; needs = ""; renaming = nil; asking = nil; nameNeeds = ""; find = ""; goTo = nil }
+            #if os(iOS)
+            if !now { lit = nil }
+            #else
             if now {
                 if lit == nil { lit = chosenIndex }
             } else {
@@ -287,62 +310,207 @@ struct DropDown: View {
     }
 
     private var list: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    if let blank { row(blank, value: "", id: "\(ids.row)-none", n: 0) }
-                    // Each row followed by its VALUE (by its place until 0.70): a row carried by
-                    // its grip keeps its gesture while the rows around it change places.
-                    ForEach(keyed) { k in
-                        row(k.label, value: k.value, id: "\(ids.row)-\(k.n)", n: k.n + (blank == nil ? 0 : 1))
-                    }
-                    if otherRow { row(selected, value: selected, id: "\(ids.row)-other", n: (blank == nil ? 0 : 1) + options.count) }
-                    if let newEntry {
-                        #if os(macOS)
-                        if byKeys { offerRow(newEntry) } else { foot(newEntry) }
-                        #else
-                        foot(newEntry)
-                        #endif
-                    }
-                }
-                .padding(12)
-            }
-            // A long list opens at the choice that stands, so the tick is seen.
-            .onAppear { if let at = chosenRowId { proxy.scrollTo(at, anchor: .center) } }
-            #if os(macOS)
-            // …and the arrows' row stays in sight as they move. 🪤 Only a row the list HAS (24 Oct 2026,
-            // crash B — 0.87's two crash reports of 18 Oct, still in 0.99: ↑ on another row put the
-            // light at −1, and asking for row −1 shut the app with "Index out of range").
-            .onChange(of: lit) { _, n in
-                guard let n else { return }
-                let rows = keyRows
-                if rows.indices.contains(n) { proxy.scrollTo(rows[n].id) }
-                else if n == rows.count { proxy.scrollTo("\(ids.row)-offer") }
-            }
-            #endif
+        VStack(spacing: 0) {
+            if long { searchBar }
+            rows
         }
         // A list with row tools is wider (0.70): the grip joined the pen, ↑ ↓ and Remove, and
         // a name squeezed between them broke into a word a line ("Com / fort / & / misc").
+        #if os(iOS)
+        .frame(minWidth: 280, idealWidth: tools == nil ? 320 : 370, maxWidth: long ? .infinity : nil, maxHeight: long ? .infinity : 440)
+        #else
         .frame(minWidth: 280, idealWidth: tools == nil ? 320 : 370, maxHeight: 440)
-        .background(Theme.bg)
+        #endif
+        .background(Theme.bg.ignoresSafeArea(edges: long ? .all : []))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(ids.list)
     }
 
-    /// The options with a key each: the value, or — should two rows share one — the value
-    /// and its place.
-    private var keyed: [KeyedOption] {
-        var seen = Set<String>()
-        return options.enumerated().map { n, o in
-            KeyedOption(id: seen.insert(o.value).inserted ? o.value : "\(o.value)#\(n)", n: n, value: o.value, label: o.label)
+    private var rows: some View {
+        let all = keyed, order = shownRows, at = lit
+        let fresh = long && newEntry != nil ? PickRows.newName(find, keyRows.map(\.label)) : nil
+        return ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    // The new name on offer stands above what is found, where Return's mark is seen.
+                    if searching, let newEntry, let fresh { offerOf(newEntry, fresh) }
+                    if searching, order.isEmpty { PickNothing(typed: find, id: "\(ids.row)-nothing") }
+                    // Each row followed by its VALUE (by its place until 0.70): a row carried by
+                    // its grip keeps its gesture while the rows around it change places.
+                    ForEach(order.map { all[$0] }) { k in
+                        row(k.label, value: k.value, id: k.row, n: k.n, arrows: at == k.n)
+                    }
+                    if let newEntry {
+                        #if os(macOS)
+                        if byKeys { if !searching { offerRow(newEntry) } }
+                        else if !searching { foot(newEntry) }
+                        #else
+                        if !searching { foot(newEntry) }
+                        #endif
+                    }
+                }
+                .padding(.horizontal, 12).padding(.bottom, 12).padding(.top, long ? 4 : 12)
+            }
+            .scrollDismissesKeyboard(.immediately)
+            // A long list opens at the choice that stands, so the tick is seen — or, once a rename
+            // has emptied the search, at the row renamed.
+            .onAppear {
+                guard !searching else { return }
+                if let at = goTo.flatMap({ v in keyRows.first { $0.value == v }?.id }) ?? chosenRowId { proxy.scrollTo(at, anchor: .center) }
+                goTo = nil
+            }
+            // …and the arrows' row stays in sight as they move. 🪤 Only a row the list HAS (24 Oct 2026,
+            // crash B — 0.87's two crash reports of 18 Oct, still in 0.99: ↑ on another row put the
+            // light at −1, and asking for row −1 shut the app with "Index out of range").
+            .onChange(of: lit) { _, _ in          // the place: a row moved with its ↑ ↓ tools is followed too
+                guard let n = lit else { return }
+                let rows = keyRows
+                if rows.indices.contains(n) { proxy.scrollTo(rows[n].id) }
+                else if n == rows.count { proxy.scrollTo("\(ids.row)-offer") }
+            }
+            .id(find)                                     // every new search starts at the top
         }
     }
 
-    private struct KeyedOption: Identifiable {
+    // MARK: The search of a long list (0.149)
+
+    private var searching: Bool { long && PickRows.searching(find) }
+
+    /// The rows in sight, as places in `keyRows`: all of them in their order, or what the search finds.
+    private var shownRows: [Int] {
+        searching ? PickRows.order(find, keyRows.map(\.label)) : Array(keyRows.indices)
+    }
+
+    private var searchBar: some View {
+        HStack(spacing: 10) {
+            PickSearchField(text: $find, id: "\(ids.row)-search", starts: !openedByTheKeys, ring: searchRing,
+                            submit: submitSearch, move: step)
+            #if os(iOS)
+            Button("Cancel") { open = false }.tint(tint).keyboardShortcut(.cancelAction).accessibilityIdentifier("\(ids.row)-cancel")
+            #endif
+        }
+        .padding(10)
+        .overlay(alignment: .bottom) { Theme.line.frame(height: 1) }
+        #if os(macOS)
+        .onExitCommand { open = false }
+        #endif
+        .onChange(of: find) { _, now in
+            guard open else { return }
+            // A name half changed, or a question, belongs to a row that may be gone now.
+            if renaming != nil { leaveName() }
+            asking = nil
+            light(now)
+        }
+    }
+
+    /// The row Return takes after what is typed (`PickRows.marked`): the first found; on a list that takes new entries
+    /// the row of that very name, else the new entry offered. Nothing typed: on
+    /// the Mac the ticked row, as when the list opened.
+    private func light(_ typed: String) {
+        keyTool(nil)
+        if PickRows.searching(typed) {
+            lit = PickRows.marked(typed, keyRows.map(\.label), takesNew: newEntry != nil)
+        } else {
+            #if os(macOS)
+            lit = chosenIndex
+            #else
+            lit = nil
+            #endif
+        }
+    }
+
+    /// ↑ ↓ through the rows in sight, and onto the offer of a new entry above them where there is one.
+    private func step(_ by: Int) {
+        keyTool(nil)
+        asking = nil
+        var places = shownRows
+        if newEntry != nil, searching, PickRows.newName(find, keyRows.map(\.label)) != nil { places.insert(keyRows.count, at: 0) }
+        guard !places.isEmpty else { return }
+        if let n = lit, let at = places.firstIndex(of: n) { lit = places[min(max(at + by, 0), places.count - 1)] }
+        else { lit = by > 0 ? places.first : places.last }
+    }
+
+    /// Return in the search field: the lit row, or the new entry when that is what is lit.
+    private func submitSearch() {
+        guard open else { return }
+        let all = keyRows
+        if let n = lit, all.indices.contains(n), shownRows.contains(n) {
+            guard !struckOut(all[n].value) else { return }
+            take(all[n].value)
+            open = false
+        } else if lit == all.count, let newEntry, let name = PickRows.newName(find, all.map(\.label)) {
+            newEntry.add(name)
+            open = false
+        }
+    }
+
+    @ViewBuilder private func offerOf(_ new: DropDownNew, _ name: String) -> some View {
+        #if os(macOS)
+        if byKeys { offerRow(new) } else { addRow(new, name) }
+        #else
+        addRow(new, name)
+        #endif
+    }
+
+    /// "Add “Shed”": what is typed is none of the rows, and the list takes new ones.
+    private func addRow(_ new: DropDownNew, _ name: String) -> some View {
+        Button { new.add(name); open = false } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "plus.circle").accessibilityHidden(true)
+                Text(PickWords.english.add(name)).lineLimit(2).multilineTextAlignment(.leading)
+                Spacer(minLength: 8)
+            }
+            .font(.body).foregroundStyle(tint)
+            .padding(.vertical, 6).frame(minHeight: Metrics.tap)
+            .background(lit == keyRows.count ? AnyShapeStyle(tint.opacity(0.18)) : AnyShapeStyle(Color.clear))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).focusEffectDisabled()
+        .accessibilityIdentifier("\(ids.row)-offer")
+        .id("\(ids.row)-offer")
+    }
+
+    /// A row struck out (removed, its Put back beside it) is never chosen: not by a tap, Return or letters.
+    private func struckOut(_ value: String) -> Bool { tools?.applies(value) == true && tools?.isRemoved(value) == true }
+
+    /// A row picked. The one that stands already changes nothing, as in SearchPick.
+    private func take(_ value: String) { if guessed || !same(value, selected) { choose(value) } }
+
+    private var openedByTheKeys: Bool {
+        #if os(macOS)
+        return byKeys
+        #else
+        return false
+        #endif
+    }
+
+    /// Typed from the page's keys, the field is drawn as the one in use (it has no cursor of its own then).
+    private var searchRing: Color? { openedByTheKeys ? tint : nil }
+
+    /// Every row in order, with a key each: the value, or — should two rows share one — the value and its place.
+    private var keyed: [KeyedRow] {
+        var seen = Set<String>()
+        return keyRows.enumerated().map { n, r in
+            KeyedRow(id: seen.insert(r.value).inserted ? r.value : "\(r.value)#\(n)", n: n, value: r.value, label: r.label, row: r.id)
+        }
+    }
+
+    private struct KeyedRow: Identifiable {
         let id: String
         let n: Int
         let value: String
         let label: String
+        /// The row's own id, by its place among the options.
+        let row: String
+    }
+
+    /// The list's rows in order, as the arrows, the letters and the search see them.
+    private var keyRows: [(label: String, value: String, id: String)] {
+        var out: [(label: String, value: String, id: String)] = []
+        if let blank { out.append((blank, "", "\(ids.row)-none")) }
+        for (n, o) in options.enumerated() { out.append((o.label, o.value, "\(ids.row)-\(n)")) }
+        if otherRow { out.append((selected, selected, "\(ids.row)-other")) }
+        return out
     }
 
     /// The id of the row that is ticked, to scroll to.
@@ -355,22 +523,17 @@ struct DropDown: View {
     /// One choice: a tap takes it and closes the list. Filled and shaped as a whole
     /// row — on the Mac a slim whole-row plain button with nothing behind its words
     /// once took no clicks.
-    @ViewBuilder private func row(_ label: String, value: String, id: String, n: Int) -> some View {
+    @ViewBuilder private func row(_ label: String, value: String, id: String, n: Int, arrows: Bool) -> some View {
         if let tools, tools.applies(value) {
-            toolRow(tools, label, value: value, id: id, n: n)
+            toolRow(tools, label, value: value, id: id, n: n, arrows: arrows)
         } else {
-            plainRow(label, value: value, id: id, n: n)
+            plainRow(label, value: value, id: id, arrows: arrows)
         }
     }
 
-    private func plainRow(_ label: String, value: String, id: String, n: Int) -> some View {
+    private func plainRow(_ label: String, value: String, id: String, arrows: Bool) -> some View {
         let on = same(value, selected)
-        #if os(macOS)
-        let arrows = lit == n
-        #else
-        let arrows = false
-        #endif
-        return Button { choose(value); open = false } label: {
+        return Button { take(value); open = false } label: {
             HStack(spacing: 8) {
                 Text(label).font(.body).foregroundStyle(value.isEmpty ? Theme.muted : Theme.ink)
                     .fixedSize(horizontal: false, vertical: true)
@@ -394,12 +557,7 @@ struct DropDown: View {
     }
 
     /// A row with its tools — or its name being changed, or its removal being asked.
-    @ViewBuilder private func toolRow(_ tools: DropDownRowTools, _ label: String, value: String, id: String, n: Int) -> some View {
-        #if os(macOS)
-        let arrows = lit == n
-        #else
-        let arrows = false
-        #endif
+    @ViewBuilder private func toolRow(_ tools: DropDownRowTools, _ label: String, value: String, id: String, n: Int, arrows: Bool) -> some View {
         if renaming == value {
             VStack(alignment: .leading, spacing: 4) {
                 TextField(tools.nameHint, text: Binding(get: { newName }, set: { newName = $0; nameNeeds = "" }))
@@ -479,11 +637,11 @@ struct DropDown: View {
             let lifted = carried?.key == value
             HStack(spacing: 2) {
                 // The grip (0.70): hold and drag — each place passed is one press of ↑ or ↓.
-                if tools.orders && !gone {
+                if tools.orders && !gone && !searching {
                     ReorderGrip(id: "\(id)-grip", label: "Move \(label)", key: value, step: heights[value] ?? Metrics.tap,
                                 drag: $carried, canMove: { tools.canMove(value, $0) }, move: { move(tools, value, $0) })
                 }
-                Button { if !gone { choose(value); open = false } } label: {
+                Button { if !gone { take(value); open = false } } label: {
                     HStack(spacing: 8) {
                         Text(label).font(.body).strikethrough(gone)
                             .foregroundStyle(gone ? Theme.muted : Theme.ink)
@@ -514,7 +672,7 @@ struct DropDown: View {
                     }
                     // ↑ ↓ on the Mac only (0.72): the iPhone moves a row by its grip, and the
                     // name gets their room.
-                    if tools.orders && ReorderArrows.shown {
+                    if tools.orders && ReorderArrows.shown && !searching {
                         toolButton(id: "\(id)-up", lit: toolLit(n, have, .up), label: "Move up") { move(tools, value, -1) } face: {
                             glyph("M6 15l6-6 6 6", tools.canMove(value, -1) ? tint : Theme.faint)
                         }
@@ -585,6 +743,8 @@ struct DropDown: View {
         let said = tools.rename(value, newName)
         guard said.isEmpty else { nameNeeds = said; return }
         leaveName()
+        // Found by its old name: the search is emptied, and the whole list shows the row under its new one.
+        if searching { goTo = value; find = "" }
     }
 
     private func leaveName() {
@@ -599,19 +759,10 @@ struct DropDown: View {
     }
 
     private func move(_ tools: DropDownRowTools, _ value: String, _ by: Int) {
-        guard tools.canMove(value, by) else { return }
+        guard !searching, tools.canMove(value, by) else { return }
         tools.move(value, by)
-        #if os(macOS)
-        // The arrows' light stays on ITS row (24 Oct 2026, crash B): it goes with the row moved when
-        // that row is the lit one, and the other way when the moved row takes the lit one's place;
-        // any other row's arrow leaves it where it is. (Until then every ↑ moved the light up one,
-        // whichever row it was on — from the first row, above the top: "Index out of range".)
-        let rows = keyRows
-        if let n = lit, let at = rows.firstIndex(where: { $0.value == value }) {
-            if n == at { lit = clampedLit(n + by, rows.count) }
-            else if n == at + by { lit = clampedLit(n - by, rows.count) }
-        }
-        #endif
+        // The arrows' light stays on ITS row by itself (`litAt`). It was a place until 0.149: every ↑ had to move it
+        // along, and one missed put it above the first row (24 Oct 2026, crash B: "Index out of range").
     }
 
     /// A name being typed from the keys (Mac): its field drawn with the 2-pt ring.
@@ -631,13 +782,13 @@ struct DropDown: View {
             return tools.refusal(value) == nil ? [.yes, .keep] : [.keep] + (tools.open == nil ? [] : [.open])
         }
         if tools.isRemoved(value) { return [.putBack] }
-        return [.rename] + (tools.orders && ReorderArrows.shown ? [.up, .down] : []) + [.remove]
+        return [.rename] + (tools.orders && ReorderArrows.shown && !searching ? [.up, .down] : []) + [.remove]
     }
 
     /// Is this tool of row `n` the one Tab has reached (Mac)?
     private func toolLit(_ n: Int, _ have: [DropDownTool], _ t: DropDownTool) -> Bool {
         #if os(macOS)
-        return lit == n && tool.map { have.indices.contains($0) && have[$0] == t } == true
+        return tool.map { have.indices.contains($0) && have[$0] == t } == true && lit == n
         #else
         return false
         #endif
@@ -688,20 +839,8 @@ struct DropDown: View {
     #if os(macOS)
     // MARK: The Mac's keys (0.68, a thing's page)
 
-    /// The list's rows in order, as the arrows and the letters see them.
-    private var keyRows: [(label: String, value: String, id: String)] {
-        var out: [(label: String, value: String, id: String)] = []
-        if let blank { out.append((blank, "", "\(ids.row)-none")) }
-        for (n, o) in options.enumerated() { out.append((o.label, o.value, "\(ids.row)-\(n)")) }
-        if otherRow { out.append((selected, selected, "\(ids.row)-other")) }
-        return out
-    }
-
     /// The ticked row's place in `keyRows`.
     private var chosenIndex: Int? { keyRows.firstIndex { same($0.value, selected) } }
-
-    /// A place for the arrows' light inside a list of `count` rows (crash B, 24 Oct 2026).
-    private func clampedLit(_ n: Int, _ count: Int) -> Int { min(max(n, 0), max(count - 1, 0)) }
 
     /// The row for what was typed (capitals ignored): first one whose name STARTS so, then
     /// one with a WORD that starts so ("hand" → "Carry-on / hand luggage"), and only when
@@ -733,6 +872,8 @@ struct DropDown: View {
             return tab(by)
         case .letters(let s):
             tool = nil
+            // An open searched list: every letter goes into its search field.
+            if open, long { find += s; light(find); return true }
             let now = Date()
             // A new name being typed in the open list keeps every letter, pause or not.
             let naming = open && newEntry != nil && !offer.isEmpty
@@ -741,30 +882,42 @@ struct DropDown: View {
             if open {
                 follow()
             } else if let n = match(ahead) {
-                if !same(keyRows[n].value, selected) { choose(keyRows[n].value) }
+                if !same(keyRows[n].value, selected), !struckOut(keyRows[n].value) { choose(keyRows[n].value) }
             } else if newEntry != nil {
-                offer = ahead
                 openByKeys(lit: keyRows.count)
+                if long { find = ahead; light(ahead) } else { offer = ahead }
             }
         case .space:
+            // In a searched list: a tool Tab reached is pressed; in the middle of words, a space is a letter.
+            if open, long {
+                if pressTool() { return true }
+                if searching { find += " " } else { chooseLit() }
+                return true
+            }
             // In the middle of a name (a new place has spaces in it), a space is a letter;
             // otherwise Space opens the list, or chooses in the open one.
             let typing = !ahead.isEmpty && (Date().timeIntervalSince(aheadAt) <= 1 || (open && !offer.isEmpty))
             if newEntry != nil && typing { return answer(.letters(" ")) }
             if !open { openByKeys() } else if !pressTool() { chooseLit() }
         case .back:
+            if open, long {
+                if !find.isEmpty { find.removeLast(); light(find) }
+                return true
+            }
             guard open, !ahead.isEmpty else { return true }
             ahead.removeLast()
             aheadAt = Date()
             follow()
         case .down:
             if !open { openByKeys(); return true }
+            if long { step(1); return true }
             let last = keyRows.count - (offer.isEmpty ? 1 : 0)
             guard last >= 0 else { return true }                 // a list with no row: nowhere to go
             tool = nil; asking = nil
             lit = min(max((lit ?? -1) + 1, 0), last)
         case .up:
             guard open else { return true }
+            if long { step(-1); return true }
             tool = nil; asking = nil
             lit = max((lit ?? 1) - 1, 0)
         case .choose:
@@ -841,6 +994,7 @@ struct DropDown: View {
 
     private func openByKeys(lit at: Int? = nil) {
         byKeys = true
+        long = search && PickRows.long(keyRows.count)
         lit = at ?? chosenIndex ?? 0
         open = true
         keys?.opened(ids.field, byKeys: true)
@@ -860,11 +1014,16 @@ struct DropDown: View {
         }
     }
 
+    /// The new entry the keys have typed: in a searched list what its field holds, when no row has that name.
+    private var offered: String { long ? PickRows.newName(find, keyRows.map(\.label)) ?? "" : offer }
+
     private func chooseLit() {
-        if let lit, lit == keyRows.count, let newEntry, !jsTrim(offer).isEmpty {
-            newEntry.add(jsTrim(offer))
+        if searching, lit == nil { return }                // nothing found, nothing offered: the list stays
+        if let lit, lit == keyRows.count, let newEntry, !jsTrim(offered).isEmpty {
+            newEntry.add(jsTrim(offered))
         } else if let lit, keyRows.indices.contains(lit) {
-            choose(keyRows[lit].value)
+            guard !struckOut(keyRows[lit].value) else { return }
+            take(keyRows[lit].value)
         }
         close()
     }
@@ -878,16 +1037,17 @@ struct DropDown: View {
     /// typed that is none of the rows — "A new place: Workbench" — lit, so Return makes it;
     /// before that, a quiet line saying how.
     @ViewBuilder private func offerRow(_ new: DropDownNew) -> some View {
-        if offer.isEmpty {
-            Text("\(new.placeholder): type its name")
+        if offered.isEmpty {
+            // In a searched list the field says it: what is typed there and is none of the rows is offered here.
+            if !searching { Text("\(new.placeholder): type its name")
                 .font(.system(.subheadline)).foregroundStyle(Theme.muted)
                 .padding(.top, 8)
-                .accessibilityIdentifier("\(ids.row)-offer-hint")
+                .accessibilityIdentifier("\(ids.row)-offer-hint") }
         } else {
             Button { chooseLit() } label: {
                 HStack(spacing: 6) {
                     Text("\(new.placeholder):").foregroundStyle(Theme.muted)
-                    Text(jsTrim(offer)).foregroundStyle(Theme.ink)
+                    Text(jsTrim(offered)).foregroundStyle(Theme.ink)
                     Spacer(minLength: 8)
                 }
                 .font(.body).lineLimit(1)

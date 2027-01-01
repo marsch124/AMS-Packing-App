@@ -32,7 +32,7 @@ extension View {
         background {
             if on {
                 Button("Save") { action() }
-                    .keyboardShortcut("s", modifiers: .command)
+                    .pageKey(KeyboardShortcut("s", modifiers: .command))
                     .buttonStyle(.plain)
                     .opacity(0).allowsHitTesting(false).accessibilityHidden(true)
             }
@@ -41,6 +41,44 @@ extension View {
         self
         #endif
     }
+}
+
+// A page's Escape and ⌘S wait while one of its drop-downs is open (0.149): Escape then closes the list and not the
+// page. Every `DropDown` says so itself, by a preference that is true while any of them is open (so no flag is
+// shared); `holdsPageKeys()` on the page hears it and tells the page's buttons, whose keys are `pageKey`s.
+struct ListOpenKey: PreferenceKey {
+    static let defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = nextValue() || value }
+}
+
+private struct ListOpenValue: EnvironmentKey { static let defaultValue = false }
+extension EnvironmentValues {
+    /// One of the page's drop-downs is open.
+    var listOpen: Bool {
+        get { self[ListOpenValue.self] }
+        set { self[ListOpenValue.self] = newValue }
+    }
+}
+
+private struct PageKey: ViewModifier {
+    let key: KeyboardShortcut
+    let on: Bool
+    @Environment(\.listOpen) private var listOpen
+    func body(content: Content) -> some View { content.keyboardShortcut(on && !listOpen ? key : nil) }
+}
+
+private struct HoldsPageKeys: ViewModifier {
+    @State private var open = false
+    func body(content: Content) -> some View {
+        content.environment(\.listOpen, open).onPreferenceChange(ListOpenKey.self) { open = $0 }
+    }
+}
+
+extension View {
+    /// The button's key, but not while a drop-down of the page is open.
+    func pageKey(_ key: KeyboardShortcut, when on: Bool = true) -> some View { modifier(PageKey(key: key, on: on)) }
+    /// On a page with drop-downs: its `pageKey`s wait for them.
+    func holdsPageKeys() -> some View { modifier(HoldsPageKeys()) }
 }
 
 #if os(macOS)

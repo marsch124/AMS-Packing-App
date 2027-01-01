@@ -259,6 +259,8 @@ struct WhatIfEditScreen: View {
     @State private var things: Set<String> = []
     @State private var start: [String]?
     @State private var startThings: Set<String> = []
+    /// What is typed to find one of the pouches' things (0.149).
+    @State private var find = ""
     @State private var problem = ""
     @State private var asking = false
     var body: some View {
@@ -274,7 +276,11 @@ struct WhatIfEditScreen: View {
                         .padding(8).background(RoundedRectangle(cornerRadius: 10).fill(Theme.card)).overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.line, lineWidth: 1))
                         .accessibilityIdentifier("whatif-edit-steps")
                     Text("What helps").font(.system(.subheadline, weight: .semibold)).foregroundStyle(EDCLook.go).padding(.top, 4)
-                    ForEach(Array(model.library.edcPouches().enumerated()), id: \.element.id) { n, p in pouch(p, n) }
+                    let pouches = model.library.edcPouches(), known = Dictionary(model.library.items.filter { !$0.retired }.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+                    let inside = pouches.flatMap { $0.contents.compactMap { known[$0]?.name } }
+                    if PickRows.field(inside.count, find) { PickSearchField(text: $find, id: "whatif-search") }
+                    if PickRows.searching(find), PickRows.order(find, inside).isEmpty { PickNothing(typed: find, id: "whatif-nothing") }
+                    ForEach(Array(pouches.enumerated()), id: \.element.id) { n, p in pouch(p, n, p.contents.compactMap { known[$0] }) }
                     if !card.id.isEmpty { remove.padding(.top, 12) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.bottom, 24)
@@ -293,12 +299,13 @@ struct WhatIfEditScreen: View {
         #endif
     }
 
-    @ViewBuilder private func pouch(_ p: EDCPouch, _ n: Int) -> some View {
-        let list = p.contents.compactMap { t in model.library.items.first { $0.id == t && !$0.retired } }
-        if !list.isEmpty {
+    /// A pouch and what is in it now.
+    @ViewBuilder private func pouch(_ p: EDCPouch, _ n: Int, _ list: [Item]) -> some View {
+        let found = PickRows.order(find, list.map(\.name))
+        if !found.isEmpty {
             Text(p.name).font(.system(.footnote, weight: .semibold)).foregroundStyle(EDCLook.tint(p.colour)).padding(.top, 2)
             FlowRow(spacing: 6) {
-                ForEach(Array(list.enumerated()), id: \.element.id) { k, it in
+                ForEach(found.map { (k: $0, it: list[$0]) }, id: \.it.id) { k, it in
                     let on = things.contains(it.id)
                     Button { if on { things.remove(it.id) } else { things.insert(it.id) } } label: {
                         HStack(spacing: 4) { if on { IconMark(path: EDCMark.tick, size: 14, weight: 2.6) }; Text(it.name).lineLimit(1) }

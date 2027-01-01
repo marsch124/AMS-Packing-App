@@ -9,6 +9,8 @@ struct UnpackScreen: View {
     let tripId: String
     @EnvironmentObject var model: LibraryModel
     @Environment(\.dismiss) private var dismiss
+    /// The line whose list of rooms is open: Escape is that list's.
+    @State private var rooming: String?
 
     private var tint: Color { AppSection.events.color }
 
@@ -25,8 +27,8 @@ struct UnpackScreen: View {
                 Button("Done") { dismiss() }
                     .buttonStyle(HeaderButtonStyle(tint: tint, filled: true)).focusEffectDisabled()
                     .font(.system(.body, weight: .semibold))
-                    .keyboardShortcut(.cancelAction)
-                    .commandS { dismiss() }
+                    .keyboardShortcut(rooming == nil ? .cancelAction : nil)
+                    .commandS(when: rooming == nil) { dismiss() }
                     .accessibilityIdentifier("unpack-done")
             }
             .frame(minHeight: Metrics.tap)
@@ -147,18 +149,18 @@ struct UnpackScreen: View {
 
     /// "Give it a room": one of his rooms; the thing (made for something bought on site) is kept there.
     private func roomMenu(_ line: Item, _ n: Int) -> some View {
-        Menu {
-            ForEach(model.library.roomChoices(), id: \.self) { room in
-                Button(room) {
-                    let id = line.id
-                    model.change { _ = $0.giveRoom(room, tripId: tripId, entryId: id) }
-                }
-            }
-        } label: {
+        // Found by name since 0.149: his rooms and the starter rooms are more than a menu holds.
+        PickOpener(items: { PickRows.items(model.library.roomChoices().map { ($0, $0) }) },
+                   tint: AppSection.inventory.color, key: "unpack-line-\(n)-room",
+                   open: Binding(get: { rooming == line.id }, set: { on in
+                       if on { rooming = line.id } else if rooming == line.id { rooming = nil }
+                   }), pick: { room in
+            let id = line.id
+            model.change { _ = $0.giveRoom(room, tripId: tripId, entryId: id) }
+        }) {
             Text("Give it a room").font(.system(.footnote, weight: .semibold)).foregroundStyle(AppSection.inventory.color)
                 .padding(.horizontal, 7).frame(minHeight: Metrics.compact)
         }
-        .menuStyle(.button).buttonStyle(.plain).fixedSize()
-        .accessibilityIdentifier("unpack-line-\(n)-room")
+        .fixedSize()
     }
 }

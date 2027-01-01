@@ -964,6 +964,7 @@ against `Releases.swift`):
 
 | Version | Date | Title | Lines | Gist |
 |---|---|---|---|---|
+| 0.149 | 2 Jan 2027 | A search in every long list | N10 C4 | Every list with more than ten choices has a search on top (§21a) |
 | 0.148 | 1 Jan 2027 | Notebook templates: yours now | N19 C2 F1 | His 19 picks: favourites, used lately, other words, large, several, as last time, arrange and hide, own templates (sections, a ready one changed, a photo), over two parts, packing templates, birthdays, training, golf, bigger writing (02 §18b-5) |
 | 0.147 | 31 Dec 2026 | Notebook templates in plain sight | N4 C3 F1 | A Notebook frame on Home, a door on the Templates tab, the templates first on the Notebook page (02 §18b-2); every text box is seen when empty: `SeenBox.swift`, `.textFieldStyle(.seen)`, for a field with no frame of its own |
 | 0.146 | 31 Dec 2026 | Scanning finds more pages | C2 | A second, closer look for square codes where a page is missing (02 §18, Limits) |
@@ -2732,7 +2733,7 @@ What it draws:
   tests read), id = the field id. A tap opens the list — on the iPhone after first putting the keyboard away
   (`resignFirstResponder` sent to the app): with the weight still being typed, a list opened over the keys was
   squeezed into the space above them, and a test could not reach its last rows.
-- **The list**: a popover (`presentationCompactAdaptation(.popover)`, so the iPhone shows a popover too, not a
+- **The list** (one with more than ten rows has a search and is a sheet on the iPhone since 0.149: §21a): a popover (`presentationCompactAdaptation(.popover)`, so the iPhone shows a popover too, not a
   sheet) with NO arrow edge given, so the system puts it above or below its field, wherever it fits — a field near
   the top of the page opens downwards; a short list may open above a field in the middle (the first Kept at home fixed it above its field: on a row's Bag, near the top,
   it was squeezed to three rows). Inside: a `ScrollView` (padding 12; min width 280, ideal 320, max height 440;
@@ -2771,6 +2772,56 @@ trip, Trip settings, the review and Your choices exists; When's drop-down field 
 every pick-one list of the thing's page and a row is a field whose rows are out only once opened; a tap on a row
 closes the list and the field shows its words; Save keeps it; the kept row is the ticked one), with the UI helpers
 `openDropDown`, `choose`, `chosen`, `isChosen`, `closeDropDown` (spec 05, A thing's page, Tests).
+
+## 21a. A search in every long list (0.149; `SearchPick.swift`, `PickRows.swift`, `Screens/PickParts.swift`, `DropDown.swift`)
+
+His ask of 1 Jan 2027: every list he picks from that can grow long has a search. **Long = more than ten rows**
+(`PickRows.limit`). `SearchPick.swift` is the shared file of all his apps, copied UNCHANGED (its master is in
+AMS-Claude-Rules); it is never edited here. Matching is `PickSearch.hits` everywhere: every typed word must be in the
+name (or the heading), capitals and accents do not matter; names beginning so first, then a word beginning so, then the rest.
+
+**Inside `DropDown`** (`search: Bool = true`): whether the open list is long is decided as it opens (`long`), blank and
+`other` rows counted. Over the rows, fixed: `PickSearchField`, id `<row>-search`, its ✕ `<row>-search-clear`; on the
+iPhone **Cancel** beside it (`<row>-cancel`). It has the cursor at once. On the iPhone a long list is a **sheet**, not
+a popover (the keyboard would leave a popover three rows); a short list is a popover with no search, as before.
+- Rows found keep their ids (`<row>-<n>` is the place among the options, never the place on screen), their pen, Remove,
+  Put back and questions. The grip and ↑ ↓ are gone while something is typed. Changing what is typed closes a name
+  being changed or a question. A rename taken while searching empties the search and shows the row under its new name.
+- The foot ("A new place") stands while nothing is typed. Typed words that are nobody's name: **Add “…”**
+  (`<row>-offer`), above what is found, which makes and chooses the entry and closes the list. Nothing found: `<row>-nothing`.
+- Return takes the lit row (`PickRows.marked`; ↑ ↓ move it): the first found. Where new entries are allowed it is the row
+  of that very name, else Add “…”: part of a name never takes a row ("bath" is not Bathroom). A row struck out is
+  never taken. The lit row is kept by its key, not its place (`PickLit`), so rows that come, go or move never put another
+  one under Return. Picking the row that stands already changes nothing, unless it is only the app's guess (`guessed:`,
+  Counts as): then it is stored. Escape closes the list and chooses nothing.
+- Opened by the keys of a thing's page (Mac): letters, Space in the middle of words and ⌫ go into the search field,
+  drawn with a 2-pt ring; Tab still reaches the lit row's tools. A CLOSED drop-down picks as he types, as before.
+- `search: false`: Month for, Training in — read in their order.
+
+**Pills** (`find: PillsFind`): with more than ten options only the picked ones (and, on the Mac, the one the arrows are
+on) are pills, and a pill "Choose templates…" / "Add or remove…" (id = the pills' own prefix) opens the list, several
+at a time. On a thing's page ↓ opens it too; ← →, letters and Space work as before. The review's question picks one: its
+pill shows the name, "No template" stands on top.
+**New trip, Trip settings** (`TemplateFinder`, heading `<prefix>-heading`, button `trip-activity` / `tripset-activity`):
+more than ten templates in all; the list has the activity areas as headings; picked ones stay as pills under their area,
+keeping their numbers, with a workout's Context under them. While the list is open the page's Escape and ⌘S wait;
+so do Escape and ⌘S on a trip, Unpack and a bag's page for their own searched lists, each with a flag of its own.
+**Any open `DropDown`** tells its page (`ListOpenKey`, a preference); a page with `.holdsPageKeys()` then holds the keys
+of its `.pageKey(…)` buttons and `commandS`, so Escape closes the list only: a thing, a template and its row, Own
+template, Emergency abroad, Notebook, its shelf, Habits, Your bags, a trip, the Remove card of a kind. A thing's page on
+the Mac holds ⌘S ⌘N ⌘J ⌘↓ ⌘↑ while its list of templates is open.
+**Openers** (`PickOpener`): Give it a room `unpack-line-<n>-room`; Where is … kept `trip-place` (only
+picks; a new place is typed in the field under it); Move to bag `trip-select-bag`; a deleted bag's things `bag-move`; a table cell
+(its own id; Leave blank / No section on top). Each was a menu or pills and still is with ten or fewer, except Give it a
+room, always a list.
+**A search field on a page that is itself a list** (`PickSearchField`; no cursor until tapped; it stays while it has
+text, also when the list has become short, `PickRows.field`): Columns › Not showing
+`columns-search`, Filter `filter-search`, Sort `sort-search`, Change many `bulk-search` and its answers
+`bulk-value-search`, Add a bag `<prefix>-search`, Room walk `walk-search`, a what-if card's things `whatif-search`.
+Not searched: months and weeks, currencies (7), colours and pictures, chips already capped, browsing pages.
+
+**Tests.** Data: `SearchPickTests` (PackingLibrary; `SearchPick.swift` and `PickRows.swift` there are links to the
+app's files). UI: `testALongDropDownIsSearched`, `testManyTemplatesAreFoundByNameOnANewTrip`; `testAPlaceIsSetFromTheTrip` changed.
 
 ## 22. Scrolling and the keyboard (`KeyboardAwayScroll` in `Theme.swift`)
 

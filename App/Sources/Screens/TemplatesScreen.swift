@@ -757,7 +757,7 @@ struct TemplatePage: View {
                     .font(.system(.body, weight: .semibold))
                     // Escape = Cancel, never Done — except while arranging, when Escape ends
                     // Arrange instead (the Arrange pill); a second Escape is Cancel.
-                    .keyboardShortcut(arranging ? nil : .cancelAction)
+                    .pageKey(.cancelAction, when: !arranging)
                     .accessibilityIdentifier("template-cancel")
                 Spacer()
                 // A save the store refused (0.94) leaves the page open, holding it, for Done again.
@@ -766,7 +766,7 @@ struct TemplatePage: View {
                     .focusEffectDisabled()
                     .font(.system(.body, weight: .semibold))
                     .foregroundStyle(AppSection.templates.color)
-                    .keyboardShortcut("s", modifiers: .command)  // ⌘S = Done (0.92)
+                    .pageKey(KeyboardShortcut("s", modifiers: .command))  // ⌘S waits for an open list. ⌘S = Done (0.92)
                     .accessibilityIdentifier("template-detail-done")
             }
             .padding(.horizontal, 16).padding(.top, 16)
@@ -1044,7 +1044,7 @@ struct TemplatePage: View {
         // sheet by itself) leaves Escape to Arrange. Done and Cancel still close it. With
         // something changed, a swipe down asks first (0.92, the app's rule; spec 06 §20a).
         .asksBeforeDiscarding(page.changed, holds: arranging) { dismiss() }
-        .accessibilityElement(children: .contain)
+        .holdsPageKeys().accessibilityElement(children: .contain)
         .accessibilityIdentifier("template-detail")
         #if os(macOS)
         .frame(minWidth: 480, minHeight: 600)
@@ -1422,13 +1422,13 @@ struct RowEditor: View {
                 Button("Cancel") { dismiss() }
                     .buttonStyle(BarCancelStyle(tint: AppSection.templates.color)).focusEffectDisabled()
                     .font(.system(.body, weight: .semibold))
-                    .keyboardShortcut(.cancelAction)            // Escape = Cancel, never Save (Escape everywhere, 5 Oct 2026)
+                    .pageKey(.cancelAction)            // Escape = Cancel, never Save (Escape everywhere, 5 Oct 2026)
                     .accessibilityIdentifier("row-cancel")
                 Spacer()
                 Button("Save") { save() }
                     .buttonStyle(HeaderButtonStyle(tint: AppSection.templates.color, filled: true)).focusEffectDisabled()
                     .font(.system(.body, weight: .semibold)).foregroundStyle(AppSection.templates.color)
-                    .keyboardShortcut("s", modifiers: .command)  // ⌘S = Save (0.92)
+                    .pageKey(KeyboardShortcut("s", modifiers: .command))  // ⌘S waits for an open list. ⌘S = Save (0.92)
                     .accessibilityIdentifier("row-save")
             }
             .padding(16)
@@ -1523,7 +1523,7 @@ struct RowEditor: View {
         }
         // A swipe down with something changed asks first (0.92, the app's rule; spec 06 §20a).
         .asksBeforeDiscarding(rowChanged) { dismiss() }
-        .accessibilityElement(children: .contain)
+        .holdsPageKeys().accessibilityElement(children: .contain)
         .accessibilityIdentifier("row-detail")
         #if os(macOS)
         .frame(minWidth: 520, minHeight: 600)

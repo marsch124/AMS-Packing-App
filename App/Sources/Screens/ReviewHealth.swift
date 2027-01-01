@@ -169,7 +169,9 @@ struct CountsAsField: View {
         DropDown(title: "Counts as", heading: .beside,
                  options: WorkoutKind.allCases.map { ($0.rawValue, $0.label) } + [(Library.countsAsNothing, "Nothing")],
                  selected: Library.workoutKind(of: list)?.rawValue ?? Library.countsAsNothing,
-                 id: "template-counts-as", tint: AppSection.templates.color) { value in
+                 id: "template-counts-as", tint: AppSection.templates.color,
+                 // Still the guess from its name: tapping that very kind makes it his choice.
+                 guessed: (list.extra[Library.countsAsKey]?.stringValue ?? "").isEmpty) { value in
             model.change { _ = $0.setCountsAs(templateId: list.id, to: value) }
         }
     }

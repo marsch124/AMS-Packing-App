@@ -75,6 +75,8 @@ struct BagPage: View {
     @State private var askingToDelete = false
     /// Where the bag's things go on a delete: nil = not chosen yet, "" = no bag.
     @State private var moveTo: String?
+    /// Its list of bags is open (0.149): the page's Escape and ⌘S wait.
+    @State private var choosingBag = false
     /// What Delete was missing when pressed too early, said under it.
     @State private var deleteNeeds = ""
     @State private var opened: Opened?
@@ -104,7 +106,7 @@ struct BagPage: View {
                 let facts = model.library.bagFacts(name: bag.name)
                 // Done closes only when what the page holds was kept (0.94): a save the store refused
                 // leaves the page open, still holding it — the name too — for Done again.
-                BagHeader(bag: bag, selectName: selectName, draft: draft, done: { if draft.flush(model) { dismiss() } },
+                BagHeader(bag: bag, selectName: selectName, draft: draft, listOpen: choosingBag, done: { if draft.flush(model) { dismiss() } },
                           cancel: { cancel() })
                     .environmentObject(model)
                 KeyboardAwayScroll {
@@ -578,11 +580,19 @@ struct BagPage: View {
                         .font(.system(.subheadline)).foregroundStyle(Theme.ink)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("bag-delete-explain")
-                    FlowRow(spacing: 6) {
-                        ForEach(Array(others.enumerated()), id: \.element.id) { i, other in
-                            choice(other.name, on: moveTo == other.name, id: "bag-move-\(i)") { moveTo = other.name; deleteNeeds = "" }
+                    if PickRows.long(others.count) {
+                        PickOpener(items: { PickRows.items(others.map { ($0.name, $0.name) }, none: "No bag") }, chosen: moveTo.map { [$0] } ?? [],
+                                   tint: AppSection.care.color, key: "bag-move",
+                                   open: $choosingBag, pick: { moveTo = $0; deleteNeeds = "" }) {
+                            PickPill(words: moveTo.map { $0.isEmpty ? "No bag" : $0 } ?? "Choose a bag\u{2026}", tint: AppSection.care.color)
                         }
-                        choice("No bag", on: moveTo == "", id: "bag-move-none") { moveTo = ""; deleteNeeds = "" }
+                    } else {
+                        FlowRow(spacing: 6) {
+                            ForEach(Array(others.enumerated()), id: \.element.id) { i, other in
+                                choice(other.name, on: moveTo == other.name, id: "bag-move-\(i)") { moveTo = other.name; deleteNeeds = "" }
+                            }
+                            choice("No bag", on: moveTo == "", id: "bag-move-none") { moveTo = ""; deleteNeeds = "" }
+                        }
                     }
                 }
                 if !lists.isEmpty {
@@ -696,6 +706,8 @@ struct BagHeader: View {
     /// Open with the name selected, ready to be typed over (a copy just made).
     let selectName: Bool
     let draft: EditDraft
+    /// A searched list on the page is open: Escape and ⌘S are not this page's then.
+    var listOpen = false
     /// Done: the page closes and writes what it holds.
     let done: () -> Void
     /// Cancel (0.92): the page closes and writes nothing it holds.
@@ -716,13 +728,13 @@ struct BagHeader: View {
                 Button("Cancel") { cancel() }
                     .buttonStyle(BarCancelStyle(tint: AppSection.care.color)).focusEffectDisabled()
                     .font(.system(.body, weight: .semibold))
-                    .keyboardShortcut(.cancelAction)            // Escape = Cancel, as on a thing's page (0.92)
+                    .keyboardShortcut(listOpen ? nil : .cancelAction)            // Escape = Cancel, as on a thing's page (0.92)
                     .accessibilityIdentifier("bag-cancel")
                 Spacer()
                 Button("Done") { if rename() { done() } }
                     .buttonStyle(HeaderButtonStyle(tint: AppSection.care.color, filled: true)).focusEffectDisabled()
                     .font(.system(.body, weight: .semibold)).foregroundStyle(AppSection.care.color)
-                    .keyboardShortcut("s")                       // ⌘S = Done (0.92)
+                    .keyboardShortcut(listOpen ? nil : KeyboardShortcut("s"))    // ⌘S = Done (0.92)
                     .accessibilityIdentifier("bag-done")
             }
             HStack(spacing: 10) {

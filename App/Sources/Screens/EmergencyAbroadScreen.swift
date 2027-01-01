@@ -34,7 +34,7 @@ struct EmergencyAbroadScreen: View {
                 Spacer(minLength: 4)
                 Button("Done") { dismiss() }
                     .buttonStyle(HeaderButtonStyle(tint: AppSection.home.color)).focusEffectDisabled()
-                    .keyboardShortcut(.cancelAction).commandS { dismiss() }.accessibilityIdentifier("abroad-done")
+                    .pageKey(.cancelAction).commandS { dismiss() }.accessibilityIdentifier("abroad-done")
             }
             .padding(16)
             ScrollView {
@@ -96,7 +96,7 @@ struct EmergencyAbroadScreen: View {
         }
         .background(Theme.bg.ignoresSafeArea())
         .onChange(of: card, initial: true) { _, c in paper = c.flatMap { EDCPaper.make("Emergency \($0.country)", [AnyView(AbroadPaper(card: $0))]) } }
-        .accessibilityElement(children: .contain).accessibilityIdentifier("abroad-page")
+        .holdsPageKeys().accessibilityElement(children: .contain).accessibilityIdentifier("abroad-page")
         #if os(macOS)
         .frame(minWidth: 480, minHeight: 560)
         #endif

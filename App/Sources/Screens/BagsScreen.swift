@@ -70,7 +70,7 @@ struct BagsScreen: View {
                 Button("Done") { dismiss() }
                     .buttonStyle(HeaderButtonStyle(tint: AppSection.care.color, filled: true)).focusEffectDisabled()
                     .font(.system(.body, weight: .semibold)).foregroundStyle(AppSection.care.color)
-                    .keyboardShortcut(.cancelAction)            // Escape closes it, as Done does (Escape everywhere, 5 Oct 2026)
+                    .pageKey(.cancelAction)            // Escape closes it, as Done does (Escape everywhere, 5 Oct 2026)
                     .commandS { dismiss() }                         // ⌘S = Done (0.103)
                     .accessibilityIdentifier("yourbags-done")
             }
@@ -168,7 +168,7 @@ struct BagsScreen: View {
             .padding(.horizontal, 16).padding(.vertical, 10)
         }
         .background(Theme.bg.ignoresSafeArea())
-        .accessibilityElement(children: .contain)
+        .holdsPageKeys().accessibilityElement(children: .contain)
         .accessibilityIdentifier("yourbags-detail")
         .sheet(item: $openBag, onDismiss: resort) { b in BagDetail(bagId: b.id).environmentObject(model) }
         .onAppear(perform: resort)

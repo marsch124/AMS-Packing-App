@@ -28,6 +28,9 @@ struct RoomWalkScreen: View {
     @State private var camera = false
     @FocusState private var nameFocus: Bool
 
+    /// What is typed to find a room (0.149).
+    @State private var find = ""
+
     private var tint: Color { AppSection.care.color }
 
     var body: some View {
@@ -74,9 +77,12 @@ struct RoomWalkScreen: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Pick a room, then photo and name each thing in it.")
                 .font(.subheadline).foregroundStyle(Theme.muted)
+            let choices = model.library.roomChoices()
+            let found = PickRows.order(find, choices)
+            if PickRows.field(choices.count, find) { PickSearchField(text: $find, id: "walk-search") }
+            if found.isEmpty { PickNothing(typed: find, id: "walk-nothing") }
             VStack(spacing: 0) {
-                let choices = model.library.roomChoices()
-                ForEach(Array(choices.enumerated()), id: \.element) { n, r in
+                ForEach(found.map { (n: $0, r: choices[$0]) }, id: \.r) { n, r in
                     Button { start(r) } label: {
                         HStack {
                             Text(r).font(.body).foregroundStyle(Theme.ink)
@@ -92,7 +98,7 @@ struct RoomWalkScreen: View {
                     }
                     .buttonStyle(.plain).focusEffectDisabled()
                     .accessibilityIdentifier("walk-room-\(n)")
-                    if n < choices.count - 1 { Divider().padding(.leading, 12) }
+                    if n != found.last { Divider().padding(.leading, 12) }
                 }
             }
             .background(RoundedRectangle(cornerRadius: 10).fill(Theme.card))

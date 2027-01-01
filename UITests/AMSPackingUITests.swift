@@ -370,6 +370,15 @@ final class AMSPackingUITests: XCTestCase {
         for _ in 0..<24 where !e.exists { roll(app, down: false) }
         #endif
     }
+    /// On the iPhone a button under the floating tabs counts as hittable, and its tap lands on a tab: up with it first.
+    /// The same for one half under the screen's lower edge.
+    private func clearOfTabs(_ app: XCUIApplication, _ b: XCUIElement) {
+        #if os(iOS)
+        for _ in 0..<4 where b.exists && b.frame.maxY > app.frame.maxY - 40 { app.swipeUp(velocity: .slow); usleep(400_000) }
+        let bar = app.buttons["tab-home"].firstMatch
+        for _ in 0..<4 where bar.exists && bar.isHittable && b.exists && b.frame.maxY > bar.frame.minY - 4 && b.frame.minY < bar.frame.maxY { app.swipeUp(velocity: .slow); usleep(400_000) }
+        #endif
+    }
     private func allParts(_ app: XCUIApplication) {
         #if os(macOS)
         let b = app.radioButtons["All 8 parts"].firstMatch
@@ -390,13 +399,13 @@ final class AMSPackingUITests: XCTestCase {
         func any(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
         func shot(_ n: String) { let a = XCTAttachment(screenshot: app.screenshot()); a.name = n; a.lifetime = .keepAlways; add(a) }
         func see(_ e: XCUIElement) { for _ in 0..<6 where !(e.exists && e.isHittable) { roll(app, down: true, slow: true) }; for _ in 0..<8 where !(e.exists && e.isHittable) { roll(app, down: false, slow: true) } }
-        func tap(_ id: String) { let b = pressable(app, id); _ = b.waitForExistence(timeout: 6); lazily(app, b); see(b); XCTAssertTrue(b.exists, "no \(id)"); b.tap() }
+        func tap(_ id: String) { let b = pressable(app, id); _ = b.waitForExistence(timeout: 6); lazily(app, b); see(b); XCTAssertTrue(b.exists, "no \(id)"); clearOfTabs(app, b); b.tap() }
         func flip(_ id: String) {
             #if os(macOS)
             _ = app.sheets.firstMatch.waitForExistence(timeout: 6)
             for _ in 0..<10 where !(app.switches[id].exists || app.checkBoxes[id].exists) { roll(app, down: true) }
             #endif
-            let s = switchNamed(app, id).firstMatch; _ = s.waitForExistence(timeout: 6); see(s); XCTAssertTrue(s.exists, "no \(id)"); self.flip(s)
+            let s = switchNamed(app, id).firstMatch; _ = s.waitForExistence(timeout: 6); see(s); XCTAssertTrue(s.exists, "no \(id)"); clearOfTabs(app, s); self.flip(s)
         }
         return (any, tap, flip, shot, see)
     }
@@ -514,7 +523,8 @@ final class AMSPackingUITests: XCTestCase {
         #endif
         t.tap("edc-emergency"); t.tap("emergency-abroad")
         XCTAssertTrue(t.any("abroad-help").waitForExistence(timeout: 6)); let help = t.any("abroad-help"); XCTAssertTrue((help.label + ((help.value as? String) ?? "")).contains("ambulancia")); t.shot("f-abroad")
-        t.tap("abroad-country"); let norway = app.buttons["abroad-country-27"]; XCTAssertTrue(app.buttons["abroad-country-0"].waitForExistence(timeout: 5)); t.see(norway); norway.tap()
+        t.tap("abroad-country"); let norway = app.buttons["abroad-country-27"]; XCTAssertTrue(app.buttons["abroad-country-0"].waitForExistence(timeout: 5))
+        type("norw", into: app.textFields["abroad-country-search"]); XCTAssertTrue(norway.waitForExistence(timeout: 5)); norway.tap()
         XCTAssertTrue(t.any("abroad-number-2").waitForExistence(timeout: 5)); t.shot("f-abroad-three")
     }
 
@@ -2107,10 +2117,11 @@ final class AMSPackingUITests: XCTestCase {
         XCTAssertTrue(scrollWithin(app, "trip-detail", until: "trip-line-\(total)-place"), "no Set place on a thing without a place")
         tap(app, id: "trip-line-\(total)-place")
         XCTAssertTrue(appears(app, "trip-place-panel", timeout: 5), "Set place did not offer the places")
-        let first = app.buttons["trip-place-0"]
-        XCTAssertTrue(first.waitForExistence(timeout: 5), "no places offered")
-        let place = words(first)
-        tap(app, id: "trip-place-0")
+        // More than ten places (his first twelve): found by name in the searchable list (0.149).
+        tap(app, id: "trip-place")
+        let place = "Hall closet"
+        type("closet", into: app.textFields["trip-place-search"])
+        tapInList(app, "trip-place-row-\(place)")
         XCTAssertTrue(waitUntil { !app.buttons["trip-line-\(total)-place"].exists }, "the thing still has no place")
 
         // A new place, typed.
@@ -14765,6 +14776,68 @@ final class AMSPackingUITests: XCTestCase {
         type(name, into: app.textFields["thing-place-new"])
         tap(app, id: "thing-place-add")
         XCTAssertTrue(disappears(app, "thing-places", timeout: 5), "the list did not close after Add")
+    }
+
+    // MARK: - A search in every long list (0.149)
+
+    /// Kept at home has more rows than ten: a search on top, ready to type in. What is typed leaves only the rows that
+    /// have it, with their pens and no grips; a tap picks. A name that is none of them is added from the search.
+    func testALongDropDownIsSearched() {
+        let app = launch()
+        openThing(app, "Map")
+        openPlaces(app)
+        let search = app.textFields["thing-place-search"]
+        XCTAssertTrue(search.waitForExistence(timeout: 5), "a long list has no search")
+        XCTAssertTrue(grip(app, "thing-place-0-grip").exists, "the places lost their grips")
+        XCTAssertTrue(app.textFields["thing-place-new"].exists, "the list lost its A new place")
+        shot(app, "search-places-open")
+        #if os(iOS)
+        search.typeText("bath")                                   // no tap first: the field has the cursor already
+        #else
+        type("bath", into: search)
+        #endif
+        XCTAssertTrue(waitUntil { !app.buttons["thing-place-none"].exists }, "Not said is still there while searching")
+        let found = (0..<60).map { app.buttons["thing-place-\($0)"] }.filter { $0.exists }
+        XCTAssertEqual(Set(found.map { words($0) }), ["Bathroom cabinet", "Bathroom"])
+        XCTAssertFalse(grip(app, "\(found[0].identifier)-grip").exists, "a row can be dragged while something is typed")
+        XCTAssertTrue(found.contains { app.buttons["\($0.identifier)-rename"].exists }, "a found place has no pen")
+        shot(app, "search-places-found")
+        tapInList(app, found.first { words($0) == "Bathroom cabinet" }!.identifier)
+        XCTAssertTrue(disappears(app, "thing-places", timeout: 5), "the list did not close on a choice")
+        XCTAssertEqual(keptAtHome(app), "Bathroom cabinet")
+        openPlaces(app)
+        XCTAssertTrue(app.buttons["thing-place-none"].waitForExistence(timeout: 5), "the search was not empty the second time")
+        type("Boat house", into: app.textFields["thing-place-search"])
+        #if os(iOS)
+        app.textFields["thing-place-search"].typeText("\n")       // Return adds the new name, as a tap on Add does
+        #else
+        tapInList(app, "thing-place-offer")
+        #endif
+        XCTAssertTrue(disappears(app, "thing-places", timeout: 5), "the list did not close on a new place")
+        XCTAssertTrue(waitUntil { self.keptAtHome(app) == "Boat house" }, "the new place is not chosen: '\(keptAtHome(app))'")
+    }
+
+    /// New trip with 66 templates: one button finds them; the ones ticked stay on the page as pills.
+    func testManyTemplatesAreFoundByNameOnANewTrip() {
+        let app = launch("-uiTestingManyTemplates")
+        openNewTrip(app)
+        XCTAssertTrue(scrollUntil(app, "trip-activity"), "no button to find the templates")
+        shot(app, "search-trip-before")
+        tap(app, id: "trip-activity")
+        let search = app.textFields["trip-activity-search"]
+        XCTAssertTrue(search.waitForExistence(timeout: 5), "the templates have no search")
+        shot(app, "search-trip-list")
+        type("hiking", into: search)
+        tapInList(app, "trip-activity-row-Hiking")
+        shot(app, "search-trip-found")
+        tap(app, id: "trip-activity-cancel")
+        let pills = app.buttons.matching(NSPredicate(format: "identifier MATCHES %@", "trip-activity-[0-9]+"))
+        XCTAssertTrue(waitUntil { pills.count == 1 }, "not only the ticked template stands as a pill: \(pills.count)")
+        XCTAssertEqual(words(pills.firstMatch), "Hiking")
+        XCTAssertTrue(isOn(pills.firstMatch))
+        shot(app, "search-trip-after")
+        tapVisible(app, pills.firstMatch)
+        XCTAssertTrue(waitUntil { pills.count == 0 }, "a tap on the pill did not take the template off")
     }
 
     // MARK: - Drop-downs everywhere (0.64)

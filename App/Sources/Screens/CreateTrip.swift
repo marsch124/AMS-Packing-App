@@ -29,6 +29,8 @@ struct CreateTripPage: View {
     @AppStorage(HomeScreen.moreKey) private var moreOpen = false
     @State private var catering = "mixed"
     @State private var activities: Set<String> = []
+    /// The searchable list of templates is open: Escape and ⌘S are not the page's meanwhile.
+    @State private var finding = false
     /// Indoor / Outdoor / Race PER WORKOUT (0.67): template id → its contexts.
     @State private var workoutContexts: [String: Set<String>] = [:]
     @State private var quick = false
@@ -57,7 +59,7 @@ struct CreateTripPage: View {
                 Button("Cancel") { dismiss() }
                     .buttonStyle(BarCancelStyle(tint: AppSection.home.color)).focusEffectDisabled()
                     .font(.system(.body, weight: .semibold))
-                    .keyboardShortcut(.cancelAction)            // Escape = Cancel
+                    .keyboardShortcut(finding ? nil : .cancelAction)            // Escape = Cancel
                     .accessibilityIdentifier("trip-create-cancel")
                 Spacer()
                 Text("New trip").font(.system(.title3, weight: .bold)).foregroundStyle(Theme.ink)
@@ -66,7 +68,7 @@ struct CreateTripPage: View {
                 Spacer()
                 Button("Create") { create(flat) }
                     .buttonStyle(HeaderButtonStyle(tint: AppSection.home.color, filled: true)).focusEffectDisabled()
-                    .keyboardShortcut("s", modifiers: .command)  // ⌘S = Create (0.103)
+                    .keyboardShortcut(finding ? nil : KeyboardShortcut("s", modifiers: .command))  // ⌘S = Create (0.103)
                     .accessibilityIdentifier("trip-create-top")
             }
             .padding(16)
@@ -96,13 +98,22 @@ struct CreateTripPage: View {
                         LeaveTimes(out: $leaveOut, home: $leaveHome, id: "trip-leave", tint: AppSection.home.color)
                     }
 
-                    ForEach(choices, id: \.group.id) { choice in
+                    // More than ten templates (0.149): one button finds them all, and only the picked ones are pills.
+                    let many = TemplateFinder.long(choices)
+                    if many {
+                        TemplateFinder(choices: choices, chosen: activities, id: "trip-activity", open: $finding) { id in
+                            if activities.contains(id) { activities.remove(id) } else { activities.insert(id) }
+                            if !stillNeeded.isEmpty { stillNeeded = needs(flat) }
+                        }
+                    }
+                    ForEach(choices.filter { c in !many || c.lists.contains { activities.contains($0.id) } }, id: \.group.id) { choice in
                         // Numbered across ALL groups, so "trip-activity-0" names one pill.
                         Pills(title: Library.areaWords(ActivityArea(id: choice.group.id, name: choice.group.label)),
                               options: choice.lists.map { ($0.id, $0.name) },
                               selected: activities, id: "trip-activity", tint: AppSection.templates.color,
                               startIndex: flat.firstIndex { $0.id == choice.lists[0].id } ?? 0,
-                              tones: TemplateTone.byId(choice.lists, workouts: choice.group.id == "WET")) { id in
+                              tones: TemplateTone.byId(choice.lists, workouts: choice.group.id == "WET"),
+                              onlyPicked: many) { id in
                             if activities.contains(id) { activities.remove(id) } else { activities.insert(id) }
                             if !stillNeeded.isEmpty { stillNeeded = needs(flat) }
                         }

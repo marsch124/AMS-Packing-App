@@ -74,7 +74,7 @@ extension HowItWorksScreen {
             N(1, "Give the trip a name."),
             N(2, "Full trip brings your Always packed templates; Quick packs only the templates you tick."),
             N(3, "Tap the first day, then the last; no day tapped means no dates."),
-            N(4, "Tick the templates this trip needs; each workout gets its own Indoor, Outdoor or Race."),
+            N(4, "Pick the templates this trip needs (many are found by name); each workout gets its own Indoor, Outdoor or Race."),
             N(5, "Travelling by: Plane adds the airport checks and Flights and stay, RV your RV template."),
             N(6, "Create trip makes it; a red line right above it says what is still missing."),
             L("More choices holds Season, Food and Laundry."),
@@ -212,6 +212,7 @@ extension HowItWorksScreen {
             N(5, "Papers: receipts, manuals and warranty cards, kept on the device."),
             L("Further down: kind, owner, templates, room and spot, bag, weight and care."),
             L("A change reaches every template; past trips stay as they were packed."),
+            L("A list with more than ten choices has a search on top."),
         ]),
         Topic(section: .care, title: "A bag\u{2019}s page", picture: "bag", lines: [
             N(1, "Pockets: name them once; a thing can then have its usual pocket."),

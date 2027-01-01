@@ -45,7 +45,7 @@ struct OwnTemplateScreen: View {
         let draft = draft
         VStack(spacing: 0) {
             HStack {
-                Button("Cancel") { dismiss() }.buttonStyle(BarCancelStyle(tint: tint)).focusEffectDisabled().keyboardShortcut(.cancelAction).accessibilityIdentifier("own-cancel")
+                Button("Cancel") { dismiss() }.buttonStyle(BarCancelStyle(tint: tint)).focusEffectDisabled().pageKey(.cancelAction).accessibilityIdentifier("own-cancel")
                 Spacer()
                 Text(opened.id.isEmpty ? "Your own template" : "Change \(opened.name)").font(.system(.headline)).foregroundStyle(tint).lineLimit(1).minimumScaleFactor(0.8)
                 Spacer()
@@ -76,7 +76,7 @@ struct OwnTemplateScreen: View {
         #if os(macOS)
         .frame(minWidth: 560, minHeight: 680)
         #endif
-        .accessibilityElement(children: .contain).accessibilityIdentifier("own-page")
+        .holdsPageKeys().accessibilityElement(children: .contain).accessibilityIdentifier("own-page")
     }
 
     private func preview(_ draft: OwnTemplate) -> some View {

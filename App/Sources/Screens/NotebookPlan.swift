@@ -84,7 +84,7 @@ struct NotebookPlanRows: View {
     @ViewBuilder private var monthRows: some View {
         let blue = TemplateLook.tint(.plan), now = NotebookPlan.month(month)
         DropDown(title: "Month for", heading: .beside, options: (0..<15).map { NotebookMonth.after(String(Today.local.prefix(7)), by: $0) }.map { ($0, NotebookMonth.title($0)) },
-                 selected: now, id: "notebook-month-for", tint: blue, blank: "Any month, no dates") { month = $0 }
+                 selected: now, id: "notebook-month-for", tint: blue, blank: "Any month, no dates", search: false) { month = $0 }
         if !now.isEmpty {
             toggle("With birthdays and holidays", $festive, blue, "notebook-festive")
             if festive {
@@ -103,7 +103,7 @@ struct NotebookPlanRows: View {
             else {
                 let weeks = (0..<9).compactMap { n in NotebookWeek(today: Today.local, ahead: n).map { (value: $0.dates.first ?? "", label: n == 0 ? "This week, \($0.range)" : n == 1 ? "Next week, \($0.range)" : "Week \($0.number), \($0.range)") } }
                 let week = NotebookPlan.week(monday)?.dates.first ?? ""
-                DropDown(title: "Training in", heading: .beside, options: weeks, selected: week, id: "notebook-training-week", tint: tint) { monday = $0 }
+                DropDown(title: "Training in", heading: .beside, options: weeks, selected: week, id: "notebook-training-week", tint: tint, search: false) { monday = $0 }
                 if let got = plan.sessions[week], !got.contains(where: { !$0.isEmpty }) { note("No session is planned in that week: the page prints empty.") }
             }
         }

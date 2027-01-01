@@ -40,6 +40,18 @@ enum TableKeys {
         return out
     }
 
+    static func long(_ groups: [(title: String, keys: [String])]) -> Bool {
+        PickRows.long(groups.reduce(0) { $0 + $1.keys.count })
+    }
+
+    /// The groups with only the columns whose names answer what is typed (0.149), each group in its own order.
+    static func found(_ typed: String, _ groups: [(title: String, keys: [String])], _ library: Library) -> [(title: String, keys: [String])] {
+        guard PickRows.searching(typed) else { return groups }
+        let keys = groups.flatMap(\.keys)
+        let hits = Set(PickRows.order(typed, keys.map { title($0, library) }).map { keys[$0] })
+        return groups.map { ($0.title, $0.keys.filter(hits.contains)) }.filter { !$0.1.isEmpty }
+    }
+
     // MARK: kept in AppStorage as JSON, so they stay while he works
 
     static func filters(_ stored: String) -> ThingFilters {
@@ -129,12 +141,8 @@ struct FilterSheet: View {
             }
             KeyboardAwayScroll {
                 VStack(alignment: .leading, spacing: 0) {
-                    ForEach(groups(library), id: \.title) { group in
-                        HeadingTitle(title: group.title, tint: AppSection.care.color)
-                            .padding(.top, 18).padding(.bottom, 4)
-                        ForEach(group.columns, id: \.self) { key in
-                            column(key, filters: filters, byThing: byThing)
-                        }
+                    FilterColumns(groups: groups(library).map { (title: $0.title, keys: $0.columns) }, library: library) { key in
+                        column(key, filters: filters, byThing: byThing)
                     }
                 }
                 .padding(.horizontal, 16).padding(.bottom, 24)
@@ -264,6 +272,26 @@ struct FilterSheet: View {
     }
 }
 
+/// The columns under their headings, and the search over them (0.149). What is typed lives in here, so a letter draws
+/// these rows again and never the sheet, whose "n of m" goes through all his things.
+private struct FilterColumns<Row: View>: View {
+    let groups: [(title: String, keys: [String])]
+    let library: Library
+    @ViewBuilder let row: (String) -> Row
+    @State private var find = ""
+
+    var body: some View {
+        if TableKeys.long(groups) || !find.isEmpty { PickSearchField(text: $find, id: "filter-search") }
+        let found = TableKeys.found(find, groups, library)
+        if found.isEmpty { PickNothing(typed: find, id: "filter-nothing") }
+        ForEach(found, id: \.title) { group in
+            HeadingTitle(title: group.title, tint: AppSection.care.color)
+                .padding(.top, 18).padding(.bottom, 4)
+            ForEach(group.keys, id: \.self) { key in row(key) }
+        }
+    }
+}
+
 // MARK: - Sort
 
 /// Up to three levels: Sort by, then by, then by — each with its own way round.
@@ -275,6 +303,8 @@ struct SortSheet: View {
     @Environment(\.dismiss) private var dismiss
     /// Which level's list of columns is open.
     @State private var choosing: Int?
+    /// What is typed to find a column in that list (0.149).
+    @State private var find = ""
 
     private var levels: [SortLevel] {
         [SortLevel(key: sortBy, descending: descending)] + TableKeys.levels(thenStored)
@@ -333,7 +363,7 @@ struct SortSheet: View {
             Text(n == 0 ? "Sort by" : "then by")
                 .font(.system(.subheadline, weight: .semibold)).foregroundStyle(Theme.muted)
                 .frame(width: 64, alignment: .leading)
-            Button { choosing = choosing == n ? nil : n } label: {
+            Button { choosing = choosing == n ? nil : n; find = "" } label: {
                 HStack {
                     Text(TableKeys.title(level.key, library))
                         .font(.system(.body, weight: .semibold)).foregroundStyle(Theme.ink).lineLimit(1)
@@ -374,7 +404,10 @@ struct SortSheet: View {
 
     private func keyList(_ n: Int, _ library: Library) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            ForEach(TableKeys.sortGroups(library), id: \.title) { group in
+            let groups = TableKeys.sortGroups(library), found = TableKeys.found(find, groups, library)
+            if TableKeys.long(groups) { PickSearchField(text: $find, id: "sort-search").padding(.top, 8) }
+            if found.isEmpty { PickNothing(typed: find, id: "sort-nothing") }
+            ForEach(found, id: \.title) { group in
                 Text(group.title.uppercased())
                     .font(.system(.footnote, weight: .semibold)).kerning(0.5).foregroundStyle(AppSection.care.color)
                     .padding(.top, 12).padding(.bottom, 2)

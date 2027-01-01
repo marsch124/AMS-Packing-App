@@ -22,6 +22,9 @@ struct BulkChange: View {
     @State private var typed = ""
     /// What a press of Set was missing, said under it (never a grey button).
     @State private var needs = ""
+    /// What is typed to find a field, and one of its answers (0.149).
+    @State private var find = ""
+    @State private var findAnswer = ""
 
     private var column: TableColumns.Column? {
         TableColumns.intrinsic.first { $0.id == field }
@@ -50,8 +53,12 @@ struct BulkChange: View {
             KeyboardAwayScroll {
                 VStack(alignment: .leading, spacing: 0) {
                     heading("WHAT TO CHANGE")
-                    ForEach(TableColumns.intrinsic) { one in
-                        Button { field = one.id; typed = ""; needs = "" } label: {
+                    let fields = TableColumns.intrinsic
+                    let found = PickRows.order(find, fields.map(\.title))
+                    PickSearchField(text: $find, id: "bulk-search").padding(.bottom, 4)
+                    if found.isEmpty { PickNothing(typed: find, id: "bulk-nothing") }
+                    ForEach(found.map { fields[$0] }) { one in
+                        Button { field = one.id; typed = ""; needs = ""; findAnswer = "" } label: {
                             HStack {
                                 Text(one.title)
                                     .font(.system(.callout, weight: field == one.id ? .semibold : .regular))
@@ -92,13 +99,20 @@ struct BulkChange: View {
             case .choice(let path, let which):
                 // The condition's id is stored and its label read (the spec pass,
                 // 5 Oct 2026); for every other list the two are the same words.
-                ForEach(Array(answers.list(which).enumerated()), id: \.element) { n, answer in
+                let all = answers.list(which), long = PickRows.long(all.count)
+                let found = long ? PickRows.order(findAnswer, all.map(\.label)) : Array(all.indices)
+                if long { PickSearchField(text: $findAnswer, id: "bulk-value-search").padding(.vertical, 4) }
+                if long, found.isEmpty { PickNothing(typed: findAnswer, id: "bulk-value-nothing") }
+                ForEach(found, id: \.self) { n in
+                    let answer = all[n]
                     value(answer.label, id: "bulk-value-\(n)") {
                         apply(one, { it in it[keyPath: path] = answer.value }, "\(one.title) → \(answer.label)")
                     }
                 }
-                value("Leave blank", id: "bulk-value-blank") {
-                    apply(one, { it in it[keyPath: path] = "" }, "\(one.title) cleared")
+                if !long || !PickRows.searching(findAnswer) {
+                    value("Leave blank", id: "bulk-value-blank") {
+                        apply(one, { it in it[keyPath: path] = "" }, "\(one.title) cleared")
+                    }
                 }
             case .flag(let path):
                 value("Yes", id: "bulk-value-yes") {

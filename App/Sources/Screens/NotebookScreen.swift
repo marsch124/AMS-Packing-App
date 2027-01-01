@@ -117,7 +117,7 @@ struct NotebookScreen: View {
                 Spacer()
                 Button("Done") { dismiss() }
                     .buttonStyle(HeaderButtonStyle(tint: blue)).focusEffectDisabled()
-                    .keyboardShortcut(.cancelAction).commandS(when: !reading) { dismiss() }
+                    .pageKey(.cancelAction).commandS(when: !reading) { dismiss() }
                     .disabled(reading)
                     .accessibilityIdentifier("notebook-done")
             }
@@ -315,7 +315,7 @@ struct NotebookScreen: View {
         }
         .frame(minWidth: 560, minHeight: 680)
         #endif
-        .accessibilityElement(children: .contain)
+        .holdsPageKeys().accessibilityElement(children: .contain)
         .accessibilityIdentifier("notebook-page")
     }
 

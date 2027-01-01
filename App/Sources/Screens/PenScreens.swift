@@ -330,7 +330,7 @@ struct HabitCheck: View {
         let violet = PenLook.habit
         VStack(spacing: 0) {
             HStack {
-                Button("Cancel") { dismiss() }.buttonStyle(BarCancelStyle(tint: violet)).focusEffectDisabled().keyboardShortcut(.cancelAction).accessibilityIdentifier("habit-cancel")
+                Button("Cancel") { dismiss() }.buttonStyle(BarCancelStyle(tint: violet)).focusEffectDisabled().pageKey(.cancelAction).accessibilityIdentifier("habit-cancel")
                 Spacer()
                 Text("Notebook \(page.number), page \(page.page)").font(.system(.headline)).foregroundStyle(violet).lineLimit(1)
                 Spacer()
@@ -371,7 +371,7 @@ struct HabitCheck: View {
         #if os(macOS)
         .frame(minWidth: 460, minHeight: 600)
         #endif
-        .accessibilityElement(children: .contain).accessibilityIdentifier("habit-check")
+        .holdsPageKeys().accessibilityElement(children: .contain).accessibilityIdentifier("habit-check")
     }
 
     private func save() {

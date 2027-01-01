@@ -340,6 +340,8 @@ struct AddBagPanel: View {
     @State private var cabin: Bool?
     @State private var maxText = ""
     @State private var needs = ""
+    /// What is typed to find one of more than ten bags (0.149).
+    @State private var find = ""
     @FocusState private var typing: Bool
 
     private var tint: Color { AppSection.events.color }
@@ -352,8 +354,11 @@ struct AddBagPanel: View {
                 .accessibilityAddTraits(.isHeader)
             if !mine.isEmpty {
                 heading("One of your bags")
+                let found = PickRows.order(find, mine.map(\.name))
+                if PickRows.field(mine.count, find) { PickSearchField(text: $find, id: "\(prefix)-search") }
+                if found.isEmpty { PickNothing(typed: find, id: "\(prefix)-nothing") }
                 VStack(spacing: 0) {
-                    ForEach(Array(mine.enumerated()), id: \.element.id) { k, bag in
+                    ForEach(found.map { (k: $0, bag: mine[$0]) }, id: \.bag.id) { k, bag in
                         Button {
                             let t = tripId, b = bag.name
                             model.change { _ = $0.addBagToTrip(tripId: t, bag: b) }

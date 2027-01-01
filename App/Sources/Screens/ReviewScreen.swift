@@ -25,6 +25,8 @@ struct ReviewScreen: View {
     /// What Add was missing, said under it (his rule: a main button never just does
     /// nothing — the spec pass, 5 Oct 2026).
     @State private var missNeeds = ""
+    /// The searchable list of templates is open (more than ten on the trip): Escape is the list's.
+    @State private var finding = false
     /// The thing he is fixing mid-review, if any.
     @State private var fixing: String?
     /// The lines he marked himself (either way): Apple Health's "Use these" never changes
@@ -43,7 +45,7 @@ struct ReviewScreen: View {
                     Button("Cancel") { dismiss() }
                         .buttonStyle(BarCancelStyle(tint: AppSection.events.color)).focusEffectDisabled()
                         .font(.system(.body, weight: .semibold))
-                        .keyboardShortcut(.cancelAction)            // Escape = Cancel (the spec pass, 5 Oct 2026)
+                        .keyboardShortcut(finding ? nil : .cancelAction)            // Escape = Cancel (the spec pass, 5 Oct 2026)
                         .accessibilityIdentifier("review-cancel")
                     Spacer()
                 }
@@ -80,7 +82,8 @@ struct ReviewScreen: View {
                             .accessibilityIdentifier("review-miss-input")
                         if !lists.isEmpty {
                             Pills(title: "Put it on which template, for next time?", options: lists.map { ($0.id, $0.name) } + [("", "No template")],
-                                  selected: [target], id: "review-miss-where", tint: AppSection.templates.color, heading: .question) { missWhere = $0 }
+                                  selected: [target], id: "review-miss-where", tint: AppSection.templates.color, heading: .question,
+                                  find: PillsFind(several: false, open: $finding)) { missWhere = $0 }
                         }
                         // Always in full colour (his rule for a main button); with nothing
                         // typed it adds nothing and says so under it.

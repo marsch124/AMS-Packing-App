@@ -59,7 +59,7 @@ struct KindRemoveCard: View {
                 HStack(spacing: 12) {
                     Button { cancel() } label: { Text("Cancel") }
                         .buttonStyle(HeaderButtonStyle(tint: Theme.ink, filled: false, stretch: true)).focusEffectDisabled()
-                        .keyboardShortcut(.cancelAction)
+                        .pageKey(.cancelAction)
                         .accessibilityIdentifier("choices-remove-no")
                     Button { remove() } label: { Text("Remove") }
                         .buttonStyle(HeaderButtonStyle(tint: AppSection.actions.color, filled: true, stretch: true)).focusEffectDisabled()
@@ -73,7 +73,7 @@ struct KindRemoveCard: View {
             .overlay(RoundedRectangle(cornerRadius: 18).stroke(Theme.line, lineWidth: 1))
             .shadow(color: .black.opacity(0.25), radius: 20, y: 8)
             .padding(24)
-            .accessibilityElement(children: .contain)
+            .holdsPageKeys().accessibilityElement(children: .contain)
             .accessibilityIdentifier("choices-remove-card")
         }
         .transition(.opacity)

@@ -1762,7 +1762,8 @@ indented 44, card with a 50 % green border, id `trip-place-panel`:
 and empties the field); one pill per storage place (`Library.storagePlaces()`: his own "places" list
 from Settings, or the 12 `DEFAULT_STORAGE_LOCATIONS` "Bedroom wardrobe" … "RV / camper" while he has
 none; 14 semibold ink on a `Theme.bg` capsule with a 1 pt line, min height 32, wrapping, id
-`trip-place-<i>`) — one tap sets it; a field "A new place" (15 medium, min height 36, id
+`trip-place-<i>`) — one tap sets it; with more than ten places a pill "Choose a place…" (`trip-place`) opens them as a
+searchable list instead (0.149, spec 06 §21a), which only picks; a field "A new place" (15 medium, min height 36, id
 `trip-place-new`, Return saves — Return on a blank field does nothing) and **Save** (15 bold white on
 green, id `trip-place-save`) — always in colour, never switched off (0.62); pressed with the field
 blank it says "Type a place first, or tap one above." under the row (15 bold red, id
