@@ -19764,9 +19764,9 @@ final class AMSPackingUITests: XCTestCase {
         let count = app.staticTexts["guide-search-count"]
         XCTAssertTrue(waitUntil { self.words(count) == "2 places" }, "the count says '\(words(count))', not 2 places")
         XCTAssertFalse(app.staticTexts["guide-hit-topic-1-0"].exists, "a paragraph that does not say it shows")
-        // 0.131 (the guide in pictures and short lines): On your trip (topic 4) says it in its third line,
-        // Shortcuts and the Action button (topic 27 since 0.135 took out the two Inventory parts) in its fourth.
-        for (part, n) in [("topic-4", 2), ("topic-27", 3)] {
+        // 0.131 (the guide in pictures and short lines): On your trip (topic 6 since 0.148 put the notebook before it) says it in its third line,
+        // Shortcuts and the Action button (topic 29) in its fourth.
+        for (part, n) in [("topic-6", 2), ("topic-29", 3)] {
             XCTAssertNotNil(find(app, "guide-hit-\(part)"), "the part \(part) is not shown")
             XCTAssertFalse(guideHit(app, "guide-hit-\(part)-title").said.isEmpty, "the part \(part) shows no heading")
             let hit = guideHit(app, "guide-hit-\(part)-\(n)")
