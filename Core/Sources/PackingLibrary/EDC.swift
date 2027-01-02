@@ -104,6 +104,15 @@ public struct EDCStatus: Equatable, Sendable {
         if careDue > 0 { return "Care due" }
         return "All Systems Go"
     }
+    /// The same in one or two words, beside the name on Home's small button (0.150).
+    public var short: String {
+        let out = aside + broken + lent
+        if total == 0 { return out > 0 ? "All out" : "Empty" }
+        if packed < total { return "\(packed)/\(total)" }
+        if charged < batteries { return "Charge \(batteries - charged)" }
+        if careDue > 0 { return "Care due" }
+        return out > 0 ? "Go, \(out) out" : "Go"
+    }
 }
 
 extension Library {

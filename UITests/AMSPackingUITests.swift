@@ -122,6 +122,14 @@ final class AMSPackingUITests: XCTestCase {
         shot("edc-home")
         XCTAssertTrue(app.buttons["edc-0"].label.contains("All Systems Go"), app.buttons["edc-0"].label)
         XCTAssertTrue(app.buttons["edc-1"].label.contains("5 of 6"), app.buttons["edc-1"].label)
+        // 0.150: the notebook's icons stand in the EDC frame's heading row, and a pouch is as tall as a grab button.
+        let head = app.staticTexts["home-edc-heading"].frame
+        for id in ["home-notebook-templates", "edc-notebook", "home-notebook-search"] { XCTAssertEqual(app.buttons[id].frame.midY, head.midY, accuracy: 6, id) }
+        XCTAssertEqual(app.buttons["edc-0"].frame.height, app.buttons["grab-0"].frame.height, accuracy: 2)
+        XCTAssertEqual(app.buttons["edc-0"].frame.width, app.buttons["edc-1"].frame.width, accuracy: 1)
+        #if os(iOS)
+        XCTAssertGreaterThan(app.buttons["edc-2"].frame.minY, app.buttons["edc-0"].frame.maxY, "two in a row on the iPhone")
+        #endif
         tap("edc-1")
         XCTAssertTrue(app.buttons["edc-move-1"].waitForExistence(timeout: 10))
         shot("edc-pouch")
@@ -20938,11 +20946,11 @@ final class AMSPackingUITests: XCTestCase {
         func txt(_ id: String) -> XCUIElement { one(id) }
         // 1 home — Home with the invented library.
         if want("home") {
-            fresh()
-            guideShot(app, "home", area: [btn("home-settings"), btn("home-new-trip")], circles: [
+            fresh("-uiTestingEDC")
+            guideShot(app, "home", area: [btn("home-settings"), btn("home-library-events")], circles: [
                 (1, btn("home-settings"), .before), (2, btn("search-open"), .leading),
                 (3, btn("home-countdown"), .leading), (4, txt("home-grab-heading"), .leading),
-                (5, btn("home-library-events"), .leading), (6, btn("home-new-trip"), .leading)])
+                (5, txt("home-edc-heading"), .leading), (6, btn("home-library-events"), .leading)])
         }
         // 1b notebook and its templates (0.148).
         if want("notebook") {

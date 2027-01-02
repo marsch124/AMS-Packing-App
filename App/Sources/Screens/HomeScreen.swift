@@ -139,12 +139,11 @@ struct HomeScreen: View {
                 .homeCard(id: "home-grab-frame")
 
                 // The paper notebook and its templates (0.147).
-                NotebookFrame(templates: { notebook = NotebookOpen(templates: true) },
-                              search: { notebook = NotebookOpen(templates: true, search: true) }, page: { notebook = NotebookOpen() })
-
-                // EDC pouches (0.136).
+                // EDC pouches (0.136), the notebook's buttons among them (0.150).
                 EDCFrame(open: { pouch = Opened(id: $0) }, edit: { showingEDCs = true },
-                         charge: { showingCharge = true }, care: { showingCare = true })
+                         charge: { showingCharge = true }, care: { showingCare = true },
+                         notebook: NotebookIcons(templates: { notebook = NotebookOpen(templates: true) },
+                                                 search: { notebook = NotebookOpen(templates: true, search: true) }, page: { notebook = NotebookOpen() }))
 
                 library
 
@@ -688,8 +687,9 @@ extension View {
     /// One of Home's frames (0.91): Grab and go and Create new trip, the same card — padding 14,
     /// corner 14, `Theme.card`, a 1-pt `Theme.line` border — a container of its own named `id`,
     /// every line in it keeping its own name.
-    func homeCard(id: String) -> some View {
-        padding(14)
+    /// `vertical`: a tighter frame above and below (EDC, 0.150).
+    func homeCard(id: String, vertical: CGFloat = 14) -> some View {
+        padding(.horizontal, 14).padding(.vertical, vertical)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(RoundedRectangle(cornerRadius: 14).fill(Theme.card))
             .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.line, lineWidth: 1))

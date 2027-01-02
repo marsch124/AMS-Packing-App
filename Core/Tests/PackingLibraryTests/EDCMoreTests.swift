@@ -16,6 +16,17 @@ final class EDCMoreTests: XCTestCase {
     }
     private func item(_ l: Library, _ id: String) -> Item { l.items.first { $0.id == id }! }
 
+    /// The one or two words on Home's small button (0.150).
+    func testTheShortWordsOnHome() {
+        var s = EDCStatus(); XCTAssertEqual(s.short, "Empty")
+        s.lent = 1; XCTAssertEqual(s.short, "All out"); s.lent = 0
+        s.total = 8; XCTAssertEqual(s.short, "0/8")
+        s.packed = 8; s.batteries = 3; s.charged = 1; XCTAssertEqual(s.short, "Charge 2")
+        s.charged = 3; s.careDue = 1; XCTAssertEqual(s.short, "Care due")
+        s.careDue = 0; XCTAssertEqual(s.short, "Go")
+        s.aside = 1; s.broken = 1; XCTAssertEqual(s.short, "Go, 2 out")
+    }
+
     func testLentOutIsNotAskedForUntilItIsBack() {
         var (lib, pouch, other, t) = made(["Pen", "Torch", "Comb"])
         lib.addToEDC(id: other, thingId: t[1], today: today)

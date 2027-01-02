@@ -14,7 +14,7 @@ struct EDCCareDoor: View {
         if !all.isEmpty {
             // Things, as the pouches count them; one with two tasks is one.
             let due = Set(all.filter(\.due).map(\.item.id)).count
-            Button(action: press) { HStack(spacing: 4) { EDCBadge(kind: .care, size: 20); Text(due == 0 ? "Care" : "Care: \(due)") } }
+            Button(action: press) { HStack(spacing: 4) { EDCBadge(kind: .care, size: 20).frame(height: EDCLook.pill); Text(due == 0 ? "Care" : "Care: \(due)") } }
                 .buttonStyle(SmallOutlineButtonStyle(tint: due == 0 ? EDCLook.go : EDCLook.care)).focusEffectDisabled()
                 .accessibilityLabel(due == 0 ? "All care, nothing due" : "All care, \(due) due")
                 .accessibilityIdentifier("edc-all-care")

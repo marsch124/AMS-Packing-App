@@ -1,0 +1,22 @@
+0.150: EDC on Home, much smaller
+• Changed: The box Notebook is gone. Its three buttons are icons beside the heading EDC: book = notebook templates, printer = print or scan, lens = search the templates. On the Mac, point at an icon to read its name.
+• Changed: The pouches are as small as the Grab and Go buttons: on the Mac and the iPad up to four in a row, on the iPhone usually two.
+• Changed: How a pouch stands is shorter: 0/8, Charge 2, Care due, or a green tick and Go.
+• Changed: What if…, Emergency and Surprise test share one line.
+Please look: iPhone and Mac, Home, the EDC box. Tap each of the three icons once.
+
+0.149: a search in every long list
+• New: Every list with more than ten choices has a search on top. Type a few letters of any word in the name, and only what fits is left.
+• New: On a thing’s page and a template’s page: Kind of thing, Whose it is, Kept at home, Usually packed in, Pocket, When, Condition and Section. Renaming, removing and making a new entry work as before, also in what the search has found.
+• New: Nothing found? The list offers to add the name you typed, where it takes new names.
+• New: New trip and Trip settings: with more than ten templates, one button opens them all with a search. The ones you picked stay on the page as pills; tap a pill to take it off. Before, every template was a pill.
+• New: On these templates, on a thing’s page, works the same way. So does “Put it on which template” in a trip review.
+• New: Countries on the emergency pages, and “Made from” when you make a notebook template.
+• New: “Give it a room” after a trip, “Where is it kept?” on a trip, and the rooms of the room walk.
+• New: The table of your things: the choices in a cell, “Columns”, “Filter”, “Sort” and changing many things at once.
+• New: Bags, once you have more than ten: “Move to bag”, “Add a bag”, and where a deleted bag’s things go.
+• New: The things on a what-if card of your pouches.
+• Changed: On the iPhone a long list opens as a page from below, so there is room for the keyboard. Short lists look as before.
+• Changed: On the Mac, letters typed in an open long list go into its search. Arrows and Return choose, Escape closes.
+• Changed: Return in a list that takes new names, such as Kept at home, adds the name you typed. It takes one of yours only when the name is the same.
+• Changed: You drag entries into another order while the search is empty.

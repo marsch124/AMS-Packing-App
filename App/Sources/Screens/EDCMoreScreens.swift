@@ -82,8 +82,9 @@ struct SurpriseDoor: View {
         Group {
             if waiting > 0 {
                 Button { open = true } label: {
-                    HStack(spacing: 6) { IconMark(path: MoreLook.dice, size: 20); Text(waiting == 1 ? "Surprise test: 1 thing" : "Surprise test: \(waiting) things") }
+                    HStack(spacing: 6) { IconMark(path: MoreLook.dice, size: 20).frame(height: EDCLook.pill); Text("Surprise test: \(waiting)") }
                 }
+                .accessibilityLabel(waiting == 1 ? "Surprise test: 1 thing" : "Surprise test: \(waiting) things")
                 .buttonStyle(SmallOutlineButtonStyle(tint: MoreLook.testTint)).focusEffectDisabled().accessibilityIdentifier("edc-surprise")
             } else { Color.clear.frame(width: 0, height: 0) }
         }
@@ -162,7 +163,7 @@ struct WhatIfDoor: View {
     @EnvironmentObject var model: LibraryModel
     @State private var open = false
     var body: some View {
-        Button("What if\u{2026}") { open = true }
+        Button { open = true } label: { Text("What if\u{2026}").frame(minHeight: EDCLook.pill) }
             .buttonStyle(SmallOutlineButtonStyle(tint: MoreLook.ifTint)).focusEffectDisabled().accessibilityIdentifier("edc-whatif")
             .modifier(HomeDoor(open: $open) { WhatIfScreen().environmentObject(model) })
     }

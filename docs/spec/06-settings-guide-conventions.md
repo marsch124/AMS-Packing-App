@@ -964,6 +964,7 @@ against `Releases.swift`):
 
 | Version | Date | Title | Lines | Gist |
 |---|---|---|---|---|
+| 0.150 | 2 Jan 2027 | EDC on Home, much smaller | C4 | The Notebook frame is gone, its three buttons are icons in the EDC frame; small pouches, short words (02 §18, §18b-2) |
 | 0.149 | 2 Jan 2027 | A search in every long list | N10 C4 | Every list with more than ten choices has a search on top (§21a) |
 | 0.148 | 1 Jan 2027 | Notebook templates: yours now | N19 C2 F1 | His 19 picks: favourites, used lately, other words, large, several, as last time, arrange and hide, own templates (sections, a ready one changed, a photo), over two parts, packing templates, birthdays, training, golf, bigger writing (02 §18b-5) |
 | 0.147 | 31 Dec 2026 | Notebook templates in plain sight | N4 C3 F1 | A Notebook frame on Home, a door on the Templates tab, the templates first on the Notebook page (02 §18b-2); every text box is seen when empty: `SeenBox.swift`, `.textFieldStyle(.seen)`, for a field with no frame of its own |

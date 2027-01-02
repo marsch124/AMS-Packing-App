@@ -21,7 +21,7 @@ struct EDCChargeDoor: View {
     }
     private func button(_ words: String, _ left: Int) -> some View {
         Button(action: press) {
-            HStack(spacing: 4) { EDCBadge(kind: .charge, size: 20); Text(words) }
+            HStack(spacing: 4) { EDCBadge(kind: .charge, size: 20).frame(height: EDCLook.pill); Text(words) }
         }
         .buttonStyle(SmallOutlineButtonStyle(tint: left == 0 ? EDCLook.go : EDCLook.charge)).focusEffectDisabled()
         .accessibilityIdentifier("edc-charge-tonight")

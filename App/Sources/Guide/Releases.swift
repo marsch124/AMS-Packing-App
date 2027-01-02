@@ -18,6 +18,11 @@ struct Release: Identifiable {
 
 enum Releases {
     static let all: [Release] = [
+        Release(version: "0.150", date: "2 Jan 2027", title: "EDC on Home, much smaller",
+                changed: ["Home: the box Notebook is gone. Its three buttons are now icons beside the heading EDC: the book opens the notebook templates, the printer opens Print or scan, the lens searches the templates. On the Mac, point at an icon to read its name.",
+                          "The pouches are as small as the Grab and Go buttons, each on one line. Before, each was a large button with two lines. On the Mac and the iPad up to four stand in a row; on the iPhone usually two.",
+                          "How a pouch stands is shorter: \u{201C}0/8\u{201D} instead of \u{201C}0 of 8 packed\u{201D}, \u{201C}Charge 2\u{201D} instead of \u{201C}2 to charge\u{201D}, a green tick and \u{201C}Go\u{201D} instead of \u{201C}All Systems Go\u{201D}. \u{201C}1 out\u{201D} behind Go: one thing is left behind, broken or lent out. The pouch\u{2019}s page says it in full, as before.",
+                          "What if\u{2026}, Emergency and Surprise test share one line. Before, they took two."]),
         Release(version: "0.149", date: "2 Jan 2027", title: "A search in every long list",
                 new: ["Every list with more than ten choices has a search on top. Type a few letters of any word in the name, and only what fits is left.",
                       "On a thing\u{2019}s page and a template\u{2019}s page: Kind of thing, Whose it is, Kept at home, Usually packed in, Pocket, When, Condition and Section. Renaming, removing and making a new entry work as before, also in what the search has found.",

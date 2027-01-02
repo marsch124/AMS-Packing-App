@@ -55,13 +55,13 @@ struct EmergencyDoor: View {
     @State private var open = false
     @State private var key = UUID()
     var body: some View {
-        ViewThatFits(in: .horizontal) { button("Emergency"); button(EmergencyLook.number) }
+        button("Emergency")
             .sheet(isPresented: $open) { EmergencyScreen().environmentObject(model) }
             // A label scanned or a reminder tapped while it is up: Home closes it first, as every page over a tab.
             .onChange(of: open) { _, now in if now { RootPages.opened(key) { open = false } } else { RootPages.closed(key) } }
     }
     private func button(_ words: String) -> some View {
-        Button(words) { open = true }
+        Button { open = true } label: { Text(words).frame(minHeight: EDCLook.pill) }
             .buttonStyle(SmallOutlineButtonStyle(tint: EmergencyLook.tint)).focusEffectDisabled()
             .accessibilityLabel("Emergency page").accessibilityIdentifier("edc-emergency")
     }

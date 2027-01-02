@@ -10,6 +10,7 @@ enum EDCMark {
     static let book = "M12 7C10 5.3 7.2 4.8 3.5 5v13c3.7-.2 6.5.3 8.5 2 2-1.7 4.8-2.2 8.5-2V5C16.8 4.8 14 5.3 12 7Z M12 7v13"
     static let tick = "M5 12.5l4.5 4.5L19 7"
     static let plus = "M12 5v14M5 12h14"
+    static let lens = "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14ZM20 20l-4-4"
     static let chevron = "M9 6l6 6-6 6"
     static let scan = "M4 8.5V4h4.5 M15.5 4H20v4.5 M20 15.5V20h-4.5 M8.5 20H4v-4.5 M4 12h16"
     static let pen = "M15.2 5.3L18.7 8.8L8.6 18.9L4.3 19.7L5.1 15.4Z M13 7.5L16.5 11"
@@ -25,6 +26,12 @@ enum EDCMark {
 }
 
 enum EDCLook {
+    /// What stands inside a pill of Home's EDC frame: all of them the same height (0.150).
+    #if os(macOS)
+    static let pill: CGFloat = Metrics.compact - 8
+    #else
+    static let pill: CGFloat = 20
+    #endif
     /// An example's drawing (0.137, our own: tools/edc_pictures.py).
     static func example(_ name: String) -> Data? {
         let main = Bundle.main
@@ -120,39 +127,20 @@ struct EDCIconButton: View {
     }
 }
 
-/// Home's Notebook frame (0.147, his words of 31 Dec 2026: "i can not find the Notebook templates"): the
-/// templates one tap away under their own name. Until then one small button beside EDC, with the templates
-/// far down its page.
-struct NotebookFrame: View {
+/// The paper notebook's three ways in, icons only, in the EDC frame's heading (0.150, his ask of 2 Jan 2027:
+/// "only icons no text", "move all buttons into the main EDC panel"). 0.147 to 0.149: a frame of its own.
+struct NotebookIcons: View {
     let templates: () -> Void
     let search: () -> Void
     let page: () -> Void
 
     var body: some View {
         let tint = AppSection.home.color
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 6) {
-                IconMark(path: EDCMark.book, size: 22).foregroundStyle(tint)
-                Text("Notebook").font(.system(.headline, weight: .bold)).foregroundStyle(tint)
-                    .accessibilityIdentifier("home-notebook-heading")
-                Spacer(minLength: 4)
-                NotebookSearchButton(id: "home-notebook-search", press: search)
-            }
-            // Side by side; the largest text sizes: one under the other.
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 8) { doors(tint) }
-                VStack(alignment: .leading, spacing: 8) { doors(tint) }
-            }
+        HStack(spacing: 4) {
+            EDCIconButton(path: EDCMark.book, label: "Notebook templates", id: "home-notebook-templates", tint: tint, press: templates)
+            EDCIconButton(path: EDCMark.printer, label: "Print or scan the notebook", id: "edc-notebook", tint: tint, press: page)
+            EDCIconButton(path: EDCMark.lens, label: "Search notebook templates", id: "home-notebook-search", tint: tint, press: search)
         }
-        .dynamicTypeSize(...DynamicTypeSize.accessibility1)      // a button's words are never cut: they must fit an iPhone
-        .homeCard(id: "home-notebook-frame")
-    }
-
-    @ViewBuilder private func doors(_ tint: Color) -> some View {
-        Button("Notebook templates", action: templates)
-            .buttonStyle(HeaderButtonStyle(tint: tint)).focusEffectDisabled().accessibilityIdentifier("home-notebook-templates")
-        Button("Print or scan", action: page)
-            .buttonStyle(HeaderButtonStyle(tint: tint, filled: false)).focusEffectDisabled().accessibilityIdentifier("edc-notebook")
     }
 }
 
@@ -162,20 +150,22 @@ struct NotebookSearchButton: View {
     let press: () -> Void
     var body: some View {
         Button(action: press) {
-            HStack(spacing: 4) { IconMark(path: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14ZM20 20l-4-4", size: 20).frame(height: Metrics.compact - 8); Text("Search") }
+            HStack(spacing: 4) { IconMark(path: EDCMark.lens, size: 20).frame(height: Metrics.compact - 8); Text("Search") }
         }
         .buttonStyle(SmallOutlineButtonStyle(tint: AppSection.home.color)).focusEffectDisabled()
         .accessibilityLabel("Search notebook templates").accessibilityIdentifier(id)
     }
 }
 
-/// Home's EDC frame: its pouches two in a row, each with how it stands.
+/// Home's EDC frame: the notebook's icons, Charge, Care and the pen beside the heading; the pouches as small as
+/// Grab and Go's buttons, four in a row where they fit, else two (0.150); What if, Emergency, Surprise test in one line.
 struct EDCFrame: View {
     @EnvironmentObject var model: LibraryModel
     let open: (String) -> Void
     let edit: () -> Void
     let charge: () -> Void
     let care: () -> Void
+    let notebook: NotebookIcons
     @State private var seen: SyncWatch.Seen? = SyncWatch.last
     /// Set up pressed while iCloud is still bringing things in.
     @State private var asking = false
@@ -191,30 +181,27 @@ struct EDCFrame: View {
     var body: some View {
         let tint = AppSection.home.color
         let pouches = model.library.edcPouches()
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 6) {
             // One row where it has room (Mac, iPad); on an iPhone Charge and Care go under the heading (0.142).
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: 8) {
+                HStack(spacing: 6) {
                     heading(tint)
                     Spacer(minLength: 4)
+                    notebook
                     EDCChargeDoor(press: charge)
                     EDCCareDoor(press: care)
                     pen(tint)
                 }
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack(spacing: 8) {
-                        heading(tint)
-                        Spacer(minLength: 4)
-                        pen(tint)
-                    }
-                    HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 4) { heading(tint); Spacer(minLength: 4); notebook; pen(tint) }
+                    HStack(spacing: 6) {
                         EDCChargeDoor(press: charge)
                         EDCCareDoor(press: care)
                     }
                 }
                 // The largest text sizes: one under the other.
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack(spacing: 8) { heading(tint); Spacer(minLength: 4); pen(tint) }
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 4) { heading(tint); Spacer(minLength: 4); notebook; pen(tint) }
                     EDCChargeDoor(press: charge)
                     EDCCareDoor(press: care)
                 }
@@ -246,18 +233,12 @@ struct EDCFrame: View {
                     }
                 }
             }
-            VStack(spacing: 6) {
-                ForEach(Array(stride(from: 0, to: pouches.count, by: 2)), id: \.self) { r in
-                    HStack(spacing: 6) {
-                        tile(pouches[r], n: r)
-                        if r + 1 < pouches.count { tile(pouches[r + 1], n: r + 1) }
-                        else { Color.clear.frame(maxWidth: .infinity, maxHeight: 1) }
-                    }
-                    .fixedSize(horizontal: false, vertical: true)
-                }
+            if !pouches.isEmpty {
+                PouchGrid { ForEach(Array(pouches.enumerated()), id: \.element.id) { n, p in tile(p, n: n) } }
             }
-            SurpriseDoor()                                         // 0.145: only while there is one to answer
-            HStack(spacing: 8) { WhatIfDoor(); Spacer(minLength: 0); EmergencyDoor() }
+            // One line, wrapping where it is too narrow. Surprise test last: it is there only while one waits.
+            FlowRow(spacing: 6) { WhatIfDoor(); EmergencyDoor(); SurpriseDoor() }
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)      // never wider than an iPhone
         }
         // Again every 30 seconds, as the sync dot does: one look at the start left the warning standing
         // long after iCloud was done (his report, 27 Dec 2026).
@@ -267,7 +248,7 @@ struct EDCFrame: View {
         .onReceive(SyncWatch.storeChanged) { _ in
             if model.library.edcPouches().isEmpty { Task { seen = await SyncWatch.look(model) } }
         }
-        .homeCard(id: "home-edc-frame")
+        .homeCard(id: "home-edc-frame", vertical: 10)
     }
 
     private func setUp() {
@@ -286,36 +267,80 @@ struct EDCFrame: View {
         let s = model.library.edcStatus(id: p.id, today: Today.local)
         let tint = EDCLook.tint(p.colour)
         // Never an old one: the ticks clear themselves after six hours (0.138).
-        let go = s.ready, words = s.words
+        let go = s.ready
         return Button { open(p.id) } label: {
-            HStack(spacing: 8) {
-                IconMark(path: EDCLook.icon(p.icon), size: 26).foregroundStyle(tint)
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(p.short).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Theme.ink)
-                        .lineLimit(1).minimumScaleFactor(0.75)
-                    HStack(spacing: 3) {
-                        if go { IconMark(path: EDCMark.tick, size: 13, weight: 2.6) }
-                        Text(words).font(.system(.footnote, weight: go ? .semibold : .regular)).lineLimit(1).minimumScaleFactor(0.75)
-                    }
-                    .foregroundStyle(go ? EDCLook.go : Theme.muted)
-                    // What it leaves out, on a line of its own: beside it there is no room.
-                    if go, !s.without.isEmpty {
-                        Text(s.without.dropFirst(3)).font(.system(.footnote)).foregroundStyle(Theme.ink).lineLimit(1).minimumScaleFactor(0.75)
-                    }
+            HStack(spacing: 4) {
+                IconMark(path: EDCLook.icon(p.icon), size: GrabButtons.doodle).foregroundStyle(tint)
+                Text(p.short).font(.system(.caption, weight: .semibold)).foregroundStyle(Theme.ink)
+                    .lineLimit(1).minimumScaleFactor(0.6)
+                HStack(spacing: 2) {
+                    if go { IconMark(path: EDCMark.tick, size: 12, weight: 2.6) }
+                    Text(s.short).font(.system(.caption, weight: go ? .semibold : .regular)).monospacedDigit().lineLimit(1)
                 }
-                Spacer(minLength: 0)
+                .foregroundStyle(go ? EDCLook.go : Theme.muted)
+                .fixedSize()
             }
-            .padding(.horizontal, 8).padding(.vertical, 5)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .padding(.horizontal, 4)
+            .frame(maxWidth: .infinity, minHeight: GrabButtons.height)
             .background(RoundedRectangle(cornerRadius: 10).fill(Theme.bg))
             .overlay(RoundedRectangle(cornerRadius: 10).stroke(tint.opacity(0.5), lineWidth: 1.2))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain).focusEffectDisabled()
+        .help("\(p.name), \(s.fullWords)")
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isButton)
         .accessibilityLabel("\(p.name), \(s.fullWords)")
         .accessibilityIdentifier("edc-\(n)")
+    }
+}
+
+/// The pouches in columns of one width: four where the longest name fits whole, else two (the iPhone), else one
+/// (the largest text sizes, or a very long name). In two columns a name may shrink to 0.8 first. Up to four pouches
+/// stay in one row as long as they fit there together: a long name then takes room from the short ones.
+struct PouchGrid: Layout {
+    var spacing: CGFloat = 6
+
+    private func plan(_ width: CGFloat?, _ subviews: Subviews) -> (widths: [CGFloat], rows: [CGFloat]) {
+        let needs = subviews.map { $0.sizeThatFits(.unspecified).width }, widest = needs.max() ?? 0
+        let all = 4 * widest + 3 * spacing, w = width.map { $0.isFinite ? $0 : all } ?? all
+        func tile(_ n: Int) -> CGFloat { max(0, (w - CGFloat(n - 1) * spacing) / CGFloat(n)) }
+        var widths: [CGFloat]
+        if tile(4) >= widest { widths = Array(repeating: tile(4), count: 4) }
+        else if needs.count <= 4, needs.reduce(0, +) + CGFloat(needs.count - 1) * spacing <= w { widths = Self.share(w - CGFloat(needs.count - 1) * spacing, needs) }
+        else { let n = tile(2) >= widest * 0.8 ? 2 : 1; widths = Array(repeating: tile(n), count: n) }
+        let heights = subviews.enumerated().map { i, v in v.sizeThatFits(ProposedViewSize(width: widths[i % widths.count], height: nil)).height }
+        return (widths, stride(from: 0, to: heights.count, by: widths.count).map { heights[$0..<min($0 + widths.count, heights.count)].max() ?? 0 })
+    }
+
+    /// Equal parts, but never less than one needs.
+    private static func share(_ room: CGFloat, _ needs: [CGFloat]) -> [CGFloat] {
+        var fixed = Set<Int>()
+        while true {
+            let part = (room - fixed.reduce(0) { $0 + needs[$1] }) / CGFloat(max(1, needs.count - fixed.count))
+            let more = needs.indices.filter { !fixed.contains($0) && needs[$0] > part }
+            if more.isEmpty { return needs.indices.map { fixed.contains($0) ? needs[$0] : part } }
+            fixed.formUnion(more)
+        }
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let p = plan(proposal.width, subviews)
+        return CGSize(width: p.widths.reduce(0, +) + CGFloat(p.widths.count - 1) * spacing,
+                      height: p.rows.reduce(0, +) + CGFloat(max(0, p.rows.count - 1)) * spacing)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let p = plan(bounds.width, subviews)
+        var y = bounds.minY
+        for (r, h) in p.rows.enumerated() {
+            var x = bounds.minX
+            for (c, w) in p.widths.enumerated() where r * p.widths.count + c < subviews.count {
+                subviews[r * p.widths.count + c].place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(width: w, height: h))
+                x += w + spacing
+            }
+            y += h + spacing
+        }
     }
 }
 
